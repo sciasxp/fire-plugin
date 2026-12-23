@@ -100,11 +100,11 @@ def modelo(run_dir: Path, decisao: list[str] | None, gate: str | None,
         linhas["piloto.md"] = " | " + " | ".join(celulas) + " |"
     if decisao:
         tipo, ref, resposta = (linha(valor) for valor in decisao)
-        com_gate = re.fullmatch(r"contract-r\d+|ticket PROJ-\d+", ref)
+        com_gate = re.fullmatch(r"contract-r\d+|ticket [A-Za-z0-9][A-Za-z0-9._-]*", ref)
         if tipo not in TIPOS or not (com_gate or re.fullmatch(r"review-\d{2}|execucao|final", ref)):
             raise ValueError("tipo ou referência fora do modelo de decisões")
         if bool(com_gate) != bool(gate):
-            raise ValueError("use --gate somente para contract-rN e ticket PROJ-N")
+            raise ValueError("use --gate somente para contract-rN e ticket <TICKET>")
         if ref in {"execucao", "final"} and piloto:
             raise ValueError("autor humano exigido para decisão final ou autorização de execução")
         if ref == "final" and (not diario or diario[:2] != ["final", "fim"]):
@@ -135,7 +135,7 @@ def inicio_decisoes(dados: bytes) -> int:
 
 
 def cabecalho_diario(run: bytes) -> bytes:
-    ticket = re.search(rb"^- ticket: (PROJ-\d+)\r?$", run, re.M)
+    ticket = re.search(rb"^- ticket: ([A-Za-z0-9][A-Za-z0-9._-]*)\r?$", run, re.M)
     execucao = re.search(rb"^- " + "execução".encode() + rb": (\d{8}T\d{6}Z)\r?$", run, re.M)
     if not ticket or not execucao:
         raise ValueError("run.md precisa de ticket e execução para iniciar piloto.md")

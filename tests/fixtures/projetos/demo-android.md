@@ -15,7 +15,7 @@
 - testes_padrão: ^[[:space:]]*@Test
 - testes_caminhos: */src/test/*
 - gatilho_banco: room
-- handoff: nenhum
+- handoff: -
 - teardown_extra: -
 - preparo_worktree: printf 'sdk.dir=%s\n' "${ANDROID_HOME:?}" > "{WORKTREE}/local.properties"
 - autorizacao_execucao: contrato

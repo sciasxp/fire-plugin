@@ -2,15 +2,16 @@
 """Wrapper por etapa do Fire: junta em um comando o que o SKILL pedia em vários passos soltos.
 Uso: python3 etapa.py abrir --cwd <dir> [--nome <projeto>] [--perfis <dir>]
 `abrir`, na etapa 1 e antes de criar `<run_dir>`: imprime `identidade: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
--rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`), `perfil: <caminho absoluto>` (a seleção de
-`perfil.py selecionar`) e `raiz: <toplevel>` (`git -C <skill> rev-parse --show-toplevel`) e a ficha: `raízes:`
-(absolutas, padrão só para variável vazia), `repositório:`, `suporte:` (matriz de `projetos/README.md` da skill),
-`origin:`, `permissão:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil inteiro; só lê, não grava nada,
-e sai com 0. A identidade vem antes de qualquer consulta a perfis: se ela não está disponível, sai com 2 e imprime só
+-rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`) ou `identidade: linux:<machine-id>:<usuário>` (de
+`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `perfil.py selecionar`) e a ficha: `raízes:`
+(absolutas, padrão só para variável vazia), `repositório:`, `confiança:` (`dispensada`, com o perfil fora do
+repositório; `aprovada`; ou `pendente <hash>`, seguida de uma linha `comando: <campo>: <valor>` por comando do
+perfil), `origin:`, `permissão:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil com todos os campos; só
+lê, não grava nada, e sai com 0. A identidade vem antes de qualquer consulta a perfis: se ela não está disponível, sai com 2 e imprime só
 `motivo: identidade indisponível: <detalhe>`. Sem perfil único e válido, sai com 2 e imprime em stdout `motivo:
-<texto>`, `candidatos: <a;b>`, como o `perfil.py selecionar`, e uma linha `candidato: <nome> | <repositório> |
-<suporte>` por candidato (`-` se o perfil não se lê). `--perfis` assume `$FIRE_PROJETOS` quando definido e não vazio,
-senão `projetos/` ao lado dos scripts.
+<texto>`, `candidatos: <a;b>`, como o `perfil.py selecionar`, e uma linha `candidato: <nome> | <repositório>` por
+candidato (`-` se o perfil não se lê). `--perfis` tem o padrão do `perfil.py selecionar`.
+`identidade`, na retomada e no teardown: imprime só a linha `identidade:`; saída 2 como no `abrir`.
 `worktree <run_dir>`, na etapa 3: cria a worktree a partir do SHA de `base` (ou confere a já registrada), grava
 `branch` e `worktree` em `run.md` e `ambiente.md`, cria `<insumos>` e roda o `preparo_worktree` de `projeto.md`.
 Imprime `branch:`, `worktree:`, `insumos:` e `preparo:` (`<código>` ou `-`). Saída 1: colisão de branch ou de
@@ -72,31 +73,33 @@ def _saida(*comando: str) -> str:
     return feito.stdout
 
 
-def identidade() -> str:
-    """`macos:<IOPlatformUUID>:<usuário>`; levanta `Indisponivel` se um comando falha ou o UUID não aparece."""
-    ioreg = _saida("ioreg", "-rd1", "-c", "IOPlatformExpertDevice")
+MACHINE_ID = Path("/etc/machine-id")
+
+
+def identidade(sistema: str = sys.platform, machine_id: Path = MACHINE_ID) -> str:
+    """`macos:<IOPlatformUUID>:<usuário>` ou `linux:<machine-id>:<usuário>`; levanta `Indisponivel` se falta uma parte."""
+    if sistema == "darwin":
+        uuid = PLATAFORMA_UUID.search(_saida("ioreg", "-rd1", "-c", "IOPlatformExpertDevice"))
+        if not uuid:
+            raise Indisponivel("IOPlatformUUID ausente na saída do ioreg")
+        maquina = f"macos:{uuid.group(1)}"
+    elif sistema.startswith("linux"):
+        try:
+            lido = machine_id.read_text(encoding="utf-8").strip()
+        except (OSError, UnicodeDecodeError) as erro:
+            raise Indisponivel(f"{machine_id}: {erro}") from erro
+        if not re.fullmatch(r"[0-9a-f]{32}", lido):
+            raise Indisponivel(f"{machine_id} sem identificador válido")
+        maquina = f"linux:{lido}"
+    else:
+        raise Indisponivel(f"sistema sem suporte: {sistema} (só macOS e Linux)")
     usuario = _saida("id", "-un").strip()
-    uuid = PLATAFORMA_UUID.search(ioreg)
-    if not uuid:
-        raise Indisponivel("IOPlatformUUID ausente na saída do ioreg")
     if not usuario:
         raise Indisponivel("usuário vazio na saída do id")
-    return f"macos:{uuid.group(1)}:{usuario}"
+    return f"{maquina}:{usuario}"
 
 
-def _raiz() -> str:
-    """Raiz do repositório git da skill (`git -C <skill> rev-parse --show-toplevel`); `OSError` se o git falha."""
-    skill = Path(__file__).resolve().parent.parent
-    feito = subprocess.run(
-        ["git", "-C", str(skill), "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-        env={chave: valor for chave, valor in os.environ.items() if chave not in perfil.GIT_DO_AMBIENTE})
-    linhas = feito.stdout.splitlines()
-    if feito.returncode != 0 or len(linhas) != 1:
-        raise OSError(f"git rev-parse --show-toplevel falhou em {skill}: {feito.stderr.strip() or feito.stdout!r}")
-    return linhas[0]
-
-
-RAIZES_PADRAO = (("FIRE_OUT", "~/.fire-out"), ("FIRE_WORKTREE_ROOT", "~/Projetos"))
+RAIZES_PADRAO = (("FIRE_OUT", "~/.fire-out"), ("FIRE_WORKTREE_ROOT", "~/.fire-worktrees"))
 
 
 def raizes(ambiente=None) -> str:
@@ -106,21 +109,14 @@ def raizes(ambiente=None) -> str:
     return "raízes: " + " ".join(partes)
 
 
-MATRIZ = Path(__file__).resolve().parent.parent / "projetos" / "README.md"
-
-
-def suporte(nome: str, matriz: Path = MATRIZ) -> str:
-    """Status do projeto na matriz da skill (`projetos/README.md`, mesmo com `FIRE_PROJETOS`, que só troca os
-    perfis); `ausente` sem a linha ou sem o arquivo."""
-    try:
-        linhas = matriz.read_text(encoding="utf-8").splitlines()
-    except (OSError, UnicodeDecodeError):
-        linhas = []
-    for linha in linhas:
-        celulas = [celula.strip() for celula in linha.strip().strip("|").split("|")]
-        if len(celulas) >= 2 and celulas[0] == nome:
-            return f"suporte: {celulas[1]}"
-    return "suporte: ausente"
+def confianca(caminho: Path, dados: dict[str, str]) -> list[str]:
+    """Linha `confiança:` e, com a aprovação pendente, os comandos que o humano precisa ver."""
+    if not perfil.do_repositorio(caminho):
+        return ["confiança: dispensada (perfil fora do repositório)"]
+    if perfil.aprovado(caminho, dados):
+        return ["confiança: aprovada"]
+    return [f"confiança: pendente {perfil.impressao(dados)}",
+            *(f"comando: {campo}: {valor}" for campo, valor in perfil.comandos(dados).items())]
 
 
 def origin(repositorio: Path) -> str:
@@ -190,29 +186,33 @@ def _cli_abrir(cwd: Path, nome: str | None, perfis: Path) -> int:
         for candidato in erro.candidatos:
             print(_candidato(perfis, candidato))
         return 2
-    try:
-        raiz = _raiz()
-    except OSError as erro:
-        print(erro, file=sys.stderr)
-        return 2
-    dados = perfil.carregar(escolhido)
-    repositorio = Path(dados.get("repositório", "-")).expanduser()
-    linhas = [f"identidade: {quem}", f"perfil: {escolhido}", f"raiz: {raiz}", raizes(),
-              f"repositório: {repositorio}", suporte(dados.get("nome", escolhido.stem)), origin(repositorio),
-              permissao(), "--- perfil ---"]
+    dados = perfil.carregar_perfil(escolhido)
+    repositorio = Path(dados["repositório"]).expanduser()
+    linhas = [f"identidade: {quem}", f"perfil: {escolhido}", raizes(), f"repositório: {repositorio}",
+              *confianca(escolhido, dados), origin(repositorio), permissao(), "--- perfil ---",
+              *(f"- {campo}: {dados[campo]}" for campo in (*perfil.CAMPOS, *perfil.CAMPOS_OPCIONAIS)),
+              "## Pilha", dados["pilha"]]
     print("\n".join(linha for linha in linhas if linha is not None))
-    print(escolhido.read_text(encoding="utf-8"), end="")
+    return 0
+
+
+def _cli_identidade() -> int:
+    try:
+        print(f"identidade: {identidade()}")
+    except Indisponivel as erro:
+        print(f"motivo: identidade indisponível: {erro.motivo}")
+        return 2
     return 0
 
 
 def _candidato(perfis: Path, nome: str) -> str:
-    """`candidato: <nome> | <repositório> | <suporte>` para o gate `projeto`; perfil ilegível sai com `-`."""
+    """`candidato: <nome> | <repositório>` para o gate `projeto`; perfil ilegível sai com `-`."""
     try:
         dados = perfil.carregar(perfis / f"{nome}.md")
     except (OSError, UnicodeDecodeError, ValueError, perfil.PerfilInvalido):
-        return f"candidato: {nome} | - | -"
+        return f"candidato: {nome} | -"
     repositorio = Path(dados.get("repositório", "-")).expanduser()
-    return f"candidato: {nome} | {repositorio} | {suporte(dados.get('nome', nome)).removeprefix('suporte: ')}"
+    return f"candidato: {nome} | {repositorio}"
 
 
 def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
@@ -236,14 +236,13 @@ def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
         os.replace(temporario, arquivo)
 
 
-def rodar_no_shell(comando: str, cwd: Path, saida=subprocess.PIPE, fila: bool = False) -> subprocess.CompletedProcess:
+def rodar_no_shell(comando: str, cwd: Path, saida=subprocess.PIPE, envoltorio: str = "-") -> subprocess.CompletedProcess:
     """`/bin/sh -c <comando>` em `cwd`, sem `GIT_*` do ambiente, stdout e stderr juntos em `saida` (arquivo aberto
     ou `subprocess.PIPE`). `stdout` do resultado é o texto, ou `None` quando `saida` é arquivo.
-    Com `fila`, espera vaga na fila de builds (`rodada.na_fila`)."""
+    `envoltorio` é o do perfil (`rodada.envolver`)."""
     ambiente = {chave: valor for chave, valor in os.environ.items() if chave not in perfil.GIT_DO_AMBIENTE}
-    argumentos = ["/bin/sh", "-c", comando]
-    return subprocess.run(rodada.na_fila(argumentos) if fila else argumentos, cwd=cwd, env=ambiente, text=True, encoding="utf-8",
-                          errors="replace", stdout=saida, stderr=subprocess.STDOUT)
+    return subprocess.run(rodada.envolver(["/bin/sh", "-c", comando], envoltorio), cwd=cwd, env=ambiente, text=True,
+                          encoding="utf-8", errors="replace", stdout=saida, stderr=subprocess.STDOUT)
 
 
 def _campos_de(arquivo: Path) -> dict[str, str]:
@@ -416,11 +415,11 @@ def _gate(run_dir: Path, ex: rodada.Execucao, repetir: bool = False) -> int:
     with temporario.open("w", encoding="utf-8") as saida:
         saida.write(f"commit: {antes}\n$ {comando}\n")
         saida.flush()
-        feito = rodar_no_shell(comando, worktree, saida=saida, fila=True)
+        feito = rodar_no_shell(comando, worktree, saida=saida, envoltorio=ex.perfil.get("envoltorio", "-"))
     # sem vaga nada rodou: não é gate reprovado, então não há nota nem evidência
     if rodada.sem_vaga(feito.returncode, temporario.read_text(encoding="utf-8", errors="replace")):
         temporario.unlink()
-        raise pedido.Uso("gate não rodou: sem vaga na fila de builds; rode o mesmo comando de novo")
+        raise pedido.Uso("gate não rodou: sem vaga no envoltório; rode o mesmo comando de novo")
     # a nota vem antes da troca: queda entre as duas deixa a evidência velha, que não vale para o HEAD novo
     registro.anotar(run_dir, f"gate r{nn}: {feito.returncode}")
     os.replace(temporario, evidencia)
@@ -500,7 +499,8 @@ def _cli_build(run_dir: Path, relatorio: str | None) -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Wrapper por etapa do Fire.")
     comandos = parser.add_subparsers(dest="comando", required=True)
-    abrir_parser = comandos.add_parser("abrir", help="imprime identidade, perfil e raiz; saída 2 se indisponível")
+    abrir_parser = comandos.add_parser("abrir", help="imprime identidade, perfil e ficha; saída 2 se indisponível")
+    comandos.add_parser("identidade", help="imprime a identidade da máquina; saída 2 se indisponível")
     abrir_parser.add_argument("--cwd", type=Path, required=True)
     abrir_parser.add_argument("--nome")
     abrir_parser.add_argument("--perfis", type=Path, default=perfil._pasta_de_perfis())
@@ -516,6 +516,8 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     if args.comando == "abrir":
         return _cli_abrir(args.cwd, args.nome, args.perfis)
+    if args.comando == "identidade":
+        return _cli_identidade()
     try:
         if args.comando == "worktree":
             return _cli_worktree(args.run_dir)

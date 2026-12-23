@@ -467,6 +467,11 @@ PERFIL = ("- nome: proj\n- autorizacao_execucao: contrato\n- plataforma: ios-sim
           "\n## Pilha\n3. A\n4. B\n")
 
 
+def ligar_ontologia(run_dir: Path) -> None:
+    projeto = run_dir / "projeto.md"
+    projeto.write_text(projeto.read_text().replace("\n- ", "\n- ontologia: sim\n- ", 1))
+
+
 class MontarTest(unittest.TestCase):
     """`pedido.py montar`: o pedido inteiro sai do modelo e dos arquivos da execução."""
     gravar_run = PedidoTest.gravar_run
@@ -494,11 +499,17 @@ class MontarTest(unittest.TestCase):
             f"## Ontologia\n{ontologia}\n## Conhecimento\n{conhecimento}\n## Arquivos\n{arquivos}\n"
             f"## Decisões e lacunas\n- gatilho de design: nenhum\n")
 
-    def montar(self, papel="Programador", *opcoes, nota=None):
+    def montar(self, papel="Programador", *opcoes, nota=None, shell="/bin/zsh"):
         args = [sys.executable, str(SCRIPT), "montar", str(self.run_dir), papel, *opcoes]
         if nota is not None:
             args += ["--nota", "-"]
-        return subprocess.run(args, capture_output=True, text=True, input=nota)
+        return subprocess.run(args, capture_output=True, text=True, input=nota, env={**os.environ, "SHELL": shell})
+
+    def test_aviso_do_zsh_so_no_zsh(self):
+        for shell, avisa in (("/bin/zsh", True), ("/bin/bash", False), ("", False)):
+            with self.subTest(shell):
+                self.assertEqual(self.montar(shell=shell).returncode, 0)
+                self.assertEqual("O shell dos seus comandos é zsh" in self.pedido(), avisa)
 
     def pedido(self, nome="programador-r01.md") -> str:
         return (self.run_dir / "pedidos" / nome).read_text()
@@ -527,6 +538,7 @@ class MontarTest(unittest.TestCase):
         texto = self.pedido()
         self.assertNotIn("Documento declarado em `Conhecimento`", texto)
         self.assertNotIn("Regra nova ou alterada", texto)
+        ligar_ontologia(self.run_dir)
         self.gravar_contrato(conhecimento="- _docs/x.md", arquivos="- Sources/A.swift\n- _docs/x.md",
                              ontologia="- cria: X1")
         self.assertEqual(self.montar().returncode, 0)
@@ -706,40 +718,33 @@ class MontarTest(unittest.TestCase):
         (self.run_dir / "ticket.md").write_text(f"- fonte: jira\n- coleta: 2026-11-13T19:00:00Z\n- tipo: {tipo}\n"
                                                 "# PROJ-1 Prazo\n## Descrição\nx\n")
 
-    def test_montar_planejador_kb_e_literais(self):
+    def test_montar_planejador_literais_e_opcionais_desligados(self):
         self.preparar_planejador()
         feito = self.montar("Planejador")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         self.assertIn(f"envie: {(self.run_dir / 'pedidos' / 'planejador-r1.md').resolve()}", feito.stdout)
         texto = self.pedido("planejador-r1.md")
-        for trecho in ("--mode hotfix", "'PROJ-1 Prazo'", "--project proj", "Registre cada requisito uma vez",
-                       "Na base registrada, consulte `_docs/lessons-learned/index.md`", "realm", "# Contrato",
+        for trecho in ("Registre cada requisito uma vez",
+                       "realm", "# Contrato",
                        f"diretório: {self.run_dir}", f"saída: {self.run_dir / 'contract-r1.md'}", self.head,
                        "Expectations descreve comportamento observável", "Fora de Expectations, não cite os IDs"):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
         self.assertNotIn(pedido.TRABALHE_SO, texto)
         self.assertNotIn("{{", texto)
-        self.assertIn("/bin/kb outcome", texto)
-        self.assertNotIn("Mantenha do contrato anterior", texto)
+        for desligado in ("ontologia", "Ontologia", "acervo", "busque lições"):
+            self.assertNotIn(desligado, texto)
 
-    def test_modo_kb_feature_sem_tipo_e_hotfix_pela_branch(self):
-        import montagem
-        self.preparar_planejador(tipo="-")
-        self.assertEqual(montagem.modo_kb(self.run_dir), "feature")
-        self.preparar_planejador(tipo="-", extra="- branch proposta: fix/PROJ-1-x\n")
-        self.assertEqual(montagem.modo_kb(self.run_dir), "hotfix")
 
     def test_montar_planejador_revisao_cita_anterior(self):
         self.preparar_planejador(contrato="contract-r2.md")
+        self.no_perfil("- conhecimento_comando: busca-licoes --limite 5")
         feito = self.montar("Planejador", nota="O humano pediu prazo em dias úteis.\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("planejador-r2.md")
         self.assertIn(str(self.run_dir / "contract-r1.md"), texto)
-        # a consulta ao kb repete o título do ticket: a r2 reaproveita o julgamento da r1 sem novo outcome
-        self.assertNotIn("/bin/kb search", texto)
-        self.assertNotIn("/bin/kb outcome", texto)
-        self.assertIn("Mantenha do contrato anterior as linhas `- risco conhecido (kb <id8>)`", texto)
+        self.assertIn("Mantenha do contrato anterior as linhas `- risco conhecido:`", texto)
+        self.assertNotIn("busca-licoes", texto)  # só a r1 consulta o acervo
         feito = self.montar("Planejador", nota="Compare com contract-r3.md\n")
         self.assertEqual(feito.returncode, 1)
         self.assertIn("contrato citado não é o vigente: contract-r3.md", feito.stdout)
@@ -831,11 +836,18 @@ class MontarTest(unittest.TestCase):
                 self.assertEqual(feito.returncode, 2)
                 self.assertIn(f"variante {variante} não vale para {papel}", feito.stderr)
 
-    def test_montar_kb_com_titulo_com_crase_e_cifrao_vai_entre_aspas_simples(self):
+    def test_montar_consulta_ao_acervo_com_titulo_com_crase_e_cifrao_vai_entre_aspas_simples(self):
         self.preparar_planejador()
         (self.run_dir / "ticket.md").write_text("- fonte: jira\n- tipo: Bug\n# PROJ-1 Crash em `X` com $HOME\n")
+        self.no_perfil("- conhecimento_comando: busca-licoes --limite 5", "- conhecimento: docs/adr;docs/lições boas")
         self.assertEqual(self.montar("Planejador").returncode, 0)
-        self.assertIn("--mode hotfix 'PROJ-1 Crash em `X` com $HOME'", self.pedido("planejador-r1.md"))
+        texto = self.pedido("planejador-r1.md")
+        self.assertIn("`busca-licoes --limite 5 'PROJ-1 Crash em `X` com $HOME'`", texto)
+        self.assertIn("-- docs/adr 'docs/lições boas'`", texto)
+
+    def no_perfil(self, *linhas):
+        projeto = self.run_dir / "projeto.md"
+        projeto.write_text(projeto.read_text().replace("\n- ", "\n" + "\n".join(linhas) + "\n- ", 1))
 
     def test_montar_revisao_do_contrato_sem_nota_sai_1(self):
         self.preparar_planejador(contrato="contract-r2.md")
@@ -848,6 +860,7 @@ class MontarTest(unittest.TestCase):
         import montagem
         self.assertEqual(montagem.preencher("a{{#x}}b{{/x}}{{y}}", {"y": "1"}, set()), "a1")
         self.assertEqual(montagem.preencher("a{{#x}}b{{/x}}", {}, {"x"}), "ab")
+        self.assertEqual(montagem.preencher("a{{#x}}b{{#y}}c{{/y}}{{/x}}", {}, {"x"}), "ab")
         with self.assertRaises(pedido.Uso):
             montagem.preencher("{{z}}", {}, set())
 
@@ -1021,7 +1034,7 @@ class MontarLeitoresTest(unittest.TestCase):
         for trecho in ("papel: Crítico\n", "fase: critica\n", f"diretório: {self.run_dir}\n",
                        f"saída: {self.run_dir / 'contract-r2-critica.md'}\n", str(self.run_dir / "ticket.md"),
                        str(self.run_dir / "contract-r2.md"), str(self.run_dir / "design"),
-                       f"git -C {self.worktree} show {self.head}:AGENTS.md",
+                       f"git -C {self.worktree} show {self.head}:<caminho>` para qualquer arquivo, a começar por `AGENTS.md`",
                        "Você só lê: não edita, não faz commit e não executa build nem testes.",
                        "# Crítica contract-r2\n", f"- execução: {RUN_ID}\n", "| Id | Tipo | Severidade | Onde | Fonte |",
                        "`veredito` é `PRONTO` ou `AJUSTAR`", "O shell dos seus comandos é zsh"):
@@ -1264,6 +1277,7 @@ class MontarLeitoresTest(unittest.TestCase):
                  "_docs/ddd/state/ontology-index.jsonl")):
             with self.subTest(rotulo):
                 MontarTest.setUp(self)
+                ligar_ontologia(self.run_dir)
                 self.commitar_na_base(arquivos)
                 for papel, texto in self.pedidos_do_indice().items():
                     self.assertIn(f"git -C {self.worktree} show {self.head}:{indice}`", texto, papel)
@@ -1277,11 +1291,13 @@ class MontarLeitoresTest(unittest.TestCase):
                 ("base sem ontologia.json", {"README.md": "x\n"}, "DemoAppTests/DomainInvariants")):
             with self.subTest(rotulo):
                 MontarTest.setUp(self)
+                ligar_ontologia(self.run_dir)
                 self.commitar_na_base(arquivos)
                 for papel, texto in self.pedidos_do_indice().items():
                     self.assertIn(f"grep -i <palavra> {self.head} -- {pasta}`", texto, papel)
 
     def test_pedido_do_programador_cita_a_pasta_de_regras_da_base(self):
+        ligar_ontologia(self.run_dir)
         self.commitar_na_base({"ontologia.json": '{"indice": "i.jsonl", "testes": "DemoLegacyTests", '
                                                  '"dominio": "DomainInvariants"}\n'})
         MontarTest.gravar_execucao(self)
@@ -1308,6 +1324,7 @@ class MontarLeitoresTest(unittest.TestCase):
                 ("base sem ontologia.json", {}, "_docs/ddd/state/ontology-index.jsonl")):
             with self.subTest(rotulo):
                 MontarTest.setUp(self)
+                ligar_ontologia(self.run_dir)
                 self.commitar_na_base(arquivos or {"README.md": "x\n"})
                 MontarTest.preparar_planejador(self)
                 self.assertEqual(self.montar("Planejador").returncode, 0)
@@ -1319,6 +1336,7 @@ class MontarLeitoresTest(unittest.TestCase):
                               ("json que não é objeto", "[]\n")):
             with self.subTest(rotulo):
                 MontarTest.setUp(self)
+                ligar_ontologia(self.run_dir)
                 sha = self.commitar_na_base({"ontologia.json": texto})
                 with self.assertRaises(montagem.Falta) as erro:
                     montagem.indice_da_ontologia(str(self.worktree), sha)
@@ -1339,6 +1357,7 @@ class MontarLeitoresTest(unittest.TestCase):
         self.assertIn(sha, str(erro.exception))
 
     def test_indice_da_ontologia_com_base_ilegivel_falha_em_vez_de_cair_no_caminho_padrao(self):
+        ligar_ontologia(self.run_dir)
         self.commitar_na_base({"ontologia.json": '{"indice": "docs/outro.jsonl"}\n'})
         ausente = "0" * 40
         for rotulo, repo, sha in (("SHA ausente do repositório", str(self.worktree), ausente),

@@ -180,6 +180,14 @@ class Sintetica(_Plataforma):
         return []
 
 
+class Generic(Sintetica):
+    """Sem recurso, como a sintética, mas com o `.md` da skill."""
+
+    id = "generic"
+    ferramentas = ("git",)
+    sonda = ("git", "status", "--short")
+
+
 class JvmGradle(_Plataforma):
     """`build/` e `.gradle/` saem com a worktree; o emulador só nasce com expectativa `no emulador`."""
 
@@ -206,7 +214,7 @@ class JvmGradle(_Plataforma):
         return []
 
 
-REGISTRO: dict[str, type] = {IosSimulator.id: IosSimulator, JvmGradle.id: JvmGradle, Sintetica.id: Sintetica}
+REGISTRO: dict[str, type] = {Generic.id: Generic, IosSimulator.id: IosSimulator, JvmGradle.id: JvmGradle, Sintetica.id: Sintetica}
 
 
 def obter(plataforma: str, perfil: dict[str, str] | None = None) -> IosSimulator | JvmGradle | Sintetica:

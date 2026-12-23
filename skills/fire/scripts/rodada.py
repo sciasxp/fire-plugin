@@ -33,7 +33,7 @@ Ele também confere `## Vermelho` (função `vermelho`): rodada que altera códi
 Com `vermelho: verificar` no perfil, o comando precisa ser o do `teste_alvo` (com o destino da execução, havendo
 placeholder) e o script o roda com a worktree no commit só de teste, que volta à ref de antes no fim: saída 0
 reprova, timeout vai para `não conferido:`; a evidência fica em `<relatório>-vermelho.txt`.
-Vão para `não conferido:`: `make ontology-diff` (salvo a nota `ontologia: indisponível na base` em `run.md`),
+Vão para `não conferido:`: `make ontology-diff` (com `ontologia: sim` no perfil e sem a nota `ontologia: indisponível na base`),
 os testes da lista de antes sem correspondente (com as contagens) e as demais linhas de `## Verificações`.
 
 `qa`, depois do relatório do QA: aplica as condições formais do passo 2 da etapa 5, sem rodar o gate, e
@@ -101,7 +101,7 @@ BASE = re.compile(r".* @ ([0-9a-f]{40})")
 RODADA = re.compile(r"(?!00)[0-9]{2}")
 VERMELHO = re.compile(r"(?P<comando>.+?) → (?P<codigo>\d+); commit: (?P<sha>[0-9a-f]{40}); (?P<teste>\S.*)")
 DISPENSA = re.compile(r"vermelho: dispensado — (?P<motivo>\S.*)")
-VERMELHO_TIMEOUT = 1200  # segundos; espera na fila, build incremental e o teste direcionado
+VERMELHO_TIMEOUT = 1200  # segundos; espera no envoltório, build incremental e o teste direcionado
 SEM_VAGA = 75
 LINHA_TABELA = re.compile(r"E\d+")
 NOTA_ONTOLOGIA = re.compile(r"^- \S+ ontologia: indisponível na base\s*$", re.M)
@@ -202,7 +202,7 @@ class Execucao:
             return "-"
         if not perfil.SLUG.fullmatch(nome):
             raise pedido.Uso(f"plataforma ilegível no perfil: {nome!r}")
-        return perfil.carregar(perfil.PLATAFORMAS / f"{nome}.md").get("placeholder", "-")
+        return perfil.carregar(perfil.arquivo_da_plataforma(nome)).get("placeholder", "-")
 
     def contrato(self) -> str:
         return (self.run_dir / self.run["contrato"]).read_text(encoding="utf-8")
@@ -323,7 +323,7 @@ def arquivos_das_correcoes(ex: Execucao) -> set[str]:
 
 def conferir_ontologia(ex: Execucao, contrato: str, base: str) -> list[str]:
     """`make ontology-diff` roda o Makefile do produto: o script só diz o que o Orquestrador compara."""
-    if NOTA_ONTOLOGIA.search(ex.texto):
+    if ex.perfil.get("ontologia") != "sim" or NOTA_ONTOLOGIA.search(ex.texto):
         return []
     declarado = secao_lista(contrato, "Ontologia")
     conjuntos: dict[str, list[str]] = {"cria": [], "muda": [], "aposenta": [], "termos": []}
@@ -395,14 +395,13 @@ def comando_do_teste_alvo(ex: Execucao, comando: str) -> bool:
     return True
 
 
-def na_fila(comando: list[str]) -> list[str]:
-    """`comando` pelo executável de `FIRE_FILA`, uma fila de builds da máquina; sem a variável, o próprio comando."""
-    fila = os.environ.get("FIRE_FILA")
-    return [fila, *comando] if fila else comando
+def envolver(comando: list[str], envoltorio: str) -> list[str]:
+    """`comando` pelo `envoltorio` do perfil (uma fila de builds, por exemplo); com `-`, o próprio comando."""
+    return comando if envoltorio == "-" else [os.path.expanduser(p) for p in shlex.split(envoltorio)] + comando
 
 
 def sem_vaga(codigo: int | None, saida: str) -> bool:
-    """A fila desistiu sem rodar o comando (`SEM_VAGA` também pode ser o código do próprio comando)."""
+    """O envoltório desistiu sem rodar o comando (`SEM_VAGA` também pode ser o código do próprio comando)."""
     return codigo == SEM_VAGA and re.search(r"(?m)^\S+: sem vaga .*nada rodou$", saida) is not None
 
 
@@ -423,7 +422,7 @@ def rodar_vermelho(ex: Execucao, sha: str, comando: str, evidencia: Path) -> tup
     try:
         ambiente = {k: v for k, v in os.environ.items() if k not in perfil.GIT_DO_AMBIENTE}
         try:
-            feito = subprocess.run(na_fila(["/bin/bash", "-c", comando]), cwd=wt, capture_output=True, text=True,
+            feito = subprocess.run(envolver(["/bin/bash", "-c", comando], ex.perfil.get("envoltorio", "-")), cwd=wt, capture_output=True, text=True,
                                    env=ambiente, timeout=VERMELHO_TIMEOUT)
             codigo, saida = feito.returncode, (feito.stdout + feito.stderr)
         except subprocess.TimeoutExpired:
@@ -439,7 +438,7 @@ def rodar_vermelho(ex: Execucao, sha: str, comando: str, evidencia: Path) -> tup
     if codigo is None:
         pendentes.append(f"vermelho não verificado: {comando!r} passou de {VERMELHO_TIMEOUT} s (veja {evidencia.name})")
     elif sem_vaga(codigo, saida):
-        pendentes.append(f"vermelho não verificado: sem vaga na fila de builds para {comando!r} (veja {evidencia.name})")
+        pendentes.append(f"vermelho não verificado: sem vaga no envoltório para {comando!r} (veja {evidencia.name})")
     elif codigo == 0:
         problemas.append(f"Vermelho: {comando!r} sai com 0 no commit {sha[:12]}, sem o código: o teste não falha sem a "
                          f"mudança (veja {evidencia.name})")

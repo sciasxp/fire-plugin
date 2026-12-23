@@ -24,8 +24,10 @@ PEDIDOS = {path.relative_to(ROOT / "skills/fire/pedidos").with_suffix("").as_pos
            for path in (ROOT / "skills/fire/pedidos").rglob("*.md")}
 QUALIFICACAO = MODES["qualificacao"]
 TEARDOWN = MODES["teardown"]
+ONTOLOGIA = MODES["ontologia"]
 BASE_ALTERNATIVA = MODES["base-alternativa"]
 ADAPTERS = ROOT / "skills/fire/adapters"
+SCRIPTS = ROOT / "skills/fire/scripts"
 ADAPTERS_README = (ADAPTERS / "README.md").read_text()
 ADAPTER_FILES = {path.stem: path.read_text() for path in ADAPTERS.glob("*.md") if path.name != "README.md"}
 CAPABILITIES = (
@@ -62,7 +64,7 @@ class FireProcessContractTest(unittest.TestCase):
 
     def test_run_registra_versao_host_e_ambiente(self):
         for field in ("- protocolo: fire-multiharness/1", "- host: claude-code",
-                      "- ambiente: macos:<IOPlatformUUID>:<usuário>"):
+                      "- ambiente: <identidade do etapa.py abrir>"):
             with self.subTest(field=field):
                 self.assertIn(field, SKILL)
 
@@ -70,11 +72,11 @@ class FireProcessContractTest(unittest.TestCase):
         self.assertNotIn("delivery.md", SKILL)
         self.assertNotIn("### 7. Publicar", SKILL)
         self.assertNotIn("aguardando-publicacao", SKILL)
-        self.assertIn("Não faça push, MR, comentário Jira", SKILL)
+        self.assertIn("Não faça push, MR, comentário na issue ou no ticket", SKILL)
         self.assertIn("Não publique, abra MR", QUALIFICACAO)
 
     def test_qualificacao_exige_pedido_explicito_e_ticket_dedicado(self):
-        self.assertIn("Fire qualifique <Host> para PROJ-n", SKILL)
+        self.assertIn("Fire qualifique <Host> para <ticket>", SKILL)
         self.assertIn("ticket dedicado", SKILL)
         self.assertIn("modo: qualificacao", SKILL)
         self.assertIn("workers conforme a semântica do adapter selecionado", QUALIFICACAO)
@@ -96,26 +98,23 @@ class FireProcessContractTest(unittest.TestCase):
         self.assertIn("A exceção não se aplica a Fire normal", TEARDOWN)
 
     def test_handoff_entrega_branch_e_teardown_sem_acionar_review(self):
-        self.assertPattern(SKILL, r"envio-externo.{0,100}--branch")
         self.assertIn("Não acione a revisão automaticamente", SKILL)
-        self.assertIn("Com `handoff: nenhum`, informe que publicação e MR da branch local são manuais", SKILL)
-        self.assertIn("Com `handoff: envio-externo`, inclua o handoff literal para `envio-externo`", SKILL)
+        self.assertIn("Com `handoff` diferente de `-`, mostre o texto dele com `{BRANCH}`, `{BASE}` e `{RUN_DIR}` trocados "
+                      "pelos valores desta execução, sem executar nada dele", SKILL)
+        self.assertIn("Com `-`, informe que publicação e MR da branch local são manuais", SKILL)
         self.assertIn("Nos dois casos, indique `Fire teardown <RUN_ID>` como próximo passo após o envio", SKILL)
-        self.assertPattern(SKILL, r"envio-externo.{0,260}--fire-run")
-        self.assertIn("--fire-run", BASE_ALTERNATIVA)
-        self.assertIn("O handoff por pilha não leva `--fire-run`", BASE_ALTERNATIVA)
+        self.assertIn("O handoff da etapa 6 cita a `base-branch` como alvo do MR", BASE_ALTERNATIVA)
         self.assertIn("Fire teardown <RUN_ID>", SKILL)
 
     def test_teardown_prova_envio_identidade_e_estado_dos_workers(self):
         self.assertIn("git merge-base --is-ancestor", TEARDOWN)
-        # Envio por pilha (PROJ-302): o commit publicado vem de cherry-pick e prova a posse pelo patch-id.
+        # O humano publicou por cherry-pick em outra branch: o patch-id prova a posse.
         self.assertIn("Com a nota `publicação: <branch publicada> <P>..<S>` em `run.md`", TEARDOWN)
         self.assertIn("`git diff <SHA da base> <V> | git patch-id --stable` é igual à de "
                       "`git diff <P> <S> | git patch-id --stable`", TEARDOWN)
         self.assertIn("Patch-id diferente ou vazio recusa o teardown", TEARDOWN)
-        self.assertIn("macos:<IOPlatformUUID>:<usuário>", SKILL)
         self.assertIn("dispensado=<nome>", SKILL)
-        self.assertIn("macos:<IOPlatformUUID>:<usuário>", TEARDOWN)
+        self.assertIn("compare a linha `identidade:` com o manifesto", TEARDOWN)
         self.assertIn("dispensado=<nome>", TEARDOWN)
         self.assertIn("teardown: parcial", TEARDOWN)
         self.assertIn("sem `--force`", TEARDOWN)
@@ -176,12 +175,12 @@ class FireModesContractTest(unittest.TestCase):
     def test_skill_ativa_os_modos_por_pedido_explicito(self):
         self.assertIn("Fire revise <RUN_ID>", SKILL)
         self.assertIn("O envio exige revisão: rode `python3 <skill>/scripts/rodada.py envio <run_dir>`", SKILL)
-        self.assertIn("Fire corrija PROJ-n", SKILL)
+        self.assertIn("Fire corrija <TICKET>", SKILL)
         self.assertIn("`modos/revisao.md`", SKILL)
         self.assertIn("`modos/correcao.md`", SKILL)
         self.assertIn("Fire retro <RUN_ID>", SKILL)
         self.assertIn("`modos/retro.md`", SKILL)
-        self.assertIn("Fire qualifique <Host> para PROJ-n", SKILL)
+        self.assertIn("Fire qualifique <Host> para <ticket>", SKILL)
         self.assertIn("`<skill>/modos/qualificacao.md`", SKILL)
         self.assertIn("`<skill>/modos/base-alternativa.md`", SKILL)
         self.assertIn("`<skill>/modos/teardown.md`", SKILL)
@@ -190,7 +189,7 @@ class FireModesContractTest(unittest.TestCase):
         self.assertIn("`modos/ajuste.md`", SKILL)
         self.assertEqual(set(MODES), {"revisao", "correcao", "autodrive", "retro",
                                       "qualificacao", "base-alternativa", "teardown",
-                                      "ticket-visual", "ajuste"})
+                                      "ticket-visual", "ajuste", "ontologia"})
 
     def test_fase_revisao_no_vocabulario(self):
         self.assertPattern(SKILL, r"`fase` só usa:[^\n]*`revisao`")
@@ -320,9 +319,9 @@ class FireModesContractTest(unittest.TestCase):
     def test_correcao_entrega_pelo_envio_idempotente(self):
         text = MODES["correcao"]
         self.assertIn("O handoff é o da etapa 6 da skill, pelo `handoff` do perfil", text)
-        self.assertIn("com `handoff: nenhum`, a publicação manual leva os commits novos à mesma branch", text)
+        self.assertIn("a publicação leva os commits novos à mesma branch", text)
         self.assertIn("reaproveita o MR aberto", text)
-        self.assertIn("Não faça push, MR, comentário Jira", text)
+        self.assertIn("Não faça push, MR, comentário na issue ou no ticket", text)
 
     def test_ajuste_exige_execucao_concluida_e_desmontavel(self):
         text = MODES["ajuste"]
@@ -331,7 +330,7 @@ class FireModesContractTest(unittest.TestCase):
             with self.subTest(literal=literal):
                 self.assertIn(literal, text)
         self.assertIn("recusa sem alterar a execução", text)
-        self.assertIn("`teardown: feito`: indique `Fire corrija PROJ-n`", text)
+        self.assertIn("`teardown: feito`: indique `Fire corrija <TICKET>`", text)
         self.assertIn("fora de `concluida`: indique a retomada", text)
 
     def test_ajuste_recusa_sem_descartar_e_sem_mandar_retomar_terminal(self):
@@ -455,7 +454,7 @@ class FireQaVerifyContractTest(unittest.TestCase):
 
     def test_handoff_so_depois_do_envio_conferido(self):
         passo4 = SKILL.split("### 6. Concluir a entrega validada")[1].split("\n4. ")[1].split("\n## ")[0]
-        self.assertLess(passo4.index("rodada.py envio <run_dir>"), passo4.index("inclua o handoff literal"))
+        self.assertLess(passo4.index("rodada.py envio <run_dir>"), passo4.index("mostre o texto dele"))
         self.assertIn("não mostre handoff nem instrução de publicação, qualquer que seja o `handoff`", passo4)
         self.assertIn("rode `rodada.py envio <run_dir>` de novo: saída diferente de 0 mantém o gate aberto", MODES["autodrive"])
 
@@ -503,7 +502,7 @@ class FireContratoDesignOntologiaTest(unittest.TestCase):
 
     def test_modelo_do_contrato_tem_as_tres_secoes_na_ordem(self):
         modelo = PEDIDOS["planejador"]
-        self.assertPattern(modelo, r"## Fora de escopo\n## Design\n## Ontologia\n## Conhecimento\n## Arquivos")
+        self.assertPattern(modelo, r"## Fora de escopo\n## Design\n\{\{#ontologia\}\}## Ontologia\n\{\{/ontologia\}\}## Conhecimento\n## Arquivos")
         for linha in ("- cria: <id>", "- muda: <id>", "- aposenta: <id>", "- termos: <Nome>", "- indisponível na base",
                       "- adr: <caminho>", "- documento: <caminho>"):
             self.assertIn(linha, modelo)
@@ -535,30 +534,12 @@ class FireContratoDesignOntologiaTest(unittest.TestCase):
 
     def test_pedido_do_planejador_le_a_base_por_show_e_grep(self):
         modelo = PEDIDOS["planejador"]
-        self.assertIn("git -C {{repositorio}} show {{sha}}:AGENTS.md", modelo)
+        self.assertIn("git -C {{repositorio}} show {{sha}}:<caminho>`, a começar por `AGENTS.md` ou `CLAUDE.md`", modelo)
         self.assertIn("git -C {{repositorio}} show {{sha}}:_docs/ontology/README.md", modelo)
         self.assertIn("git -C {{repositorio}} show {{sha}}:{{indice_ontologia}}", modelo)
         self.assertNotIn("ontology-index.json", modelo)
         self.assertIn("git -C {{repositorio}} grep -i <palavra> {{sha}} -- {{dominio_ontologia}}`", modelo)
-        self.assertIn("Nunca use o working tree do checkout principal como fonte da ontologia", modelo)
-
-    def test_pedido_do_planejador_consulta_o_acervo_kb_sem_bloquear(self):
-        # o comando é montado pelo `montagem.py` (modo por `- tipo:` ou pela branch, ver test_pedido); as regras vão no modelo
-        self.assertIn("/bin/kb search --project", MONTAGEM_PY)
-        self.assertIn("--mode {modo_kb(run_dir)}", MONTAGEM_PY)
-        self.assertIn("ela escolhe `<branch_bug>/` e o modo do `kb search` do Planejador", SKILL)
-        modelo = PEDIDOS["planejador"]
-        self.assertIn("Consulte também o acervo `kb` com `{{kb}}`", modelo)
-        self.assertIn("`- risco conhecido (kb <id8>): <título> — <por que se aplica>`", modelo)
-        self.assertIn("`{{raiz}}/bin/kb outcome <id8> approved|partial|irrelevant|outdated`", modelo)
-        self.assertIn("categoria posicional", modelo)
-        for desfecho in ("approved", "partial", "irrelevant", "outdated"):
-            self.assertIn(f"`{desfecho}`", modelo)
-        self.assertIn("`outdated` arquiva a memória para todos os projetos", modelo)
-        self.assertIn("só quando o código da base registrada a contradiz", modelo)
-        self.assertIn("começa pelo id (memória ou documento)", modelo)
-        self.assertIn("`- nota:` em `## Decisões e lacunas`", modelo)
-        self.assertIn("não bloqueia o contrato", modelo)
+        self.assertIn("Nunca use o working tree do checkout principal", modelo)
 
     def test_pedido_do_planejador_exige_regras_fora_de_expectations(self):
         modelo = PEDIDOS["planejador"]
@@ -588,15 +569,16 @@ class FireContratoDesignOntologiaTest(unittest.TestCase):
     def test_gate_contrato_mostra_design_ontologia_gatilho_e_critica(self):
         etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
         self.assertIn("`## Design` resumido", etapa2)
-        self.assertIn("`## Ontologia`", etapa2)
+        self.assertIn("Apresente `## Ontologia` no gate `contrato`", ONTOLOGIA)
         self.assertIn("`gatilho de design`", etapa2)
         self.assertIn("resumo da crítica", etapa2)
 
     def test_mudar_ontologia_ou_conhecimento_apos_aprovacao_reabre_contrato(self):
         self.assertPattern(
             SKILL,
-            r"Mudar `## Ontologia` ou `## Conhecimento` depois da aprovação.{0,120}contract-r\(N\+1\)`",
+            r"Mudar `## Conhecimento` depois da aprovação.{0,120}contract-r\(N\+1\)`",
         )
+        self.assertIn("Mudá-la depois da aprovação é mudança de comportamento ou escopo", ONTOLOGIA)
 
 
 class FireCriticoContractTest(unittest.TestCase):
@@ -673,11 +655,11 @@ class FireConhecimentoContractTest(unittest.TestCase):
     def test_programador_recebe_as_tres_secoes(self):
         etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
         modelo = PEDIDOS["programador"]
-        for section in ("`## Design`", "`## Ontologia`", "`## Conhecimento`"):
+        for section in ("`## Design`", "{{#ontologia}}", "`## Conhecimento`"):
             with self.subTest(section=section):
                 self.assertIn(section, modelo)
         self.assertIn("sem a seção Expectations", etapa4)
-        for trecho in ("destino documental vigente", "test_<id>__<cenário>", "_docs/adrs/", "ddd-decisions-log.md"):
+        for trecho in ("destino documental vigente", "test_<id>__<cenário>", "formato dos documentos vizinhos"):
             self.assertIn(trecho, modelo)
 
     def test_aceite_exige_conhecimento_no_diff(self):
@@ -699,7 +681,8 @@ class FireConhecimentoContractTest(unittest.TestCase):
         self.assertIn("não sobrescreve a base da correção", text)
 
     def test_resumo_final_lista_ontologia_e_conhecimento(self):
-        self.assertIn("a `## Ontologia` declarada, os documentos de `## Conhecimento`", SKILL)
+        self.assertIn("riscos conhecidos, os documentos de `## Conhecimento`", SKILL)
+        self.assertIn("O resumo traz a `## Ontologia` declarada", ONTOLOGIA)
 
 
 class FireOntologiaContractTest(unittest.TestCase):
@@ -711,7 +694,9 @@ class FireOntologiaContractTest(unittest.TestCase):
         self.assertIn("a nota de dispensada ou de não executada", SKILL)
 
     def test_ontologia_detectada_pela_base_nao_pelo_checkout(self):
-        passo1 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("2. Grave `contrato:")[0]
+        etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("2. Grave `contrato:")[0]
+        self.assertIn("Com `ontologia: sim` no perfil, leia agora `modos/ontologia.md`", etapa2)
+        passo1 = ONTOLOGIA.split("## Etapa 2")[1].split("## Etapa 4")[0]
         self.assertIn("nunca pelo checkout", passo1)
         self.assertIn("cat-file -e <SHA>:ontologia.json", passo1)
         self.assertNotIn("ontology-tools", passo1)
@@ -720,18 +705,18 @@ class FireOntologiaContractTest(unittest.TestCase):
 
     def test_contrato_com_axioma_cobre_o_indice_em_arquivos(self):
         self.assertPattern(
-            SKILL,
-            r"`cria`, `muda` ou `aposenta` em `## Ontologia`, `## Arquivos` cobrindo o índice da base "
+            ONTOLOGIA,
+            r"com `cria`, `muda` ou `aposenta`, `## Arquivos` cobre o índice da base "
             r"\(o campo `indice` do `ontologia\.json` no SHA.{0,80}ontology-retirements\.json` com `aposenta`",
         )
 
     def test_programador_recebe_regra_de_ingestao(self):
         modelo = PEDIDOS["programador"]
         self.assertIn("`{{dominio_ontologia}}/<BC>/`, seguido de `make ontology-index`", modelo)
-        self.assertIn("`make ontology-retire ID=<id> REASON=<motivo> TICKET=<PROJ-n>`", modelo)
+        self.assertIn("`make ontology-retire ID=<id> REASON=<motivo> TICKET=<ticket>`", modelo)
 
     def test_aceite_pela_igualdade_de_conjuntos_por_operacao(self):
-        etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
+        etapa4 = ONTOLOGIA.split("## Etapa 4")[1].split("## Etapa 6")[0]
         self.assertIn("`make -s ontology-diff BASE=<SHA da base>` na worktree", etapa4)
         self.assertIn("cada conjunto é igual ao declarado na operação correspondente", etapa4)
         for pair in ("`cria` com `created`", "`muda` com `changed`", "`aposenta` com `retired`",
@@ -742,10 +727,10 @@ class FireOntologiaContractTest(unittest.TestCase):
         self.assertIn("cita cada ID fora do declarado ou declarado e não entregue", etapa4)
 
     def test_base_sem_fingerprint_desliga_a_checagem(self):
-        etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
+        etapa4 = ONTOLOGIA.split("## Etapa 4")[1].split("## Etapa 6")[0]
         self.assertPattern(
             etapa4,
-            r"`fingerprints_in_base: false`, a checagem de ontologia não vale.{0,200}"
+            r"`fingerprints_in_base: false`, a checagem não vale.{0,200}"
             r"sem tratar a entrega como inválida",
         )
 
@@ -754,82 +739,54 @@ class FireOntologiaContractTest(unittest.TestCase):
         self.assertNotIn("make verify", PEDIDOS["qa"])
 
 class FireProjetoContractTest(unittest.TestCase):
-    def test_qualificacao_de_projeto_exige_pedido_status_host_e_ticket(self):
-        secao = QUALIFICACAO.split("## Qualificação de projeto")[1]
-        for trecho in ("`Fire qualifique o projeto <nome> para PROJ-n`", "precisa estar `em qualificação`",
-                       "Projeto `suportado` ou `planejado` recusa o modo", "ticket dedicado à qualificação",
-                       "O host precisa estar `suportado`", "`- <ISO> qualificação de projeto: <nome>`",
-                       "O resto é Fire normal",
-                       "saída diferente de 0 de `etapa.py abrir --nome` recusa o modo, sem gate `projeto`",
-                       "exceto a saída 2 com `motivo: identidade indisponível`, que pausa antes de criar arquivos, "
-                       "como na etapa 1"):
-            self.assertIn(trecho, secao)
-        self.assertIn('"Fire qualifique o projeto NOME para PROJ-n"', SKILL.split("\n---\n")[0])
-        self.assertIn('Pedido explícito "Fire qualifique o projeto <nome> para PROJ-n"', SKILL)
-        self.assertIn("A única exceção é o pedido de qualificação de projeto", SKILL)
-        self.assertIn("`Fire corrija` cuja execução de origem tem a nota `qualificação de projeto:`", SKILL)
-        self.assertIn("O projeto da execução precisa estar `suportado`.", QUALIFICACAO)
-        self.assertIn("o pedido de projeto prevalece sobre o de host", SKILL)
-
-    def test_qualificacao_de_projeto_tem_criterio_e_evidencia(self):
-        secao = QUALIFICACAO.split("## Qualificação de projeto")[1]
-        for trecho in ("o `gate_canônico` do Orquestrador com código 0 (nota `gate rNN: 0` e `evidence/rNN-gate-orquestrador.txt`) e testes executados no log",
-                       "o perfil aceito por `perfil.py execucao`", "e `teardown: feito`",
-                       "com o RUN_ID na coluna Evidência, em uma alteração separada e revisável",
-                       "A qualificação não autoriza suporte para outros projetos nem hosts"):
-            self.assertIn(trecho, secao)
 
     def test_selecao_usa_o_script_e_gate_projeto(self):
         self.assertIn("python3 <skill>/scripts/etapa.py abrir --cwd <diretório corrente>", SKILL)
         self.assertIn("Saída 2 com `motivo: identidade indisponível`: pause antes de criar arquivos", SKILL)
-        self.assertIn("saída 2 sem linha `motivo:` (erro de uso)", SKILL)
+        self.assertIn("Saída 2 sem linha `motivo:` (erro de uso)", SKILL)
         self.assertNotIn("sem `candidatos:` (identidade indisponível)", SKILL)
         self.assertIn(
             "| `projeto` | perfil de projeto sem seleção | uma opção por perfil candidato, com o `repositório` "
             "do perfil na descrição | nenhuma |",
             SKILL,
         )
-        self.assertIn("Fire para PROJ-n em <projeto>", SKILL)
+        self.assertIn("Fire para <tarefa> em <projeto>", SKILL)
 
     def test_etapa_1_usa_o_abrir_e_o_teardown_guarda_a_receita(self):
         etapa1 = SKILL.split("### 1. Coletar")[1].split("### 2.")[0]
         etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
         self.assertNotIn("ioreg -rd1", etapa1)
         self.assertIn("saída 2 com `motivo: identidade indisponível` pausa antes de criar arquivos", etapa1)
-        self.assertIn("--show-toplevel", MONTAGEM_PY)  # a raiz do `kb` do Planejador
-        self.assertIn("Recalcule `macos:<IOPlatformUUID>:<usuário>` com `ioreg -rd1 -c IOPlatformExpertDevice` e "
-                      "`id -un` e compare com o manifesto.", TEARDOWN)
-        # a correção não roda a seleção, logo não roda o `abrir`: a receita fica escrita no modo
-        self.assertIn("calcule a identidade `macos:<IOPlatformUUID>:<usuário>` com `ioreg -rd1 -c IOPlatformExpertDevice` e "
-                      "`id -un`; se não estiver disponível, pause antes de criar arquivos", MODES["correcao"])
-        # a retomada e a revisão recalculam a identidade sem o `abrir`: a receita fica na seção Retomada
+        # a skill instalada como plugin não está num repositório git: nada pode depender da raiz dela
+        for script in SCRIPTS.glob("*.py"):
+            self.assertNotIn("--show-toplevel", script.read_text(), script.name)
+        identidade = "`python3 <skill>/scripts/etapa.py identidade`"
+        self.assertIn(f"Rode {identidade} e compare a linha `identidade:` com o manifesto", TEARDOWN)
+        # a correção não roda a seleção, logo não roda o `abrir`
+        self.assertIn(f"obtenha a identidade com {identidade}; se não estiver disponível, pause antes de criar arquivos", MODES["correcao"])
         retomada = SKILL.split("## Retomada e respostas")[1].split("## Limites")[0]
-        self.assertIn("Recalcule a identidade `macos:<IOPlatformUUID>:<usuário>` com `ioreg -rd1 -c IOPlatformExpertDevice` "
-                      "e `id -un`; identidade indisponível pausa, como na etapa 1.", retomada)
+        self.assertIn(f"Recalcule a identidade com {identidade}; identidade indisponível pausa, como na etapa 1.", retomada)
         self.assertIn("a mesma identidade `ambiente` da execução, como na retomada", MODES["revisao"])
 
-    def test_selecao_congela_e_tem_legado(self):
-        self.assertIn("copie o perfil para `<run_dir>/projeto.md`", SKILL)
+    def test_selecao_congela_o_perfil(self):
+        self.assertIn("python3 <skill>/scripts/perfil.py congelar <perfil> <run_dir>", SKILL)
         self.assertIn("nunca do arquivo da skill; a execução nunca troca de projeto", SKILL)
-        self.assertIn(
-            "Execução sem `<run_dir>/projeto.md` e sem a nota `projeto:`, criada antes dos perfis, usa `<skill>/projetos/demo-ios.md`",
-            SKILL,
-        )
+        self.assertIn("Saída 2 (cópia ausente, inválida ou com nome diferente da nota", SKILL)
 
     def test_execucao_viva_e_do_projeto_do_pedido(self):
         ativacao = SKILL.split("## Ativação")[1].split("## Convenções")[0]
         for trecho in ("selecione antes o projeto do pedido", "em `$FIRE_OUT/<TICKET>/` desse projeto",
                        "`python3 <skill>/scripts/perfil.py execucao <run_dir>`",
                        "execução com saída diferente de 0 fica fora da seleção, citada ao humano com a linha `motivo:`",
-                       "nesta busca, a seleção só filtra as execuções pelo projeto, sem a regra de status da matriz nem gate de `suportado`; um projeto não `suportado` ainda acha a execução viva dele"):
+                       "nesta busca, a seleção só filtra as execuções pelo projeto, sem pedir aprovação de comandos"):
             self.assertIn(trecho, ativacao)
-        self.assertIn("a etapa 1 reaproveita o perfil escolhido e aplica a regra de status da matriz", ativacao)
+        self.assertIn("a etapa 1 reaproveita o perfil escolhido", ativacao)
         self.assertNotIn("a etapa 1 reaproveita essa seleção", ativacao)
         self.assertIn("| `runid` | escolha entre execuções elegíveis | uma opção por execução, com projeto, fase e data", SKILL)
 
     def test_copia_antes_do_run_md_e_nota_com_origem(self):
         selecao = SKILL.split("## Seleção do projeto")[1].split("## Plataforma")[0]
-        self.assertIn("e antes de gravar `run.md`, copie o perfil para `<run_dir>/projeto.md`", selecao)
+        self.assertIn("e antes de gravar `run.md`, congele o perfil com", selecao)
         self.assertIn("`- <ISO> projeto: <nome> de <caminho do perfil copiado>`", selecao)
         self.assertIn("Depois de gravar `run.md`, confirme com `python3 <skill>/scripts/perfil.py execucao <run_dir>`", selecao)
         self.assertNotIn("a linha `- <ISO> projeto: <nome>`.", SKILL)
@@ -853,17 +810,16 @@ class FireProjetoContractTest(unittest.TestCase):
         etapa1 = SKILL.split("### 1. Coletar")[1].split("### 2.")[0]
         passo2 = etapa1.split("\n2. ")[1].split("\n3. ")[0]
         self.assertIn(
-            'Antes de criar `<run_dir>`, selecione o projeto; logo depois, e antes de gravar `run.md`, copie o perfil para '
-            '`<run_dir>/projeto.md` (ver "Seleção do projeto").',
+            'Antes de criar `<run_dir>`, selecione o projeto; logo depois, e antes de gravar `run.md`, congele o perfil '
+            '(ver "Seleção do projeto").',
             passo2,
         )
         self.assertIn("Descubra os perfis de modelo pelo adapter", etapa1)
         self.assertNotIn("Descubra perfis pelo adapter", SKILL)
         selecao = SKILL.split("## Seleção do projeto")[1].split("## Qualificação de host")[0]
         self.assertIn(
-            "Sem candidato, saída 2 sem linha `motivo:` (erro de uso) ou saída diferente de 0 e 2: mostre a saída do script e pause sem criar a execução. "
-            "Com a escolha, rode de novo com `--nome <escolhido>`; o gate só oferece projetos `suportado` na linha `candidato:` e, "
-            "se nenhum candidato for `suportado`, mostre a saída do script e pause sem criar a execução, sem gate vazio.",
+            "Saída 2 sem linha `motivo:` (erro de uso) ou saída diferente de 0 e 2: mostre a saída do script e pause sem criar a execução. "
+            "Com a escolha, rode de novo com `--nome <escolhido>`",
             selecao,
         )
         self.assertIn(
@@ -891,7 +847,7 @@ class FireProjetoContractTest(unittest.TestCase):
             "- base: <base_padrão> @ <sha completo>",
             "- branch: <branch_outros>/PROJ-123-slug",
             "- branch proposta: <branch_outros>/PROJ-123-slug",
-            "`<branch_bug>/` para ticket de bug no Jira, `<branch_outros>/` para os demais",
+            "`<branch_bug>/` para tarefa com `- tipo: Bug` em `ticket.md`, `<branch_outros>/` para as demais",
             "`testes_padrão` e `testes_caminhos`",
             "a instrução `teste_alvo` do perfil",
             "`gate_canônico` do perfil",
@@ -943,13 +899,13 @@ class FireProjetoContractTest(unittest.TestCase):
             self.assertIn("`ferramentas` da plataforma do projeto", ADAPTER_FILES[host])
 
     def test_pilha_do_perfil_entra_pelo_numero_proprio(self):
-        pilha = (ROOT / "skills/fire/projetos/demo-ios.md").read_text().split("## Pilha\n")[1]
+        pilha = (ROOT / "tests/fixtures/projetos/demo-ios.md").read_text().split("## Pilha\n")[1]
         linhas = [linha for linha in pilha.splitlines() if linha.strip()]
         self.assertEqual(len(linhas), 2)
         self.assertTrue(linhas[0].startswith("3. "), linhas[0])
         self.assertTrue(linhas[1].startswith("4. "), linhas[1])
         etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
-        self.assertIn("2. O que o projeto já tem: procure extension, helper, componente ou serviço antes de criar outro.\n"
+        self.assertIn("2. O que o projeto já tem: procure extensão, helper, componente ou serviço antes de criar outro.\n"
                       "{{pilha}}\n5. Um pacote que o projeto já declara.", PEDIDOS["programador"])
         self.assertIn("as duas linhas de `## Pilha`", etapa4)
         self.assertNotIn("linha 3 de", SKILL)
@@ -979,8 +935,7 @@ class FireProjetoContractTest(unittest.TestCase):
     def test_fire_projetos_aponta_a_pasta_de_perfis_do_harness(self):
         selecao = SKILL.split("## Seleção do projeto")[1].split("## Qualificação de host")[0]
         self.assertIn(
-            "Com `FIRE_PROJETOS` definido, os perfis vêm dessa pasta (uso do harness), "
-            "e a cópia congelada segue a mesma regra.",
+            "`FIRE_PROJETOS` e `FIRE_CONFIG` trocam essas pastas (uso do harness).",
             selecao,
         )
 
@@ -1014,7 +969,6 @@ class FireProjetoContractTest(unittest.TestCase):
                        "nenhuma execução viva do ticket no projeto da origem",
                        "o arquivo da linha `perfil:` de `perfil.py execucao` da origem",
                        "gate `runid` com projeto, branch e data",
-                       "carrega a nota `qualificação de projeto:`",
                        "Antes de gravar `run.md`, copie"):
             self.assertIn(trecho, text)
         step1 = text.split("1. **Coletar.**")[1].split("2. **Contrato.**")[0]
@@ -1026,7 +980,7 @@ class FireProjetoContractTest(unittest.TestCase):
         self.assertIn("recuse informando o `motivo:`, sem gravar nada", text)
 
     def test_publicacao_segue_o_handoff_do_perfil(self):
-        self.assertIn("A publicação fica fora do Fire, pelo `handoff` do perfil", SKILL)
+        self.assertIn("A publicação fica fora do Fire, à mão ou como diz o `handoff` do perfil", SKILL)
         self.assertNotIn("A publicação pertence ao fluxo separado", SKILL)
 
 
@@ -1173,9 +1127,6 @@ class FirePreparoF4Test(unittest.TestCase):
         "do Programador, com o comando e a linha `erro:` em `próxima ação`. A worktree já está "
         "no manifesto e o teardown a remove; arquivo que o preparo cria precisa ser ignorado "
         "pelo git do projeto, senão a worktree fica suja.")
-    QUALIFICACAO = (
-        "Se a plataforma do projeto estiver `em qualificação` em `plataformas/README.md`, a "
-        "mesma evidência a promove a `suportado` na mesma alteração da matriz.")
 
     @staticmethod
     def _etapa3():
@@ -1227,16 +1178,21 @@ class FirePreparoF4Test(unittest.TestCase):
         self.assertIn("\n7. Se `acesso_worker_garantido: não`", etapa3)
         self.assertIn("\n8. Grave `fase: build`, `rodada: 01`.", etapa3)
 
-    def test_qualificacao_de_projeto_promove_a_plataforma_junto(self):
-        secao = QUALIFICACAO.split("## Qualificação de projeto")[1]
-        self.assertIn(self.QUALIFICACAO, secao)
 
-    def test_readme_de_projetos_diz_que_a_plataforma_sobe_junto(self):
-        readme = (ROOT / "skills/fire/projetos/README.md").read_text()
-        matriz = readme.split("## Matriz de projetos")[1].split("## Notas")[0]
-        self.assertIn(
-            "Plataforma `em qualificação` em `plataformas/README.md` sobe a `suportado` junto com "
-            "o projeto: a mesma evidência e a mesma alteração da matriz.", matriz)
+class ComandosDoRepositorioTest(unittest.TestCase):
+    """Os comandos de `.fire/project.md` podem ser de terceiros: nada roda antes da aprovação."""
+
+    def test_gate_comandos_vem_antes_de_criar_a_execucao(self):
+        selecao = SKILL.split("## Seleção do projeto")[1].split("## Plataforma")[0]
+        self.assertIn("Antes de criar `<run_dir>` e de rodar qualquer um deles, mostre todas as linhas `comando:`, literais, "
+                      "e apresente o gate `comandos`", selecao)
+        self.assertIn("perfil.py aprovar <perfil> --hash <hash>", selecao)
+        self.assertIn("Sem aprovação, pare sem criar a execução", selecao)
+        self.assertLess(selecao.index("gate `comandos`"), selecao.index("perfil.py congelar"))
+
+    def test_gate_comandos_e_do_humano_no_autodrive(self):
+        self.assertIn("Os gates de seleção (`host`, `projeto`, `comandos`, `runid`)", SKILL)
+        self.assertIn("| `comandos` | `confiança: pendente` no `etapa.py abrir` | Aprovar os comandos; Não aprovar | nenhuma |", SKILL)
 
 
 class FireRetomadaF5Test(unittest.TestCase):
@@ -1488,8 +1444,8 @@ class AutodriveContractTest(unittest.TestCase):
 
     def test_skill_ativa_o_modo(self):
         self.assertPattern(SKILL, r"modos/autodrive\.md")
-        self.assertPattern(SKILL, r"Fire autodrive para PROJ-n")
-        self.assertPattern(self.secao("Ativação", SKILL), r"/fire autodrive PROJ-n.{0,300}modos/autodrive\.md")
+        self.assertPattern(SKILL, r"Fire autodrive para <tarefa>")
+        self.assertPattern(self.secao("Ativação", SKILL), r"/fire autodrive <tarefa>.{0,300}modos/autodrive\.md")
 
     def test_skill_catalogo_tem_o_gate_final(self):
         self.assertPattern(SKILL, r"\n\| `final` \|[^\n]*Enviar para review[^\n]*Corrigir")
@@ -2067,21 +2023,6 @@ class AchadosAutodriveProj305Test(unittest.TestCase):
         self.assertIn("`herdada rMM` na evidência", SKILL)
         self.assertIn("Arquivo fora de `testes_caminhos` ou contraprova que não discrimina: QA completo", SKILL)
 
-    def test_envio_por_pilha_fora_da_worktree_com_gate(self):
-        modo = MODES["base-alternativa"]
-        self.assertIn("Com `handoff_pilha: <prefixo>` no perfil, diferente de `-`, o envio é por pilha", modo)
-        self.assertIn("todos fora da worktree e da branch do Fire", modo)
-        self.assertIn("a partir de `origin/<prefixo>-<n anterior>`", modo)
-        self.assertIn("Rode o `gate_canônico` do perfil na pilha. Só envie com código 0.", modo)
-        self.assertIn("`- <ISO> publicação: <branch> <SHA de partida>..<SHA publicado>`", modo)
-        self.assertIn("Na correção (`modos/correcao.md`), `<prefixo>-<n>` já existe", modo)
-        self.assertIn("A nota de publicação repete o `<SHA de partida>` da nota da origem", modo)
-        correcao = MODES["correcao"]
-        self.assertIn("também é elegível pela prova por patch-id do passo 2 de `modos/teardown.md`", correcao)
-        self.assertIn("Dispense o `fetch` e exija a branch local no `último commit validado` da origem", correcao)
-        self.assertIn("Origem com envio por pilha segue a pilha de `modos/base-alternativa.md`", correcao)
-        self.assertIn("ou a pilha de `handoff_pilha`", SKILL)
-
     def test_menor_so_de_teste_nao_abre_rodada(self):
         politica = MODES["autodrive"].split("## Política por gate", 1)[1].split("| Gate |", 1)[0]
         self.assertIn("título de teste ou código de teste, sem mudar código de produto", politica)
@@ -2150,7 +2091,7 @@ class FireWrapperEtapaAdapterTest(unittest.TestCase):
 class CandidatosDoAbrirTest(unittest.TestCase):
     def test_gate_projeto_usa_a_linha_candidato(self):
         self.assertIn("da linha `candidato:` do script", SKILL)
-        self.assertIn("o gate só oferece projetos `suportado` na linha `candidato:`", SKILL)
+        self.assertIn("em cada opção, o `repositório` do perfil candidato", SKILL)
         self.assertNotIn("lido do arquivo do candidato na pasta de perfis", SKILL)
 
 
@@ -2215,8 +2156,8 @@ class FireFichaAbrirTest(unittest.TestCase):
 
     def test_skill_usa_a_ficha_do_abrir(self):
         self.assertIn("`raízes:`", SKILL)
-        self.assertIn("`suporte:`", SKILL)
-        self.assertIn("não leia o perfil, a matriz nem as variáveis", SKILL)
+        self.assertIn("`confiança:`", SKILL)
+        self.assertIn("não leia o perfil nem as variáveis", SKILL)
 
     def test_adapter_aplica_a_linha_permissao(self):
         texto = ADAPTER_FILES["claude-code"]

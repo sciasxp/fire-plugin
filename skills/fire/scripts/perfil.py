@@ -1,33 +1,47 @@
 #!/usr/bin/env python3
-"""Carrega e valida o perfil de projeto do Fire (`projetos/<nome>.md`).
+"""Carrega, valida, aprova e congela o perfil de projeto do Fire (formato em `references/perfil.md`).
 
 Uso:
   python3 perfil.py validar <arquivo>
   python3 perfil.py selecionar --cwd <dir> [--nome <projeto>] [--perfis <dir>]
-  python3 perfil.py execucao <run_dir> [--perfis <dir>]
+  python3 perfil.py aprovar <arquivo> --hash <hash>
+  python3 perfil.py congelar <arquivo> <run_dir>
+  python3 perfil.py execucao <run_dir>
 
 `validar` sai com 0 e sem texto se o perfil é válido; com 1 e um erro por linha em stderr se é
 inválido, ilegível ou tem campos duplicados com valores diferentes. `validar` também exige que
 `plataforma` nomeie um `plataformas/<id>.md` válido e confere placeholders, `xcodeproj` e os gates
 contra o que essa plataforma declara (`placeholder`, `campos_do_perfil`).
 
-`selecionar` imprime o caminho do perfil e sai com 0; sem perfil único e válido, sai com 2 e imprime
+`selecionar` imprime o caminho do perfil e sai com 0: vale `.fire/project.md` no checkout principal do repositório de
+`--cwd` e, sem ele, o perfil de `--perfis` cujo `repositório` é esse. Sem perfil único e válido, sai com 2 e imprime
 em stdout `motivo: <texto>` e `candidatos: <a;b>`.
-`--perfis` assume `$FIRE_PROJETOS` quando definido e não vazio, senão `projetos/` ao lado dos scripts.
+`--perfis` assume `$FIRE_PROJETOS` quando definido e não vazio, senão `<config>/projects`. `<config>` é `$FIRE_CONFIG`
+ou `~/.config/fire`.
+
+`aprovar` registra em `<config>/approved.json` que o humano aprovou os comandos de um `.fire/project.md`, que vêm do
+repositório e podem ser de terceiros. `--hash` é o que o `etapa.py abrir` mostrou ao lado dos comandos: com o arquivo
+mudado desde então, sai com 2 e não aprova.
+
+`congelar` grava `<run_dir>/projeto.md`, o perfil com todos os campos (os omitidos com o valor padrão). Sai com 2, sem
+gravar, se o perfil é inválido, se os comandos dele não foram aprovados ou se a cópia já existe.
 
 `execucao` resolve o projeto de uma execução existente: imprime `projeto: <nome>` e `perfil: <caminho>` e sai com 0
-quando `run.md` tem a nota `projeto:` e `projeto.md` é uma cópia válida (ou, na execução legada sem nenhum dos
-dois, quando `demo-ios.md` em `--perfis` é válido); senão sai com 2 e imprime em stdout `motivo: <texto>`.
+quando `run.md` tem a nota `projeto:` e `projeto.md` é uma cópia válida; senão sai com 2 e imprime em stdout
+`motivo: <texto>`.
 
 Erro de uso (argumento ausente ou inválido) sai com 1, com a mensagem em stderr e stdout vazio."""
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 CAMPOS = (
@@ -35,8 +49,21 @@ CAMPOS = (
     "base_padrão", "bases_proibidas", "plataforma", "xcodeproj", "teste_alvo", "gate_canônico",
     "testes_padrão", "testes_caminhos", "gatilho_banco", "handoff", "teardown_extra",
 )
-# ausência equivale a `-`: a cópia congelada de uma execução anterior não os tem
-CAMPOS_OPCIONAIS = ("preparo_worktree", "autorizacao_execucao", "handoff_pilha", "caminhos_sensíveis", "vermelho")
+# ausência equivale a `-`
+CAMPOS_OPCIONAIS = ("preparo_worktree", "autorizacao_execucao", "caminhos_sensíveis", "vermelho", "envoltorio",
+                    "conhecimento", "conhecimento_comando", "ontologia")
+# valor do campo que o perfil omite; `prefixo_worktree` vem do nome e o `repositório` de `.fire/project.md`, da pasta dele
+PADROES = {
+    "chave": "-", "branch_bug": "fix", "branch_outros": "feat", "bases_proibidas": "-", "plataforma": "generic",
+    "xcodeproj": "-", "gatilho_banco": "banco", "handoff": "-", "teardown_extra": "-",
+    **{campo: "-" for campo in CAMPOS_OPCIONAIS},
+}
+PILHA_PADRAO = ("3. A biblioteca padrão da linguagem, na versão que o projeto declara.\n"
+                "4. A plataforma: o que o framework em uso já oferece.")
+# o que o Fire ou um worker executa: mudar um destes num `.fire/project.md` pede nova aprovação
+CAMPOS_DE_COMANDO = ("teste_alvo", "gate_canônico", "preparo_worktree", "teardown_extra", "envoltorio",
+                     "conhecimento_comando")
+NO_REPOSITORIO = Path(".fire") / "project.md"
 PLATAFORMAS = Path(__file__).resolve().parent.parent / "plataformas"
 CAMPOS_PLATAFORMA = ("plataforma", "id", "ferramentas", "sonda", "placeholder", "campos_do_perfil")
 # campos do perfil que a plataforma pode exigir preenchidos; nos demais perfis eles valem `-`
@@ -49,8 +76,9 @@ GATILHOS_FIXOS = ("sync", "segurança", "multi-módulo", "ontologia", "humano")
 WORKTREE = "{WORKTREE}"
 # SHA da base da execução (`run.md`, `base: <ref> @ <sha>`); só no `gate_canônico`, que compara com a base
 BASE_SHA = "{BASE_SHA}"
-COM_VALOR_VAZIO = ("bases_proibidas", "teardown_extra", "xcodeproj", "preparo_worktree", "autorizacao_execucao",
-                   "handoff_pilha", "caminhos_sensíveis", "vermelho")
+# o `handoff` é texto para o humano, trocado pelo Orquestrador na etapa 6
+DO_HANDOFF = ("{BRANCH}", "{BASE}", "{RUN_DIR}")
+COM_VALOR_VAZIO = ("chave", "bases_proibidas", "handoff", "teardown_extra", "xcodeproj", *CAMPOS_OPCIONAIS)
 # variáveis que fazem o git responder por outro repositório que não o de `-C`
 GIT_DO_AMBIENTE = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
 
@@ -142,7 +170,69 @@ def carregar(caminho: Path) -> dict[str, str]:
     return dados
 
 
+def pasta_de_config() -> Path:
+    """`$FIRE_CONFIG` ou `~/.config/fire`: perfis, plataformas e aprovações de quem usa o Fire."""
+    return Path(os.environ.get("FIRE_CONFIG") or Path.home() / ".config" / "fire")
+
+
+def do_repositorio(caminho: Path) -> bool:
+    """O perfil é o `.fire/project.md` versionado num repositório."""
+    return caminho.parts[-2:] == NO_REPOSITORIO.parts
+
+
+def carregar_perfil(caminho: Path) -> dict[str, str]:
+    """O perfil com todos os campos: os omitidos entram com o padrão."""
+    dados = carregar(caminho)
+    if do_repositorio(caminho):
+        if "repositório" in dados:
+            raise PerfilInvalido(f"repositório: não se declara em {NO_REPOSITORIO}, vale a pasta do arquivo")
+        dados["repositório"] = os.path.abspath(caminho.parent.parent)
+    if "nome" in dados:
+        dados.setdefault("prefixo_worktree", f"{dados['nome']}-fire")
+    dados.setdefault("pilha", PILHA_PADRAO)
+    return {**PADROES, **dados}
+
+
+def nome_esperado(caminho: Path, dados: dict[str, str]) -> str:
+    """O nome que `validar` exige: o do arquivo ou, em `.fire/project.md`, o que ele declara."""
+    return dados.get("nome", "") if do_repositorio(caminho) else caminho.stem
+
+
+def comandos(dados: dict[str, str]) -> dict[str, str]:
+    return {campo: dados[campo] for campo in CAMPOS_DE_COMANDO if dados.get(campo, "-") != "-"}
+
+
+def impressao(dados: dict[str, str]) -> str:
+    """Hash do repositório (caminho real) e dos comandos do perfil."""
+    raiz = os.path.realpath(os.path.expanduser(dados["repositório"]))
+    return hashlib.sha256(json.dumps([raiz, comandos(dados)], sort_keys=True).encode()).hexdigest()
+
+
+def _aprovados() -> list[str]:
+    """Hashes aprovados; arquivo ausente ou ilegível não aprova nada."""
+    try:
+        lidos = json.loads((pasta_de_config() / "approved.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [h for h in lidos if isinstance(h, str)] if isinstance(lidos, list) else []
+
+
+def aprovado(caminho: Path, dados: dict[str, str]) -> bool:
+    """Perfil fora do repositório é de quem usa o Fire e dispensa aprovação."""
+    return not do_repositorio(caminho) or impressao(dados) in _aprovados()
+
+
+def aprovar(dados: dict[str, str]) -> None:
+    pasta = pasta_de_config()
+    pasta.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=pasta, prefix=".approved-", delete=False, encoding="utf-8") as saida:
+        json.dump(sorted({*_aprovados(), impressao(dados)}), saida, indent=1)
+    os.replace(saida.name, pasta / "approved.json")
+
+
 def _chave_valida(valor: str) -> bool:
+    if valor == "-":
+        return True
     try:
         return re.compile(valor).search("") is None
     except (re.error, OverflowError, RecursionError):
@@ -177,11 +267,17 @@ def validar_plataforma(dados: dict[str, str], nome_arquivo: str) -> list[str]:
     return erros
 
 
+def arquivo_da_plataforma(nome: str, plataformas: Path = PLATAFORMAS) -> Path:
+    """`<id>.md` da skill ou, se ela não o tem, o de `<config>/platforms`."""
+    da_skill, externo = plataformas / f"{nome}.md", pasta_de_config() / "platforms" / f"{nome}.md"
+    return externo if not da_skill.exists() and externo.exists() else da_skill
+
+
 def _plataforma(nome: str, plataformas: Path) -> tuple[dict[str, str] | None, str | None]:
     """`(dados, None)` se `nome` é uma plataforma utilizável em `plataformas`; senão `(None, motivo)`."""
     if not SLUG.fullmatch(nome):
         return None, "deve ser [a-z0-9-]+, o nome de um plataformas/<id>.md"
-    arquivo = plataformas / f"{nome}.md"
+    arquivo = arquivo_da_plataforma(nome, plataformas)
     if not arquivo.exists():
         return None, f"{arquivo} não existe"
     try:
@@ -220,7 +316,8 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
             if aceitos is not None:
                 # o preparo roda antes dos recursos da plataforma: só a worktree existe
                 aceitos_no_campo = ((WORKTREE,) if chave == "preparo_worktree"
-                                    else (*aceitos, BASE_SHA) if chave == "gate_canônico" else aceitos)
+                                    else (*aceitos, BASE_SHA) if chave == "gate_canônico"
+                                    else DO_HANDOFF if chave == "handoff" else aceitos)
                 for achado in PLACEHOLDER.findall(perfil[chave]):
                     if achado not in aceitos_no_campo:
                         erros.append(
@@ -237,7 +334,7 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
           f"deve ser [a-z0-9-]+ e igual ao nome do arquivo sem .md ({nome_arquivo})")
     exige("repositório", lambda v: os.path.isabs(os.path.expanduser(v)), "deve ser caminho absoluto (aceita ~)")
     exige("prefixo_worktree", SLUG.fullmatch, "deve ser [a-z0-9-]+")
-    exige("chave", _chave_valida, "deve ser regex válida que não casa com texto vazio")
+    exige("chave", _chave_valida, "deve ser '-' ou regex válida que não casa com texto vazio")
     exige("branch_bug", MINUSCULAS.fullmatch, "deve ser [a-z]+")
     exige("branch_outros", MINUSCULAS.fullmatch, "deve ser [a-z]+")
     exige("base_padrão", lambda v: v != "-" and v != "" and ".." not in v and not re.search(r"\s", v),
@@ -268,16 +365,12 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
     exige("testes_caminhos", bool, "não pode ser vazio")
     exige("gatilho_banco", lambda v: MINUSCULAS.fullmatch(v) and v not in GATILHOS_FIXOS,
           f"deve ser [a-z]+ e fora de {';'.join(GATILHOS_FIXOS)}")
-    exige("handoff", lambda v: v in ("envio-externo", "nenhum"), "deve ser envio-externo ou nenhum")
+    exige("handoff", bool, "deve ser '-' ou o texto que o Fire mostra ao humano no fim")
     exige("teardown_extra", lambda v: v == "-" or WORKTREE in v, f"deve ser '-' ou conter {WORKTREE}")
     if "preparo_worktree" in perfil:
         exige("preparo_worktree", lambda v: v == "-" or WORKTREE in v, f"deve ser '-' ou conter {WORKTREE}")
     if "autorizacao_execucao" in perfil:
         exige("autorizacao_execucao", lambda v: v in ("-", "contrato"), "deve ser '-' ou contrato")
-    if "handoff_pilha" in perfil:
-        # prefixo da branch de envio por ticket (`<prefixo>-<n>`), empilhada sobre a do ticket anterior
-        exige("handoff_pilha", lambda v: v == "-" or (SLUG.fullmatch(v) and perfil.get("handoff") == "envio-externo"),
-              "deve ser '-' ou prefixo [a-z0-9-]+ com handoff: envio-externo")
     if "caminhos_sensíveis" in perfil:
         exige("caminhos_sensíveis",
               lambda v: v == "-" or all(g and g == g.strip() and g != "-" and not g.startswith("/") for g in v.split(";")),
@@ -285,6 +378,16 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
     if "vermelho" in perfil:
         # `verificar`: o `rodada.py build` roda o comando de `## Vermelho` no commit só de teste
         exige("vermelho", lambda v: v in ("-", "verificar"), "deve ser '-' ou verificar")
+    if "envoltorio" in perfil:
+        exige("envoltorio", lambda v: v == "-" or bool(_palavras(v)), "deve ser '-' ou um comando simples")
+    if "conhecimento" in perfil:
+        exige("conhecimento", lambda v: v == "-" or all(g and g == g.strip() and not g.startswith("/")
+                                                        for g in v.split(";")),
+              "deve ser '-' ou caminhos relativos ao repositório separados por ';'")
+    if "conhecimento_comando" in perfil:
+        exige("conhecimento_comando", bool, "deve ser '-' ou um comando, que recebe o título da tarefa no fim")
+    if "ontologia" in perfil:
+        exige("ontologia", lambda v: v in ("-", "sim"), "deve ser '-' ou sim")
 
     if "pilha" not in perfil:
         erros.append("pilha: seção '## Pilha' ausente")
@@ -293,6 +396,13 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
         if len(itens) != 2 or not itens[0].startswith("3. ") or not itens[1].startswith("4. "):
             erros.append("pilha: deve ter exatamente 2 linhas, a primeira começando por '3. ' e a segunda por '4. '")
     return erros
+
+
+def _palavras(comando: str) -> list[str]:
+    try:
+        return shlex.split(comando)
+    except ValueError:
+        return []
 
 
 class SelecaoIndefinida(Exception):
@@ -310,10 +420,10 @@ def _ler(caminho: Path, nome: str | None = None,
 
     `nome` é o nome esperado do perfil; sem ele vale o do arquivo sem `.md`."""
     try:
-        dados = carregar(caminho)
+        dados = carregar_perfil(caminho)
     except (OSError, UnicodeDecodeError, PerfilInvalido) as erro:
         return None, [str(erro)]
-    return dados, validar(dados, caminho.stem if nome is None else nome, plataformas)
+    return dados, validar(dados, nome_esperado(caminho, dados) if nome is None else nome, plataformas)
 
 
 def _raiz_do_checkout(cwd: Path, candidatos: list[str]) -> Path:
@@ -342,8 +452,37 @@ def _aponta_para(repositorio: str | None, raiz: Path) -> bool:
     return os.path.isabs(expandido) and os.path.realpath(expandido) == os.path.realpath(raiz)
 
 
+def _no_repositorio(cwd: Path) -> Path | None:
+    try:
+        caminho = _raiz_do_checkout(cwd, []) / NO_REPOSITORIO
+    except SelecaoIndefinida:
+        return None
+    return caminho if caminho.exists() else None
+
+
+def _valido_ou_indefinido(caminho: Path) -> Path:
+    if erros := _ler(caminho)[1]:
+        raise SelecaoIndefinida(f"{caminho} inválido: {'; '.join(erros)}")
+    return Path(os.path.abspath(caminho))
+
+
+def congelar(caminho: Path, run_dir: Path) -> Path:
+    """Grava `<run_dir>/projeto.md` com todos os campos; perfil inválido ou não aprovado levanta `PerfilInvalido`."""
+    dados, erros = _ler(caminho)
+    if dados is None or erros:
+        raise PerfilInvalido("; ".join(erros))
+    if not aprovado(caminho, dados):
+        raise PerfilInvalido(f"comandos de {caminho} sem aprovação do humano (hash {impressao(dados)})")
+    destino = run_dir / "projeto.md"
+    linhas = [f"- {campo}: {dados[campo]}" for campo in (*CAMPOS, *CAMPOS_OPCIONAIS)]
+    with destino.open("x", encoding="utf-8") as saida:
+        saida.write(f"# Projeto {dados['nome']}\n" + "\n".join(linhas) + f"\n\n## Pilha\n{dados['pilha']}\n")
+    return destino
+
+
 def selecionar(perfis: Path, cwd: Path, nome: str | None = None) -> Path:
-    """Caminho absoluto do perfil de `nome`, ou do único perfil cujo `repositório` é o repositório git de `cwd`.
+    """Caminho absoluto do perfil de `nome`; sem ele, o `.fire/project.md` do repositório git de `cwd` ou o único perfil
+    de `perfis` cujo `repositório` é esse repositório. Com `nome`, o de `perfis` vence o do repositório.
 
     Falha fechado: perfil nomeado ou casado que seja inválido levanta `SelecaoIndefinida` e nunca cai em outro.
     Perfil que nem carrega não casa com nada e nunca é candidato."""
@@ -356,6 +495,8 @@ def selecionar(perfis: Path, cwd: Path, nome: str | None = None) -> Path:
         # procura entre os arquivos listados, não por `perfis / f"{nome}.md"`: o nome não escapa da pasta
         escolhido = next((a for a in arquivos if a.stem == nome), None)
         if escolhido is None:
+            if (do_cwd := _no_repositorio(cwd)) and (_ler(do_cwd)[0] or {}).get("nome") == nome:
+                return _valido_ou_indefinido(do_cwd)
             raise SelecaoIndefinida(f"não existe perfil {nome!r} em {perfis}", validos)
         erros = lidos[escolhido][1]
         if erros:
@@ -363,6 +504,8 @@ def selecionar(perfis: Path, cwd: Path, nome: str | None = None) -> Path:
         return Path(os.path.abspath(escolhido))
 
     raiz = _raiz_do_checkout(cwd, validos)
+    if (raiz / NO_REPOSITORIO).exists():
+        return _valido_ou_indefinido(raiz / NO_REPOSITORIO)
     casados = [a for a, (dados, _) in lidos.items()
                if dados is not None and _aponta_para(dados.get("repositório"), raiz)]
     if not casados:
@@ -398,11 +541,11 @@ def _perfil_valido_ou_falha(caminho: Path, nome: str, plataformas: Path, onde: s
     return Path(os.path.abspath(caminho))
 
 
-def perfil_da_execucao(run_dir: Path, perfis: Path, plataformas: Path = PLATAFORMAS) -> tuple[str, Path]:
+def perfil_da_execucao(run_dir: Path, plataformas: Path = PLATAFORMAS) -> tuple[str, Path]:
     """`(nome do projeto, caminho absoluto do perfil)` da execução em `run_dir`.
 
-    Vale a cópia `run_dir/projeto.md` junto da nota `projeto:` de `run.md`; sem nenhum dos dois (execução
-    legada), `perfis/demo-ios.md`. Qualquer outra combinação, ou perfil inválido, levanta `ExecucaoIndefinida`."""
+    Vale a cópia `run_dir/projeto.md` junto da nota `projeto:` de `run.md`; sem uma delas, ou com perfil inválido,
+    levanta `ExecucaoIndefinida`."""
     run_md = run_dir / "run.md"
     try:
         linhas = run_md.read_text(encoding="utf-8").splitlines()
@@ -420,15 +563,12 @@ def perfil_da_execucao(run_dir: Path, perfis: Path, plataformas: Path = PLATAFOR
         raise ExecucaoIndefinida(f"{copia} sem nota projeto: em run.md")
     if nomes:
         raise ExecucaoIndefinida(f"nota projeto: {nomes[0]} sem {copia}")
-    legado = perfis / "demo-ios.md"
-    if not legado.exists():
-        raise ExecucaoIndefinida(f"perfil legado {legado} não existe")
-    return "demo-ios", _perfil_valido_ou_falha(legado, "demo-ios", plataformas, str(legado))
+    raise ExecucaoIndefinida(f"{run_md} sem nota projeto: e sem {copia}")
 
 
-def _cli_execucao(run_dir: Path, perfis: Path) -> int:
+def _cli_execucao(run_dir: Path) -> int:
     try:
-        nome, caminho = perfil_da_execucao(run_dir, perfis)
+        nome, caminho = perfil_da_execucao(run_dir)
     except ExecucaoIndefinida as erro:
         print(f"motivo: {erro.motivo}")
         return 2
@@ -439,13 +579,36 @@ def _cli_execucao(run_dir: Path, perfis: Path) -> int:
 
 def _cli_validar(arquivo: Path) -> int:
     try:
-        erros = validar(carregar(arquivo), arquivo.stem)
+        dados = carregar_perfil(arquivo)
+        erros = validar(dados, nome_esperado(arquivo, dados))
     except (OSError, UnicodeDecodeError, PerfilInvalido) as erro:
         print(f"{arquivo}: {erro}", file=sys.stderr)
         return 1
     for erro in erros:
         print(erro, file=sys.stderr)
     return 1 if erros else 0
+
+
+def _cli_aprovar(arquivo: Path, visto: str) -> int:
+    dados, erros = _ler(arquivo)
+    if dados is None or erros:
+        print(f"motivo: {arquivo} inválido: {'; '.join(erros)}")
+        return 2
+    if visto != impressao(dados):
+        print(f"motivo: os comandos de {arquivo} mudaram depois de mostrados; rode etapa.py abrir de novo")
+        return 2
+    aprovar(dados)
+    print(f"aprovado: {visto}")
+    return 0
+
+
+def _cli_congelar(arquivo: Path, run_dir: Path) -> int:
+    try:
+        print(f"perfil: {congelar(arquivo, run_dir)}")
+    except (PerfilInvalido, OSError) as erro:
+        print(f"motivo: {erro}")
+        return 2
+    return 0
 
 
 def _cli_selecionar(perfis: Path, cwd: Path, nome: str | None) -> int:
@@ -460,8 +623,8 @@ def _cli_selecionar(perfis: Path, cwd: Path, nome: str | None) -> int:
 
 
 def _pasta_de_perfis() -> Path:
-    """`$FIRE_PROJETOS` quando definido e não vazio (uso do harness); senão `projetos/` ao lado dos scripts."""
-    return Path(os.environ.get("FIRE_PROJETOS") or Path(__file__).resolve().parent.parent / "projetos")
+    """`$FIRE_PROJETOS` quando definido e não vazio (uso do harness); senão `<config>/projects`."""
+    return Path(os.environ.get("FIRE_PROJETOS") or pasta_de_config() / "projects")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -484,10 +647,19 @@ def main(argv: list[str]) -> int:
     execucao_parser = comandos.add_parser(
         "execucao", help="imprime o projeto e o perfil de uma execução; saída 2 se indefinido")
     execucao_parser.add_argument("run_dir", type=Path)
-    execucao_parser.add_argument("--perfis", type=Path, default=_pasta_de_perfis())
+    aprovar_parser = comandos.add_parser("aprovar", help="registra a aprovação humana dos comandos de .fire/project.md")
+    aprovar_parser.add_argument("arquivo", type=Path)
+    aprovar_parser.add_argument("--hash", required=True)
+    congelar_parser = comandos.add_parser("congelar", help="grava <run_dir>/projeto.md com todos os campos")
+    congelar_parser.add_argument("arquivo", type=Path)
+    congelar_parser.add_argument("run_dir", type=Path)
     args = parser.parse_args(argv)
     if args.comando == "execucao":
-        return _cli_execucao(args.run_dir, args.perfis)
+        return _cli_execucao(args.run_dir)
+    if args.comando == "aprovar":
+        return _cli_aprovar(args.arquivo, args.hash)
+    if args.comando == "congelar":
+        return _cli_congelar(args.arquivo, args.run_dir)
     if args.comando == "selecionar":
         return _cli_selecionar(args.perfis, args.cwd, args.nome)
     return _cli_validar(args.arquivo)

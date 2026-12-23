@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import re
+import os
 import shlex
 import subprocess
 from pathlib import Path
@@ -35,7 +36,6 @@ CRITERIO = ("relatório gravado na saída antes de responder; depois responda FI
             "FIRE-BLOCKED {saida} com motivo, evidência e ação necessária")
 
 TICKET_TITULO = re.compile(r"^# (\S+) (.+?)\s*$", re.M)
-TICKET_TIPO = re.compile(r"^- tipo: (.+?)\s*$", re.M)
 CONTRATO_N = re.compile(r"contract-r(\d+)\.md")
 BASE = re.compile(r"(\S+) @ ([0-9a-f]{7,40})")
 CRITERIO_REASK = ("relatório com - execução, - rodada, - contrato, - commit, - veredito: PASS|FAIL|BLOCKED e uma "
@@ -63,7 +63,9 @@ class Falta(Exception):
 
 
 def preencher(modelo: str, campos: dict[str, str], ligados: set[str]) -> str:
-    texto = BLOCO.sub(lambda bloco: bloco[2] if bloco[1] in ligados else "", modelo)
+    texto = modelo
+    while BLOCO.search(texto):  # bloco dentro de bloco
+        texto = BLOCO.sub(lambda bloco: bloco[2] if bloco[1] in ligados else "", texto)
 
     def valor(campo: re.Match[str]) -> str:
         if campo[1] not in campos:
@@ -124,10 +126,17 @@ def limite_rodadas(texto_run: str) -> int:
     return limite
 
 
+def _envoltorio(ex: rodada.Execucao, campos: dict[str, str], ligados: set[str]) -> None:
+    if (envoltorio := ex.perfil.get("envoltorio", "-")) != "-":
+        campos["envoltorio"] = envoltorio
+        ligados.add("envoltorio")
+
+
 def _comum(papel: str, ex: rodada.Execucao, run: dict[str, str], run_dir: Path,
            campos: dict[str, str], ligados: set[str]) -> None:
     """Literais de Programador e QA: `Trabalhe só em`, a rodada contra o limite, a autorização do papel e os
     obstáculos de rodadas anteriores."""
+    _envoltorio(ex, campos, ligados)
     campos["trabalhe_so"] = pedido.TRABALHE_SO
     campos["rodadas"] = (f"Esta é a rodada {ex.nn} de até {limite_rodadas((run_dir / 'run.md').read_text(encoding='utf-8'))}"
                          "; passado o limite, o humano decide se o Fire continua.")
@@ -158,7 +167,7 @@ def _programador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, st
     conhecimento = final.secao(contrato, "Conhecimento").strip()
     if conhecimento and conhecimento != "-":
         ligados.add("conhecimento")
-    if ONTOLOGIA_MUDA.search(final.secao(contrato, "Ontologia")):
+    if ex.perfil.get("ontologia") == "sim" and ONTOLOGIA_MUDA.search(final.secao(contrato, "Ontologia")):
         ligados.add("ontologia")
         campos["dominio_ontologia"] = dominio_da_ontologia(ex.run.get("repositório", ""), _base(ex.run)[2])
     _comum("Programador", ex, ex.run, run_dir, campos, ligados)
@@ -190,6 +199,7 @@ def _correcao_rapida(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
               "gate": comando_efetivo(ex, "gate_canônico"), "teste_alvo": comando_efetivo(ex, "teste_alvo"),
               "implementacao": str(ex.insumos / "implementacao.md"), "trabalhe_so": pedido.TRABALHE_SO}
     ligados: set[str] = set()
+    _envoltorio(ex, campos, ligados)
     if ex.perfil.get("autorizacao_execucao") == "contrato":
         campos["autorizacao"] = pedido.AUTORIZACAO["Programador"]
         ligados.add("autorizacao")
@@ -226,7 +236,7 @@ def _qa(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[s
     if variante == "reask":
         campos["criterio"] = CRITERIO_REASK.format(nn=ex.nn, saida=saida)
     ligados = {"commit"}
-    if ONTOLOGIA_EVIDENCIA.search(final.secao(ex.contrato(), "Ontologia")):
+    if ex.perfil.get("ontologia") == "sim" and ONTOLOGIA_EVIDENCIA.search(final.secao(ex.contrato(), "Ontologia")):
         ligados.add("ontologia")
     try:
         aparencia.tabela(ex.contrato())
@@ -242,19 +252,6 @@ def _perfil(run_dir: Path) -> dict[str, str]:
     if not projeto.is_file():
         raise pedido.Uso(f"projeto.md ausente: {projeto}")
     return pedido.perfil.carregar(projeto)
-
-
-def modo_kb(run_dir: Path) -> str:
-    """`hotfix` para ticket de bug (linha `- tipo:` de `ticket.md`) ou branch já registrada com `<branch_bug>/`;
-    `feature` nos outros casos, inclusive sem tipo."""
-    ticket = run_dir / "ticket.md"
-    tipo = TICKET_TIPO.search(ticket.read_text(encoding="utf-8")) if ticket.is_file() else None
-    if tipo and tipo[1].strip().lower() == "bug":
-        return "hotfix"
-    run, _ = pedido.ler_run(run_dir)
-    prefixo = _perfil(run_dir).get("branch_bug", "")
-    branches = (run.get("branch", ""), run.get("branch proposta", ""))
-    return "hotfix" if prefixo and any(b.startswith(f"{prefixo}/") for b in branches) else "feature"
 
 
 def _campos_da_ontologia(repo: str, sha: str, campos: tuple[str, ...]) -> list[str] | None:
@@ -295,6 +292,16 @@ def dominio_da_ontologia(repo: str, sha: str) -> str:
     return "/".join(lido) if lido else DOMINIO_PADRAO
 
 
+def _ontologia(perfil_dados: dict[str, str], run: dict[str, str], sha: str, campos: dict[str, str],
+               ligados: set[str]) -> None:
+    """Só com `ontologia: sim` no perfil o pedido fala de ontologia."""
+    if perfil_dados.get("ontologia") != "sim":
+        return
+    repo = run.get("repositório", "")
+    campos.update(indice_ontologia=indice_da_ontologia(repo, sha), dominio_ontologia=dominio_da_ontologia(repo, sha))
+    ligados.add("ontologia")
+
+
 def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
     run, texto = pedido.ler_run(run_dir)
     numero = CONTRATO_N.fullmatch(run.get("contrato", ""))
@@ -304,26 +311,25 @@ def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str
     if not numero or not base or not titulo:
         raise Falta("run.md precisa de contrato: contract-rN.md e base: <branch> @ <SHA>, e ticket.md da linha "
                     "# <TICKET> <título>")
-    skill = Path(__file__).resolve().parent.parent
-    raiz = subprocess.run(["git", "-C", str(skill), "rev-parse", "--show-toplevel"], capture_output=True, text=True)
-    if raiz.returncode != 0:
-        raise Falta(f"raiz da skill ilegível: {raiz.stderr.strip()}")
     perfil_dados, n = _perfil(run_dir), int(numero[1])
     campos = {**_cabecalho(run, str(run_dir), run_dir / run["contrato"]), "chave": titulo[1], "n": str(n),
               "ticket": str(ticket), "repositorio": run.get("repositório", ""), "base": base[1], "sha": base[2],
-              "indice_ontologia": indice_da_ontologia(run.get("repositório", ""), base[2]),
-              "dominio_ontologia": dominio_da_ontologia(run.get("repositório", ""), base[2]),
-              "raiz": raiz.stdout.strip(), "gatilho_banco": perfil_dados.get("gatilho_banco", "-"),
-              "kb": (f'{raiz.stdout.strip()}/bin/kb search --project {shlex.quote(perfil_dados.get("nome", ""))} '
-                     f'--mode {modo_kb(run_dir)} {shlex.quote(f"{titulo[1]} {titulo[2]}")}')}
+              "gatilho_banco": perfil_dados.get("gatilho_banco", "banco")}
     ligados: set[str] = set()
-    if re.search(r"^- \S+ ontologia: indisponível na base", texto, re.M):
+    _ontologia(perfil_dados, run, base[2], campos, ligados)
+    if (caminhos := perfil_dados.get("conhecimento", "-")) != "-":
+        campos["conhecimento"] = " ".join(shlex.quote(c) for c in caminhos.split(";"))
+        ligados.add("conhecimento")
+    if (comando := perfil_dados.get("conhecimento_comando", "-")) != "-":
+        campos["conhecimento_comando"] = f'{comando} {shlex.quote(f"{titulo[1]} {titulo[2]}")}'
+        ligados.add("conhecimento_comando")
+    if "ontologia" in ligados and re.search(r"^- \S+ ontologia: indisponível na base", texto, re.M):
         ligados.add("ontologia_indisponivel")
     if n > 1:
         campos["contrato_anterior"] = str(run_dir / f"contract-r{n - 1}.md")
         ligados.add("revisao")
     else:
-        ligados.add("primeira")  # a consulta ao kb repete o título do ticket: só a r1 julga e registra retorno
+        ligados.add("primeira")  # a consulta repete o título da tarefa: só a r1 a faz
     sufixo = "-retry" if variante == "retry" else ""
     return f"planejador-r{n}{sufixo}", campos, ligados
 
@@ -331,7 +337,7 @@ def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str
 def _sonda(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
     ex = rodada.Execucao(run_dir, aceita_00=True)
     plataforma = ex.perfil.get("plataforma", "")
-    sonda = pedido.perfil.carregar(pedido.perfil.PLATAFORMAS / f"{plataforma}.md").get("sonda") if plataforma else None
+    sonda = pedido.perfil.carregar(pedido.perfil.arquivo_da_plataforma(plataforma)).get("sonda") if plataforma else None
     if not sonda:
         raise Falta(f"plataforma sem sonda: {plataforma or '-'}")
     campos = {**_cabecalho(ex.run, ex.worktree, run_dir / "sonda.md"), "skill": str(Path(__file__).resolve().parent.parent),
@@ -369,11 +375,10 @@ def _critico(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], 
     campos = {**_cabecalho(run, str(run_dir), run_dir / f"contract-r{n}-critica{sufixo}.md"),
               "ticket": str(run_dir / "ticket.md"), "contrato_caminho": str(run_dir / run["contrato"]),
               "repositorio": run.get("repositório", ""), "sha": sha,
-              "indice_ontologia": indice_da_ontologia(run.get("repositório", ""), sha),
-              "dominio_ontologia": dominio_da_ontologia(run.get("repositório", ""), sha),
               "modelo": modelo.replace("contract-rN", f"contract-r{n}").replace("<RUN_ID>", run.get("execução", "")),
               "regras": trecho(SKILL, r"^(`veredito` é `PRONTO`[^\n]*)$")}
     ligados: set[str] = set()
+    _ontologia(_perfil(run_dir), run, sha, campos, ligados)
     _design(run_dir, campos, ligados)
     return f"critico-r{n}{sufixo}", campos, ligados
 
@@ -550,8 +555,10 @@ def montar(run_dir: Path, papel: str, variante: str | None = None, nota: str | N
             ligados.add("trabalhe")
     modelo = MODELOS / ("correcao-rapida.md" if correcao else "seguimento.md" if variante else f"{papel.lower().replace('í', 'i')}.md")
     texto = preencher(modelo.read_text(encoding="utf-8"), campos, ligados).rstrip()
+    # o shell dos comandos do worker é o da sessão
+    shell = {"zsh"} if os.path.basename(os.environ.get("SHELL", "")) == "zsh" else set()
     for extra in (MODELOS / "comum.md", literais_host):
-        if conteudo := extra.read_text(encoding="utf-8").strip():
+        if conteudo := preencher(extra.read_text(encoding="utf-8"), {}, shell).strip():
             texto += f"\n\n{conteudo}"
     arquivo = run_dir / "pedidos" / f"{nome}.md"
     arquivo.parent.mkdir(exist_ok=True)

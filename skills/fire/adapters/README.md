@@ -62,7 +62,7 @@ Pré-configuração: <permissões e ferramentas necessárias antes da execução
 ## Perguntar
 ```
 
-Um adapter só é suportado depois de passar pelos critérios de conformidade da skill e pela validação nativa no host. Um host ainda não `suportado` se qualifica na própria sessão com o pedido explícito `Fire qualifique <Host> para PROJ-n` e um ticket dedicado — modo `qualificacao`, sem efeitos de entrega; o selo só vem depois da evidência revisada.
+Um adapter só é suportado depois de passar pelos critérios de conformidade da skill e pela validação nativa no host. Um host ainda não `suportado` se qualifica na própria sessão com o pedido explícito `Fire qualifique <Host> para <ticket>` e um ticket dedicado — modo `qualificacao`, sem efeitos de entrega; o selo só vem depois da evidência revisada.
 
 ## Estado de suporte
 

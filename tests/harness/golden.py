@@ -486,7 +486,7 @@ def _initial_run(root: Path, scenario: dict, prompt: str) -> tuple[Run | None, d
     (run_dir / "evidence").mkdir()
     projeto = projetos.do_cenario(root)
     origem = projetos.PROJETOS / f"{projeto}.md"
-    shutil.copyfile(origem, run_dir / "projeto.md")  # antes de `run.md`, como a etapa 1 da skill
+    projetos.congelar(projeto, run_dir)  # antes de `run.md`, como a etapa 1 da skill
     run = Run(run_dir, key, {
         "protocolo": ff.PROTOCOL, "host": host, "ambiente": machine,
         "ticket": key, "execução": run_id, "repositório": truth["repo"], "remoto": "origin",

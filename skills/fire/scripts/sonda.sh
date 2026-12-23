@@ -7,7 +7,8 @@ wt=$1
 status=0
 report=""
 for dir in "$1" "$2"; do
-  if : > "$dir/.fire-sonda" && rm "$dir/.fire-sonda"; then result=ok; else result=falhou; status=1; fi
+  # `true`, não `:`: no dash, redirecionamento que falha num builtin especial encerra o script
+  if true > "$dir/.fire-sonda" && rm "$dir/.fire-sonda"; then result=ok; else result=falhou; status=1; fi
   report="$report- escrita em $dir: $result
 "
 done

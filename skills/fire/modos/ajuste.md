@@ -7,7 +7,7 @@ Corrige, na mesma execução e na mesma worktree, um problema que o humano encon
 - Exija o RUN_ID. Sem ele, apresente o gate `runid` com as execuções do ticket em `fase: concluida` e `teardown: pendente`, e pare; nunca escolha a mais recente.
 - A execução precisa ter `protocolo: fire-multiharness/1`, `fase: concluida`, `teardown: pendente` em `ambiente.md` e `último commit validado` igual ao `HEAD` limpo da worktree, e não pode ter `modo: qualificacao`. `autodrive: sim` é aceito (seção "Autodrive").
 - O envio não importa: o handoff é idempotente e reaproveita o MR aberto.
-- Qualquer divergência recusa sem alterar a execução e diz a condição que falhou. Com `teardown: feito`: indique `Fire corrija PROJ-n`. Com a execução fora de `concluida`: indique a retomada, salvo em `encerrada`, que não tem entrega a ajustar. Com a worktree suja ou o `HEAD` em outro commit: cite o estado encontrado; as mudanças do humano ficam como estão, e o novo ajuste espera o humano voltar a worktree ao `último commit validado`.
+- Qualquer divergência recusa sem alterar a execução e diz a condição que falhou. Com `teardown: feito`: indique `Fire corrija <TICKET>`. Com a execução fora de `concluida`: indique a retomada, salvo em `encerrada`, que não tem entrega a ajustar. Com a worktree suja ou o `HEAD` em outro commit: cite o estado encontrado; as mudanças do humano ficam como estão, e o novo ajuste espera o humano voltar a worktree ao `último commit validado`.
 
 ## Fluxo
 

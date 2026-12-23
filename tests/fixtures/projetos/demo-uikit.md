@@ -15,7 +15,7 @@
 - testes_padrão: func test[A-Za-z0-9_]*
 - testes_caminhos: *Tests*
 - gatilho_banco: realm
-- handoff: nenhum
+- handoff: -
 - teardown_extra: -
 - autorizacao_execucao: contrato
 - caminhos_sensíveis: ci_scripts/*;*.entitlements;DemoLegacy/Info.plist;DemoLegacy/AppDelegate.swift;DemoLegacy/Session/*

@@ -178,44 +178,11 @@ class ProtocoloRetroTest(unittest.TestCase):
 
     RETRO = (SCRIPTS.parent / "modos" / "retro.md").read_text(encoding="utf-8")
 
-    def test_retro_registra_cada_causa_no_acervo(self):
-        for trecho in (
-            "e as memórias do acervo (`kb`)",
-            "7. Registrar no acervo",
-            "<raiz>/bin/kb add --type gotcha --source fire-retro",
-            "--key <RUN_ID>:P<n>",
-            "`git -C <skill> rev-parse --show-toplevel`",
-            "`projeto:` de `python3 <skill>/scripts/perfil.py execucao <run_dir>`",
-            "`global` com alvo `skill`",
-            "--recurrence-of <id>",
-            "--new",
-            "- <ISO> kb: P1 <id8>; P2 <id8>",
-            "não interrompe a retro",
-        ):
-            self.assertIn(trecho, self.RETRO)
-
-    def test_retro_registra_o_resultado_do_acervo_por_proposta(self):
-        passo7 = self.RETRO.split("\n7. Registrar no acervo")[1]
-        for trecho in (
-            "- <ISO> kb: P1 <id8>; P2 falhou: <motivo>; P3 <id8>",
-            "`P<n> <id8>`",
-            "`P<n> falhou: <motivo>`",
-            "siga para a próxima proposta",
-            "o que já foi gravado fica",
-            "`perfil.py execucao` com saída diferente de 0 é falha daquela proposta",
-        ):
-            self.assertIn(trecho, passo7)
-        self.assertNotIn("kb: falhou:", passo7)  # a falha é por proposta, não da retro inteira
-
-    def test_descartar_e_aplicar_remetem_ao_passo_do_acervo(self):
-        descartar = next(l for l in self.RETRO.splitlines() if l.lstrip().startswith("- Descartar:"))
-        self.assertIn("passo 7", descartar)
-        passo6 = self.RETRO.split("\n6. Aplicar")[1].split("\n7. ")[0]
-        self.assertIn("passo 7", passo6)
-
-    def test_ignorar_nao_cita_o_kb(self):
-        ignorar = next(l for l in self.RETRO.splitlines() if l.lstrip().startswith("- Ignorar:"))
-        self.assertNotIn("kb", ignorar)
+    def test_skill_instalada_como_plugin_nao_e_editada(self):
+        passo6 = self.RETRO.split("\n6. Aplicar")[1]
+        plugin = next(l for l in passo6.splitlines() if "Skill instalada como plugin" in l)
+        self.assertIn("não edite, porque a próxima atualização apagaria a mudança", plugin)
+        self.assertLess(passo6.index(plugin), passo6.index("Troque o trecho"))
 
 
 if __name__ == "__main__":

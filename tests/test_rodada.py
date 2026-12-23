@@ -34,6 +34,14 @@ COMANDOS_QA = f"- {COMANDO_QA}\n- conferi {LOG_GATE} → 0\n"  # e o log do gate
 
 
 class Base(unittest.TestCase):
+    @contextlib.contextmanager
+    def no_perfil(self, campo: str, valor: str):
+        projeto = self.run_dir / "projeto.md"
+        antes = projeto.read_text()
+        projeto.write_text(antes.replace("\n- ", f"\n- {campo}: {valor}\n- ", 1))
+        yield
+        projeto.write_text(antes)
+
     def fila_cheia(self) -> str:
         """Fila de builds que desiste sem rodar o comando."""
         fila = self.run_dir.parent / "fila-cheia"
@@ -47,10 +55,6 @@ class Base(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         raiz = Path(tmp.name).resolve()
-        ambiente = mock.patch.dict(os.environ)
-        ambiente.start()
-        self.addCleanup(ambiente.stop)
-        os.environ.pop("FIRE_FILA", None)  # a fila de builds da máquina fica fora dos testes
         self.repo, self.raiz_wt = raiz / "repo", raiz / "wt"
         self.wt = self.raiz_wt / "proj-fire-PROJ-1"
         self.run_dir = raiz / "out" / "PROJ-1" / RUN_ID
@@ -70,7 +74,8 @@ class Base(unittest.TestCase):
             "- nome: proj\n- plataforma: ios-simulator\n- base_padrão: main\n"
             "- teste_alvo: make <alvo> SIM_DESTINATION='platform=iOS Simulator,name={SIMULADOR}'\n"
             "- gate_canônico: make verify SIM_DESTINATION='platform=iOS Simulator,name={SIMULADOR}'\n"
-            "- testes_padrão: func test[A-Za-z0-9_]*\n- testes_caminhos: *Tests*\n")
+            "- testes_padrão: func test[A-Za-z0-9_]*\n- testes_caminhos: *Tests*\n"
+            + ("- ontologia: sim\n" if self.ONTOLOGIA else ""))
 
     def git(self, repo, *args) -> str:
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false",
@@ -689,10 +694,10 @@ class VermelhoVerificarTest(BuildBase):
 
     def test_sem_vaga_na_fila_vai_para_o_orquestrador(self):
         _, codigo = self.entregar(f"make -C DemoAppTests test {self.DESTINO}")
-        with mock.patch.dict(os.environ, {"FIRE_FILA": self.fila_cheia()}):
+        with self.no_perfil("envoltorio", self.fila_cheia()):
             resultado, linhas = self.rodar("build")
         self.assertEqual((resultado, linhas[0]), (0, "ok"))
-        self.assertIn("vermelho não verificado: sem vaga na fila", linhas[-1])
+        self.assertIn("vermelho não verificado: sem vaga no envoltório", linhas[-1])
         self.assert_worktree_de_volta(codigo)
 
     def test_comando_com_palavras_do_teste_alvo_na_ordem(self):

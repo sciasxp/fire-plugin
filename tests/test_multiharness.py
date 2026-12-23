@@ -827,7 +827,7 @@ class PerfisNoGoldenTest(unittest.TestCase):
         run_dir = Path(result["run_dir"])
         origem = projetos.PROJETOS / "demo-ios.md"
         self.assertIn(f"projeto: demo-ios de {origem}", (run_dir / "run.md").read_text())
-        self.assertEqual((run_dir / "projeto.md").read_text(), origem.read_text())
+        self.assertEqual(projetos.do_run(run_dir), projetos.carregar("demo-ios"))
         fields = self.run_fields(result)
         self.assertEqual(Path(fields["worktree"]).name, "demo-ios-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
@@ -1000,15 +1000,14 @@ class PerfisNoGoldenTest(unittest.TestCase):
 
 
 class MatrizDePerfisTest(unittest.TestCase):
-    """Todo perfil da matriz de `projetos/README.md` conclui e faz teardown no harness, sobre repo sintético."""
+    """Todo perfil de `fixtures/projetos/` conclui e faz teardown no harness, sobre repo sintético."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def test_cada_perfil_da_matriz_conclui_e_faz_teardown_sem_achados(self):
-        from tests.test_projetos import _linhas_da_matriz
-        nomes = [linha[0] for linha in _linhas_da_matriz()]
+        nomes = sorted(p.stem for p in projetos.PROJETOS.glob("*.md"))
         with ThreadPoolExecutor(len(nomes)) as pool:  # um subprocesso por perfil, cada um em sandbox próprio
             resultados = list(pool.map(
                 lambda nome: run(scenario(id=f"matriz-{nome}", projeto=nome), self.root / nome / "out",
@@ -1022,10 +1021,6 @@ class MatrizDePerfisTest(unittest.TestCase):
                 teardown = run_teardown(root, scenario()["run_id"])
                 self.assertEqual(teardown["status"], "feito", teardown)
                 self.assertEqual(teardown["findings"], [], teardown)
-
-    def test_readme_declara_que_todo_perfil_roda_no_harness(self):
-        readme = (Path(__file__).resolve().parents[1] / "skills/fire" / "projetos" / "README.md").read_text(encoding="utf-8")
-        self.assertIn("`MatrizDePerfisTest`", readme)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,8 @@ Grave as evidências da rodada em `{{run_dir}}/evidence/`, com nomes que começa
 
 Em `rm`, use caminho literal ou `"${VAR:?}"`: `rm` sobre variável possivelmente vazia abre um prompt de permissão que trava a sessão sem humano.
 
+{{#envoltorio}}Rode builds e testes por `{{envoltorio}} <comando>`: ele recebe o comando como argumentos (com `cd` ou `&&`, use `/bin/sh -c '<comando>'`). Saída 75 com `sem vaga` quer dizer que nada rodou: rode de novo. No relatório, cite o comando sem o envoltório.{{/envoltorio}}
+
 Não rode o gate canônico: o Orquestrador o roda na revisão. Prove cada expectativa com a instrução de teste acima, incluindo as suítes existentes que exercitam os arquivos alterados. Falha que não vem da mudança é `FAIL` cujo sintoma começa por `baseline:`, com o comando e o trecho do log que a mostram.
 
 {{#ontologia}}Cada ID de `cria` ou `muda` em `## Ontologia` entra como evidência da expectativa correspondente, com o teste `test_<id>__*` executado por você.{{/ontologia}}

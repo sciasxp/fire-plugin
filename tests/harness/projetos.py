@@ -1,4 +1,4 @@
-"""Projeto de um cenário do harness: o cenário nomeia o projeto e o harness lê o perfil real de `projetos/`."""
+"""Projeto de um cenário do harness: o cenário nomeia o projeto e o harness lê o perfil de `fixtures/projetos/`."""
 from __future__ import annotations
 
 import functools
@@ -8,7 +8,7 @@ from pathlib import Path
 
 PADRAO = "demo-ios"
 SKILL = Path(__file__).resolve().parents[2] / "skills/fire"
-PROJETOS = SKILL / "projetos"
+PROJETOS = Path(__file__).resolve().parents[1] / "fixtures/projetos"
 
 
 @functools.cache
@@ -31,12 +31,16 @@ def do_cenario(root: Path) -> str:
 
 @functools.cache
 def carregar(nome: str) -> dict[str, str]:
-    """Perfil `projetos/<nome>.md` já validado; um perfil inválido levanta `ValueError` com os erros."""
+    """Perfil `<nome>.md` já validado; um perfil inválido levanta `ValueError` com os erros."""
     perfil = _perfil_py()
-    dados = perfil.carregar(PROJETOS / f"{nome}.md")
+    dados = perfil.carregar_perfil(PROJETOS / f"{nome}.md")
     if erros := perfil.validar(dados, nome):
         raise ValueError(f"perfil {nome} inválido: {'; '.join(erros)}")
     return dados
+
+
+def congelar(nome: str, run_dir: Path) -> None:
+    _perfil_py().congelar(PROJETOS / f"{nome}.md", run_dir)
 
 
 def do_run(run_dir: Path) -> dict[str, str] | None:

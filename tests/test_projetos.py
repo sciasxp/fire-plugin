@@ -1,4 +1,4 @@
-"""Perfis de projeto que a skill entrega em `projetos/` e a matriz que os lista."""
+"""Perfis de exemplo em `fixtures/projetos/`, os mesmos que o harness usa."""
 from __future__ import annotations
 
 import os
@@ -14,8 +14,7 @@ RAIZ = Path(__file__).resolve().parents[1] / "skills/fire"
 sys.path.insert(0, str(RAIZ / "scripts"))
 import perfil  # noqa: E402
 
-PROJETOS = RAIZ / "projetos"
-STATUS_PERMITIDOS = re.compile(r"suportado|em qualificação|planejado \(F\d\)")
+PROJETOS = Path(__file__).resolve().parent / "fixtures/projetos"
 
 # Valores do demo-ios de antes do perfil, copiados de propósito: derivá-los do arquivo não provaria nada.
 DEMO_IOS = {
@@ -35,7 +34,8 @@ DEMO_IOS = {
     "testes_padrão": "func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)",
     "testes_caminhos": "*Tests*",
     "gatilho_banco": "realm",
-    "handoff": "envio-externo",
+    "handoff": "envio-externo --branch {BRANCH} --run {RUN_DIR}",
+    "ontologia": "sim",
     "teardown_extra": 'make -C "{WORKTREE}" sim-gate-delete',
 }
 DEMO_IOS_PILHA = (
@@ -60,7 +60,7 @@ DEMO_UIKIT = {
     "testes_padrão": "func test[A-Za-z0-9_]*",
     "testes_caminhos": "*Tests*",
     "gatilho_banco": "realm",
-    "handoff": "nenhum",
+    "handoff": "-",
     "teardown_extra": "-",
     "autorizacao_execucao": "contrato",
 }
@@ -87,7 +87,7 @@ DEMO_ANDROID = {
     "testes_padrão": "^[[:space:]]*@Test",
     "testes_caminhos": "*/src/test/*",
     "gatilho_banco": "room",
-    "handoff": "nenhum",
+    "handoff": "-",
     "teardown_extra": "-",
     "preparo_worktree": 'printf \'sdk.dir=%s\\n\' "${ANDROID_HOME:?}" > "{WORKTREE}/local.properties"',
     "autorizacao_execucao": "contrato",
@@ -104,26 +104,13 @@ def _perfis() -> list[Path]:
     return sorted(p for p in PROJETOS.glob("*.md") if p.name != "README.md")
 
 
-def _linhas_da_matriz() -> list[tuple[str, str, str]]:
-    """Linhas `| projeto | status | evidência |` do README, sem o cabeçalho nem o separador."""
-    linhas = []
-    for linha in (PROJETOS / "README.md").read_text(encoding="utf-8").splitlines():
-        if not linha.startswith("|"):
-            continue
-        celulas = tuple(c.strip() for c in linha.strip("|").split("|"))
-        if celulas[0] == "Projeto" or set(celulas[0]) <= set("-: "):
-            continue
-        linhas.append(celulas)
-    return linhas
-
-
 class PerfisEntreguesTests(unittest.TestCase):
-    def test_todo_perfil_da_skill_valida(self):
+    def test_todo_perfil_valida(self):
         perfis = _perfis()
-        self.assertTrue(perfis, "projetos/ não tem nenhum perfil")
+        self.assertTrue(perfis, "sem perfil de exemplo")
         for caminho in perfis:
             with self.subTest(perfil=caminho.stem):
-                self.assertEqual(perfil.validar(perfil.carregar(caminho), caminho.stem), [])
+                self.assertEqual(perfil.validar(perfil.carregar_perfil(caminho), caminho.stem), [])
 
     def test_caminhos_sensiveis_cobrem_login_banco_e_ci_sem_pegar_teste_nem_tela(self):
         java = "app/src/main/java/com/example/demo"
@@ -148,7 +135,6 @@ class PerfisEntreguesTests(unittest.TestCase):
     def test_demo_ios_preserva_valores_de_antes(self):
         dados = perfil.carregar(PROJETOS / "demo-ios.md")
         pilha = dados.pop("pilha")
-        self.assertEqual(dados.pop("handoff_pilha"), "-")
         self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
         self.assertEqual(dados, DEMO_IOS)
         self.assertEqual(pilha, DEMO_IOS_PILHA)
@@ -214,7 +200,7 @@ class PerfisEntreguesTests(unittest.TestCase):
         self.assertEqual(dados["base_padrão"], "master")
         self.assertEqual(dados["bases_proibidas"], "develop")
         self.assertEqual(dados["plataforma"], "jvm-gradle")
-        self.assertEqual(dados["handoff"], "nenhum")
+        self.assertEqual(dados["handoff"], "-")
         self.assertEqual(dados["autorizacao_execucao"], "contrato")
         self.assertEqual(dados["gate_canônico"], "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3")
         self.assertTrue(dados["teste_alvo"].endswith(" --rerun -PtestMetaspace=1g -PtestForks=3"), dados["teste_alvo"])
@@ -253,30 +239,6 @@ class PerfisEntreguesTests(unittest.TestCase):
         self.assertEqual(lista.returncode, 0, lista.stderr)
         self.assertEqual([linha.strip() for linha in lista.stdout.splitlines()], ["@Test"] * 3, lista.stdout)
 
-
-class MatrizDeProjetosTests(unittest.TestCase):
-    def test_matriz_cobre_os_perfis(self):
-        linhas = _linhas_da_matriz()
-        self.assertTrue(linhas, "o README não tem linhas na matriz")
-        for projeto, status, _evidencia in linhas:
-            with self.subTest(projeto=projeto):
-                self.assertTrue(STATUS_PERMITIDOS.fullmatch(status), f"status inválido: {status!r}")
-        projetos_da_matriz = [projeto for projeto, _, _ in linhas]
-        self.assertEqual(len(projetos_da_matriz), len(set(projetos_da_matriz)), "projeto repetido na matriz")
-        for caminho in _perfis():
-            self.assertIn(caminho.stem, projetos_da_matriz, f"{caminho.stem} sem linha na matriz")
-
-    def test_projeto_em_qualificacao_ou_suportado_tem_perfil(self):
-        for projeto, status, _ in _linhas_da_matriz():
-            if status in ("suportado", "em qualificação"):
-                with self.subTest(projeto=projeto):
-                    self.assertTrue((PROJETOS / f"{projeto}.md").is_file())
-
-    def test_suportado_tem_evidencia(self):
-        for projeto, status, evidencia in _linhas_da_matriz():
-            if status == "suportado":
-                with self.subTest(projeto=projeto):
-                    self.assertNotIn(evidencia, ("", "-"))
 
 if __name__ == "__main__":
     unittest.main()

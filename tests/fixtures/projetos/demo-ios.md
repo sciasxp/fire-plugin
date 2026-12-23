@@ -15,8 +15,8 @@
 - testes_padrão: func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)
 - testes_caminhos: *Tests*
 - gatilho_banco: realm
-- handoff: envio-externo
-- handoff_pilha: -
+- handoff: envio-externo --branch {BRANCH} --run {RUN_DIR}
+- ontologia: sim
 - teardown_extra: make -C "{WORKTREE}" sim-gate-delete
 - caminhos_sensíveis: ci_scripts/*;*.entitlements;DemoApp/Info.plist;DemoApp/Auth/*;DemoApp/Persistence/Migrations/*
 

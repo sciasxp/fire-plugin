@@ -1,10 +1,10 @@
-# Modo auto drive: `Fire autodrive para PROJ-n`
+# Modo auto drive: `Fire autodrive para <tarefa>`
 
 Um Piloto responde os gates no lugar do humano, salvo o `confianca`, a `colisao`, a `sonda` e o `planejador`, que são mecânicos; só o gate `final` é humano, e também o `contrato` quando o contrato altera caminho sensível (ver "Contrato sensível"; depois do `final`, os gates da retro, `modos/retro.md`, também são). Depois do gate `final`, um `Fire ajuste` roda com gates humanos e sem Piloto com ajuste em curso (`modos/ajuste.md`). Para o núcleo nada muda: os mesmos gates, a mesma tabela de respostas e as mesmas linhas em `## Decisões`. Vale tudo da skill (convenções, adapter, `run.md`, etapas, retomada), salvo o que este arquivo diz.
 
 ## Ativação
 
-- Pedido explícito `Fire autodrive para PROJ-n` ou `/fire autodrive PROJ-n`, com `, base <branch>` e `em <projeto>` como no Fire normal. É a etapa 1 da skill com as diferenças abaixo.
+- Pedido explícito `Fire autodrive para <tarefa>` ou `/fire autodrive <tarefa>`, com `, base <branch>` e `em <projeto>` como no Fire normal. É a etapa 1 da skill com as diferenças abaixo.
 - Os gates de seleção (`host`, `projeto`) continuam com o humano, que está presente no pedido: com pedido ambíguo, o gate aparece antes de o run existir, e o auto drive só começa depois.
 - O auto drive em `qualificacao` ou `correcao` (`Fire qualifique …`, `Fire corrija …`) recusa, sem criar a execução: o atesto da qualificação é humano, e a correção fica fora desta versão.
 - Sem preset ou perfil `sonnet` para o Piloto no host (confira pelo adapter, como em "Recrutar"), o auto drive recusa, sem criar a execução: o Piloto é o único papel que exige outra linha de modelo, e sem ela o run pausaria no primeiro gate, depois do trabalho do Planejador.

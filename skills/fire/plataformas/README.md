@@ -18,11 +18,14 @@ Cada seção diz ao orquestrador:
 - `## Testes novos`: o que faz um teste permanente novo rodar no gate canônico (arquivo de plano ou lista que o gate lê) e como o contrato declara isso. O QA confere a seleção; o Revisor, a execução no gate.
 - `## Hosts`: ajustes de um host específico.
 
-## Matriz de plataformas
+## Plataformas da skill
 
-| Plataforma | Projetos | Status |
-| --- | --- | --- |
-| ios-simulator | demo-ios; demo-uikit | suportado |
-| jvm-gradle | demo-android | suportado |
+| Plataforma | Para |
+| --- | --- |
+| generic | qualquer pilha que se testa por linha de comando: Node, Python, Go, Rust, Swift Package |
+| ios-simulator | app iOS com projeto Xcode |
+| jvm-gradle | Android e JVM com Gradle |
+
+Quem usa o Fire pode ter outras em `~/.config/fire/platforms/<id>.md`; com o mesmo id, vale a da skill.
 
 Plataforma nova também ganha modelo em `tests/harness/plataformas.py`.

@@ -34,7 +34,7 @@ Uma segunda leitura do código validado pelo QA, feita por um worker que não im
 
 ## Correção rápida
 
-O que o gate aponta depois do `PASS` (lint, ontologia, documentação, teste existente fora do `teste_alvo`) é consertado aqui, sem as etapas do Fire: não abre rodada nem conta no limite, não tem `rodada.py antes` nem `build`, não se prende a `## Arquivos`, não volta ao QA, não revisa o contrato e não pergunta ao humano nem ao Piloto.
+O que o gate aponta depois do `PASS` (lint, documentação, teste existente fora do `teste_alvo`) é consertado aqui, sem as etapas do Fire: não abre rodada nem conta no limite, não tem `rodada.py antes` nem `build`, não se prende a `## Arquivos`, não volta ao QA, não revisa o contrato e não pergunta ao humano nem ao Piloto.
 
 1. Continue em `fase: revisao`, com a `próxima ação` da etapa 1. Monte o pedido com `python3 <skill>/scripts/pedido.py montar <run_dir> Programador --variante gate` e recrute um Programador novo, registrado em `agentes` como `Programador-rNN-gate-K=<nome>`. O script copia o log do gate para `<insumos>`, numera a tentativa `K` e sai com 1 depois da segunda.
 2. Com `FIRE-DONE`, dispense o worker e rode `python3 <skill>/scripts/etapa.py gate <run_dir> --correcao`. Com `gate rNN: 0`, ele grava a nota `- <ISO> correção rápida rNN: <SHA anterior>..<HEAD>` e troca o `último commit validado`: siga a etapa 2 no recrutamento do Revisor, que lê o diff já com o conserto. Outro código: volte ao passo 1, com a segunda tentativa. Saída 2 por falta de commit ou worktree suja conta como tentativa: volte ao passo 1, com o `motivo:` na `--nota -`. Outra saída 2 (`HEAD` que não descende do validado, worktree alterada pelo gate, fase errada): passo 3, com o `motivo:`.
@@ -115,4 +115,4 @@ Com `autodrive: sim` em `run.md` (`modos/autodrive.md`), a revisão é uma etapa
 - A revisão de correção não vê o que o diff da correção não toca: defeito que nasce da interação da correção com código fora do diff só aparece se a correção o quebrou de forma visível; o QA integral e o gate são a rede.
 - O Revisor e o Programador podem ser o mesmo modelo. O humano no gate é o contrapeso; o Fire não promete revisão adversarial.
 - O Revisor só lê por convenção. A conferência do `HEAD` e da worktree limpa pega o erro honesto, não um worker que tente esconder alteração.
-- A revisão não publica, não comenta no Jira e não substitui a revisão humana do MR.
+- A revisão não publica, não comenta na issue nem no ticket e não substitui a revisão humana do MR.

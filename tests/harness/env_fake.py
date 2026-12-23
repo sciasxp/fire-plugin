@@ -113,6 +113,7 @@ def install(root: Path, *, platform_uuid: str = "A1B2C3D4-E5F6-47A8-9012-3456789
         "ioreg": f"#!/bin/sh\nexec {py} {fake} --ioreg \"$@\"\n",
         "id": f"#!/bin/sh\nexec {py} {fake} --id \"$@\"\n",
         "whoami": f"#!/bin/sh\nexec {py} {fake} --id -un\n",
+        "java": "#!/bin/sh\nprintf 'openjdk version \"21\"\\n' >&2\n",
         "xcodebuild": f"#!/bin/sh\nprintf 'Xcode 26.0\\nBuild version 17A000\\n'\n",
         "xcrun": f"#!/bin/sh\nif [ \"$1\" = simctl ]; then shift; exec {py} {simctl} \"$@\"; fi\n"
                 "if [ -n \"$FIRE_FAKE_XCRUN_PASSTHROUGH\" ]; then exec /usr/bin/xcrun \"$@\"; fi\n"

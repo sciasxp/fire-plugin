@@ -23,7 +23,7 @@ import rodada  # noqa: E402
 from harness import audit, fire_format as ff, projetos  # noqa: E402
 FIRE = ROOT / "skills/fire"
 ETAPA = ROOT / "skills/fire/scripts/etapa.py"
-PERFIL = ROOT / "skills/fire/projetos/demo-uikit.md"
+PERFIL = ROOT / "tests/fixtures/projetos/demo-uikit.md"
 UUID = "A1B2C3D4-E5F6-47A8-9012-3456789ABCDE"
 RUN_ID = "20261124T120000Z"
 
@@ -48,13 +48,15 @@ class AbrirTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(ETAPA), "abrir", *args], env=env or self.env,
                               capture_output=True, text=True)
 
-    def test_abrir_imprime_identidade_perfil_e_raiz(self):
+    def test_abrir_imprime_identidade_perfil_e_raizes(self):
         feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
+        maquina = f"macos:{UUID}" if sys.platform == "darwin" else f"linux:{etapa.MACHINE_ID.read_text().strip()}"
         self.assertEqual(feito.stdout.splitlines()[:3], [
-            f"identidade: macos:{UUID}:qa-user",
+            f"identidade: {maquina}:qa-user",
             f"perfil: {self.perfis / 'demo-uikit.md'}",
-            f"raiz: {ROOT}"])
+            f"raízes: FIRE_OUT={Path(self.env['HOME']).resolve() / '.fire-out'} "
+            f"FIRE_WORKTREE_ROOT={Path(self.env['HOME']).resolve() / '.fire-worktrees'}"])
 
     def test_abrir_imprime_a_ficha(self):
         subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", "https://exemplo/r.git"], check=True)
@@ -63,23 +65,19 @@ class AbrirTest(unittest.TestCase):
         self.assertEqual(feito.returncode, 0, feito.stderr)
         home = Path(self.env["HOME"]).resolve()
         ficha, _, corpo = feito.stdout.partition("--- perfil ---\n")
-        self.assertEqual(ficha.splitlines()[3:], [
-            f"raízes: FIRE_OUT={home / 'saida'} FIRE_WORKTREE_ROOT={home / 'Projetos'}",
+        self.assertEqual(ficha.splitlines()[2:], [
+            f"raízes: FIRE_OUT={home / 'saida'} FIRE_WORKTREE_ROOT={home / '.fire-worktrees'}",
             f"repositório: {self.repo}",
-            "suporte: suportado",
+            "confiança: dispensada (perfil fora do repositório)",
             "origin: https://exemplo/r.git"])
-        self.assertEqual(corpo, (self.perfis / "demo-uikit.md").read_text())
+        (self.tmp / "copia.md").write_text(corpo)
+        self.assertEqual(perfil.carregar(self.tmp / "copia.md"), perfil.carregar_perfil(self.perfis / "demo-uikit.md"))
 
     def test_abrir_sem_origin(self):
         feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
         self.assertIn("origin: -", feito.stdout.splitlines())
 
-    def test_suporte_le_a_matriz_da_skill(self):
-        (self.perfis / "README.md").write_text("| demo-uikit | planejado (F9) | x |\n")  # ignorada: não é a matriz
-        self.assertEqual(etapa.suporte("demo-uikit"), "suporte: suportado")
-        self.assertEqual(etapa.suporte("inexistente"), "suporte: ausente")
-        self.assertEqual(etapa.suporte("demo-uikit", self.tmp / "sem.md"), "suporte: ausente")
 
     def test_abrir_com_claude_pid_imprime_permissao(self):
         ps = self.tmp / "ps"
@@ -92,6 +90,33 @@ class AbrirTest(unittest.TestCase):
         self.assertIn("permissão: ok (acceptEdits por argumentos)", saida.getvalue().splitlines())
         self.assertLess(saida.getvalue().index("permissão:"), saida.getvalue().index("--- perfil ---"))
 
+    def test_abrir_mostra_os_comandos_do_perfil_do_repositorio_ate_a_aprovacao(self):
+        arquivo = self.repo / ".fire" / "project.md"
+        arquivo.parent.mkdir()
+        arquivo.write_text("# Projeto x\n- perfil: fire-projeto/1\n- nome: x\n- base_padrão: main\n- teste_alvo: t <a>\n"
+                           "- gate_canônico: make tudo\n- testes_padrão: t\n- testes_caminhos: t/*\n")
+        env = {**self.env, "FIRE_CONFIG": str(self.tmp / "config")}
+        linhas = self.abrir("--cwd", str(self.repo), env=env).stdout.splitlines()
+        pendente = next(l for l in linhas if l.startswith("confiança: pendente "))
+        self.assertEqual([l for l in linhas if l.startswith("comando: ")],
+                         ["comando: teste_alvo: t <a>", "comando: gate_canônico: make tudo"])
+        subprocess.run([sys.executable, str(ETAPA.parent / "perfil.py"), "aprovar", str(arquivo), "--hash",
+                        pendente.split()[-1]], env=env, check=True, capture_output=True)
+        self.assertIn("confiança: aprovada", self.abrir("--cwd", str(self.repo), env=env).stdout.splitlines())
+
+    def test_identidade_no_linux_vem_do_machine_id(self):
+        arquivo = self.tmp / "machine-id"
+        arquivo.write_text("0123456789abcdef0123456789abcdef\n")
+        with mock.patch.object(etapa, "_saida", lambda *c: "ana\n"):
+            self.assertEqual(etapa.identidade("linux", arquivo), "linux:0123456789abcdef0123456789abcdef:ana")
+            for ruim in ("uninitialized\n", ""):
+                arquivo.write_text(ruim)
+                with self.assertRaises(etapa.Indisponivel):
+                    etapa.identidade("linux", arquivo)
+            for sistema, caminho in (("linux", self.tmp / "sem"), ("win32", arquivo)):
+                with self.assertRaises(etapa.Indisponivel):
+                    etapa.identidade(sistema, caminho)
+
     def test_abrir_com_nome(self):
         feito = self.abrir("--cwd", str(self.tmp), "--nome", "demo-uikit", "--perfis", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
@@ -102,7 +127,7 @@ class AbrirTest(unittest.TestCase):
         self.assertEqual(feito.returncode, 2)
         self.assertTrue(feito.stdout.startswith("motivo: nenhum perfil para o repositório"), feito.stdout)
         self.assertIn("candidatos: demo-uikit", feito.stdout)
-        self.assertIn(f"candidato: demo-uikit | {self.repo} | suportado", feito.stdout.splitlines())
+        self.assertIn(f"candidato: demo-uikit | {self.repo}", feito.stdout.splitlines())
         self.assertNotIn("identidade:", feito.stdout)
 
     def test_candidato_ilegivel_sai_com_hifens(self):
@@ -113,13 +138,14 @@ class AbrirTest(unittest.TestCase):
             self.assertEqual(etapa._cli_abrir(self.repo, None, self.perfis), 2)
         linhas = saida.getvalue().splitlines()
         self.assertEqual(linhas[1], "candidatos: demo-uikit;sumido")
-        self.assertEqual(linhas[2:], [f"candidato: demo-uikit | {self.repo} | suportado", "candidato: sumido | - | -"])
+        self.assertEqual(linhas[2:], [f"candidato: demo-uikit | {self.repo}", "candidato: sumido | -"])
 
     def test_identidade_indisponivel_sai_2_antes_do_perfil(self):
         quebrado = self.tmp / "quebrado"
         quebrado.mkdir()
-        (quebrado / "ioreg").write_text("#!/bin/sh\nexit 1\n")
-        (quebrado / "ioreg").chmod(0o755)
+        for comando in ("ioreg", "id"):  # o Linux não usa o `ioreg`
+            (quebrado / comando).write_text("#!/bin/sh\nexit 1\n")
+            (quebrado / comando).chmod(0o755)
         env = {**self.env, "PATH": f"{quebrado}:{self.env['PATH']}"}
         feito = self.abrir("--cwd", str(self.outro), "--perfis", str(self.perfis), env=env)
         self.assertEqual(feito.returncode, 2)
@@ -635,8 +661,8 @@ class GateEtapaTest(EtapaBase):
 
     def test_gate_sem_vaga_na_fila_sai_2_sem_nota_nem_evidencia(self):
         self.em_revisao()
-        with mock.patch.dict(os.environ, {"FIRE_FILA": self.fila_cheia()}):
-            self.recusado("gate não rodou: sem vaga na fila")
+        with self.no_perfil("envoltorio", self.fila_cheia()):
+            self.recusado("gate não rodou: sem vaga no envoltório")
         self.assertEqual([p.name for p in self.evidencia.parent.iterdir() if "gate" in p.name], [])
         self.assertIn("gate r01: 0", self.etapa("gate")[1])
 

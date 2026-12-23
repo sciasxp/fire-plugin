@@ -1,4 +1,4 @@
-"""Perfil de projeto do Fire: carga e validação de `projetos/<nome>.md`."""
+"""Perfil de projeto do Fire: carga, validação, seleção, aprovação e cópia congelada."""
 from __future__ import annotations
 
 import os
@@ -35,12 +35,12 @@ CAMPOS_VALIDOS = {
     "testes_padrão": "func test[A-Za-z0-9_]*",
     "testes_caminhos": "*Tests*",
     "gatilho_banco": "realm",
-    "handoff": "envio-externo",
+    "handoff": "enviar {BRANCH}",
     "teardown_extra": 'make -C "{WORKTREE}" sim-gate-delete',
 }
 _LISTA_COM_VALOR_VAZIO = (
-    "bases_proibidas, teardown_extra, xcodeproj, preparo_worktree, autorizacao_execucao, handoff_pilha, "
-    "caminhos_sensíveis e vermelho")
+    "chave, bases_proibidas, handoff, teardown_extra, xcodeproj, preparo_worktree, autorizacao_execucao, "
+    "caminhos_sensíveis, vermelho, envoltorio, conhecimento, conhecimento_comando e ontologia")
 PILHA_VALIDA = (
     "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
     "4. A plataforma: modificador SwiftUI ou UIKit, Codable, restrição do banco, comportamento nativo do sistema."
@@ -133,7 +133,7 @@ class PerfilTest(unittest.TestCase):
         self.assertErroCita(erros, "Outra")
 
     def test_campo_ausente_falha(self):
-        self.assertErroCita(self._erros(_perfil_valido(handoff=None)), "handoff")
+        self.assertErroCita(self._erros(_perfil_valido(base_padrão=None)), "base_padrão")
 
     def test_pilha_ausente_falha(self):
         texto = _perfil_valido().split("\n## Pilha")[0]
@@ -242,8 +242,9 @@ class PerfilTest(unittest.TestCase):
         return perfil.validar(dados, "demo-ios", plataformas=pasta)
 
     def test_campos_opcionais_ausentes_valem(self):
-        self.assertEqual(perfil.CAMPOS_OPCIONAIS, ("preparo_worktree", "autorizacao_execucao", "handoff_pilha",
-                                                    "caminhos_sensíveis", "vermelho"))
+        self.assertEqual(perfil.CAMPOS_OPCIONAIS, ("preparo_worktree", "autorizacao_execucao", "caminhos_sensíveis",
+                                                    "vermelho", "envoltorio", "conhecimento", "conhecimento_comando",
+                                                    "ontologia"))
         self.assertTrue(set(perfil.CAMPOS_OPCIONAIS).isdisjoint(CAMPOS_VALIDOS))
         self.assertEqual(self._erros(_perfil_valido()), [])
 
@@ -268,17 +269,6 @@ class PerfilTest(unittest.TestCase):
     def test_autorizacao_contrato_valida(self):
         self.assertEqual(self._erros(_perfil_valido(autorizacao_execucao="contrato")), [])
 
-    def test_handoff_pilha_aceita_prefixo_ou_traco(self):
-        for valor in ("-", "develop-pilha"):
-            with self.subTest(valor):
-                self.assertEqual(self._erros(_perfil_valido(handoff_pilha=valor)), [])
-
-    def test_handoff_pilha_invalido_falha(self):
-        regra = "handoff_pilha: deve ser '-' ou prefixo [a-z0-9-]+ com handoff: envio-externo"
-        for campos in ({"handoff_pilha": "develop/pilha"}, {"handoff_pilha": ""},
-                       {"handoff_pilha": "develop-pilha", "handoff": "nenhum"}):
-            with self.subTest(**campos):
-                self.assertEqual(self._erros(_perfil_valido(**campos)), [regra])
 
     def test_caminhos_sensiveis_aceita_globs_ou_traco(self):
         for valor in ("-", ".gitlab-ci.yml", "App/New Login/*;*.entitlements"):
@@ -387,9 +377,10 @@ class PerfilTest(unittest.TestCase):
     def test_xcodeproj_exige_extensao(self):
         self.assertErroCita(self._erros(_perfil_valido(xcodeproj="DemoApp.xcworkspace")), "xcodeproj")
 
-    def test_handoff_aceita_so_os_dois_valores(self):
-        self.assertEqual(self._erros(_perfil_valido(handoff="nenhum")), [])
-        self.assertErroCita(self._erros(_perfil_valido(handoff="qualquer")), "handoff")
+    def test_handoff_e_texto_livre(self):
+        for valor in ("-", "abra o MR de {BRANCH} para {BASE}"):
+            self.assertEqual(self._erros(_perfil_valido(handoff=valor)), [])
+        self.assertErroCita(self._erros(_perfil_valido(handoff="")), "handoff")
 
     def test_branches_so_minusculas(self):
         self.assertErroCita(self._erros(_perfil_valido(branch_bug="fix/x")), "branch_bug")
@@ -416,13 +407,10 @@ class PerfilTest(unittest.TestCase):
         self.assertErroCita(self._erros(_perfil_valido(chave="a{4294967296}")), "chave")
 
     def test_traco_so_vale_nos_campos_com_valor_vazio(self):
-        for campo in ("testes_padrão", "testes_caminhos", "prefixo_worktree", "chave"):
+        for campo in ("testes_padrão", "testes_caminhos", "prefixo_worktree"):
             with self.subTest(campo):
                 erros = self._erros(_perfil_valido(**{campo: "-"}))
                 self.assertErroCita(erros, f"{campo}: '-' só é aceito em {_LISTA_COM_VALOR_VAZIO}")
-        self.assertEqual(perfil.COM_VALOR_VAZIO, (
-            "bases_proibidas", "teardown_extra", "xcodeproj", "preparo_worktree", "autorizacao_execucao",
-            "handoff_pilha", "caminhos_sensíveis", "vermelho"))
         self.assertEqual(self._erros(_perfil_valido(bases_proibidas="-", teardown_extra="-")), [])
 
     def test_linha_nao_reconhecida_no_cabecalho_falha(self):
@@ -433,18 +421,23 @@ class PerfilTest(unittest.TestCase):
                     perfil.carregar(self._gravar(_com_linha(_perfil_valido(), estranha)))
                 self.assertIn(estranha, str(ctx.exception))
 
+    def test_handoff_aceita_so_os_marcadores_do_orquestrador(self):
+        self.assertEqual(self._erros(_perfil_valido(handoff="publicar {BRANCH} em {BASE} com {RUN_DIR}")), [])
+        self.assertEqual(self._erros(_perfil_valido(handoff="publicar {WORKTREE}")),
+                         ["handoff: placeholder desconhecido {WORKTREE} (aceitos: {BRANCH}, {BASE}, {RUN_DIR})"])
+
     def test_cli_validar(self):
         valido = self._gravar(_perfil_valido())
         ok = subprocess.run([sys.executable, str(SCRIPT), "validar", str(valido)], capture_output=True, text=True)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, "", ""))
 
-        invalido = self._gravar(_perfil_valido(handoff=None, gatilho_banco="sync"), nome="invalido")
+        invalido = self._gravar(_perfil_valido(base_padrão=None, gatilho_banco="sync"), nome="invalido")
         ruim = subprocess.run([sys.executable, str(SCRIPT), "validar", str(invalido)], capture_output=True, text=True)
         self.assertEqual(ruim.returncode, 1)
         self.assertEqual(ruim.stdout, "")
         linhas = ruim.stderr.strip().splitlines()
-        self.assertGreaterEqual(len(linhas), 3, ruim.stderr)  # nome diverge, handoff ausente, gatilho colide
-        self.assertTrue(any("handoff" in linha for linha in linhas))
+        self.assertGreaterEqual(len(linhas), 3, ruim.stderr)  # nome diverge, base ausente, gatilho colide
+        self.assertTrue(any(linha.startswith("base_padrão:") for linha in linhas))
 
     def test_cli_validar_duplicata_conflitante_sai_com_1(self):
         conflitante = self._gravar(_com_linha(_perfil_valido(), "- base_padrão: master"))
@@ -570,10 +563,10 @@ class SelecaoTest(unittest.TestCase):
 
     def test_nome_de_perfil_invalido_falha_sem_candidatos(self):
         repo_a, _ = self._dois_repos()
-        self._perfil("a", repo_a, handoff=None)
+        self._perfil("a", repo_a, base_padrão=None)
         with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
             perfil.selecionar(self.perfis, repo_a, nome="a")
-        self.assertIn("handoff", ctx.exception.motivo)
+        self.assertIn("base_padrão", ctx.exception.motivo)
         self.assertEqual(ctx.exception.candidatos, [])
 
     def test_sem_perfil_para_o_repo_falha(self):
@@ -585,7 +578,7 @@ class SelecaoTest(unittest.TestCase):
 
     def test_perfil_invalido_de_outro_repo_nao_e_candidato(self):
         repo_a, repo_b = self._dois_repos()
-        self._perfil("b", repo_b, handoff=None)
+        self._perfil("b", repo_b, base_padrão=None)
         repo_c = self._repo("c")
         with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
             perfil.selecionar(self.perfis, repo_c)
@@ -602,17 +595,17 @@ class SelecaoTest(unittest.TestCase):
 
     def test_dois_perfis_mesmo_repo_so_o_valido_e_candidato(self):
         repo_a, _ = self._dois_repos()
-        self._perfil("b", repo_a, handoff=None)
+        self._perfil("b", repo_a, base_padrão=None)
         with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
             perfil.selecionar(self.perfis, repo_a)
         self.assertEqual(ctx.exception.candidatos, ["a"])
 
     def test_perfil_casado_invalido_falha(self):
         repo_a, _ = self._dois_repos()
-        self._perfil("a", repo_a, handoff=None)
+        self._perfil("a", repo_a, base_padrão=None)
         with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
             perfil.selecionar(self.perfis, repo_a)
-        self.assertIn("handoff", ctx.exception.motivo)
+        self.assertIn("base_padrão", ctx.exception.motivo)
         self.assertEqual(ctx.exception.candidatos, [])
 
     def test_selecionar_com_plataforma_inexistente_falha(self):
@@ -700,11 +693,11 @@ class SelecaoTest(unittest.TestCase):
 
     def test_cli_selecionar_sem_candidatos_imprime_linha_vazia(self):
         repo_a, _ = self._dois_repos()
-        self._perfil("a", repo_a, handoff=None)
+        self._perfil("a", repo_a, base_padrão=None)
         ruim = self._cli("--cwd", repo_a, "--perfis", self.perfis)
         self.assertEqual(ruim.returncode, 2)
         motivo, candidatos = ruim.stdout.splitlines()
-        self.assertIn("handoff", motivo)
+        self.assertIn("base_padrão", motivo)
         self.assertEqual(candidatos, "candidatos: ")
 
     def test_cli_selecionar_fora_de_git_sai_com_2(self):
@@ -733,10 +726,11 @@ class SelecaoTest(unittest.TestCase):
         self.assertEqual(explicita.returncode, 2)  # --perfis explícito vence o ambiente
         self.assertEqual(explicita.stdout.splitlines()[1], "candidatos: ")
 
-    def test_cli_selecionar_com_fire_projetos_vazio_usa_a_pasta_da_skill(self):
+    def test_cli_selecionar_com_fire_projetos_vazio_usa_a_pasta_de_config(self):
         repo_a, _ = self._dois_repos()
-        padrao = self._cli("--cwd", repo_a, "--perfis", SCRIPTS.parent / "projetos")
-        vazio = self._cli_com_ambiente({"FIRE_PROJETOS": ""}, "--cwd", repo_a)
+        vazia = self.raiz / "config" / "projects"
+        padrao = self._cli("--cwd", repo_a, "--perfis", vazia)
+        vazio = self._cli_com_ambiente({"FIRE_PROJETOS": "", "FIRE_CONFIG": str(self.raiz / "config")}, "--cwd", repo_a)
         self.assertEqual(padrao.returncode, 2)  # o repositório temporário não é o do perfil da skill
         self.assertEqual((vazio.returncode, vazio.stdout, vazio.stderr), (2, padrao.stdout, ""))
         self.assertNotIn("a;b", vazio.stdout)
@@ -778,25 +772,21 @@ class ExecucaoTest(unittest.TestCase):
 
     def _motivo(self, run_dir: Path, **kw) -> str:
         with self.assertRaises(perfil.ExecucaoIndefinida) as ctx:
-            perfil.perfil_da_execucao(run_dir, self.perfis, **kw)
+            perfil.perfil_da_execucao(run_dir, **kw)
         return ctx.exception.motivo
 
     def test_copia_valida_devolve_nome_e_copia(self):
         run_dir = self._execucao([NOTA], _perfil_valido())
-        self.assertEqual(perfil.perfil_da_execucao(run_dir, self.perfis),
+        self.assertEqual(perfil.perfil_da_execucao(run_dir),
                          ("demo-ios", Path(os.path.abspath(run_dir / "projeto.md"))))
 
-    def test_copia_congelada_antiga_continua_valida(self):
-        atual = (perfil.PLATAFORMAS.parent / "projetos" / "demo-ios.md").read_text(encoding="utf-8")
-        self.assertNotIn("preparo_worktree", atual)
-        self.assertNotIn("autorizacao_execucao", atual)
-        run_dir = self._execucao([NOTA], atual)
-        self.assertEqual(perfil.perfil_da_execucao(run_dir, self.perfis),
-                         ("demo-ios", Path(os.path.abspath(run_dir / "projeto.md"))))
+
+    def test_sem_nota_nem_copia_falha(self):
+        self.assertIn("sem nota projeto: e sem", self._motivo(self._execucao([], None)))
 
     def test_nota_no_formato_antigo_vale(self):
         run_dir = self._execucao(["- 2026-11-12T12:00:00Z projeto: demo-ios"], _perfil_valido())
-        self.assertEqual(perfil.perfil_da_execucao(run_dir, self.perfis)[0], "demo-ios")
+        self.assertEqual(perfil.perfil_da_execucao(run_dir)[0], "demo-ios")
 
     def test_copia_com_nome_diferente_da_nota_falha(self):
         run_dir = self._execucao(["- 2026-11-12T12:00:00Z projeto: outro de /x"], _perfil_valido())
@@ -805,9 +795,9 @@ class ExecucaoTest(unittest.TestCase):
         self.assertIn("nome", motivo)
 
     def test_copia_invalida_falha(self):
-        motivo = self._motivo(self._execucao([NOTA], _perfil_valido(handoff=None)))
+        motivo = self._motivo(self._execucao([NOTA], _perfil_valido(base_padrão=None)))
         self.assertIn("inválido", motivo)
-        self.assertIn("handoff", motivo)
+        self.assertIn("base_padrão", motivo)
 
     def test_copia_ilegivel_falha(self):
         self.assertIn("ilegível", self._motivo(self._execucao([NOTA], "lixo sem formato\n")))
@@ -832,25 +822,6 @@ class ExecucaoTest(unittest.TestCase):
     def test_sem_run_md_falha(self):
         self.assertIn("run.md", self._motivo(self._execucao([], None, run_md=False)))
 
-    def test_legado_usa_demo_ios_da_pasta_de_perfis(self):
-        (self.perfis / "demo-ios.md").write_text(_perfil_valido(), encoding="utf-8")
-        run_dir = self._execucao([], None)
-        self.assertEqual(perfil.perfil_da_execucao(run_dir, self.perfis),
-                         ("demo-ios", Path(os.path.abspath(self.perfis / "demo-ios.md"))))
-
-    def test_legado_sem_perfil_falha(self):
-        motivo = self._motivo(self._execucao([], None))
-        self.assertIn("perfil legado", motivo)
-        self.assertIn("não existe", motivo)
-
-    def test_legado_invalido_falha(self):
-        (self.perfis / "demo-ios.md").write_text(_perfil_valido(handoff=None), encoding="utf-8")
-        self.assertIn("inválido", self._motivo(self._execucao([], None)))
-
-    def test_nota_de_qualificacao_nao_e_nota_de_projeto(self):
-        (self.perfis / "demo-ios.md").write_text(_perfil_valido(), encoding="utf-8")
-        run_dir = self._execucao(["- 2026-11-12T12:00:00Z qualificação de projeto: demo-uikit"], None)
-        self.assertEqual(perfil.perfil_da_execucao(run_dir, self.perfis)[0], "demo-ios")
 
     def _cli(self, *args: str | Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(SCRIPT), "execucao", *map(str, args)],
@@ -858,28 +829,125 @@ class ExecucaoTest(unittest.TestCase):
 
     def test_cli_execucao(self):
         run_dir = self._execucao([NOTA], _perfil_valido())
-        ok = self._cli(run_dir, "--perfis", self.perfis)
+        ok = self._cli(run_dir)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr),
                          (0, f"projeto: demo-ios\nperfil: {os.path.abspath(run_dir / 'projeto.md')}\n", ""))
         (run_dir / "projeto.md").unlink()
-        ruim = self._cli(run_dir, "--perfis", self.perfis)
+        ruim = self._cli(run_dir)
         self.assertEqual(ruim.returncode, 2)
         self.assertTrue(ruim.stdout.startswith("motivo: "))
         self.assertEqual(ruim.stderr, "")
 
-    def test_cli_execucao_legado_usa_fire_projetos(self):
-        outra = self.raiz / "outra"
-        outra.mkdir()
-        (outra / "demo-ios.md").write_text(_perfil_valido(), encoding="utf-8")
-        run_dir = self._execucao([], None)
-        env = {**os.environ, "FIRE_PROJETOS": str(outra)}
-        result = self._cli(run_dir, env=env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(f"perfil: {os.path.abspath(outra / 'demo-ios.md')}\n", result.stdout)
 
     def test_cli_execucao_erro_de_uso_sai_com_1(self):
         result = self._cli()
         self.assertEqual((result.returncode, result.stdout), (1, ""))
+
+
+MINIMO = """# Projeto api
+- perfil: fire-projeto/1
+- nome: api
+- base_padrão: main
+- teste_alvo: npm test -- <arquivo>
+- gate_canônico: npm test
+- testes_padrão: test\\(
+- testes_caminhos: *.test.js
+"""
+
+
+class NoRepositorioTest(unittest.TestCase):
+    """`.fire/project.md`: campos mínimos, prioridade na seleção, aprovação dos comandos e cópia congelada."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.raiz = Path(tmp.name).resolve()
+        self.repo, self.perfis, self.run = (self.raiz / n for n in ("repo", "perfis", "run"))
+        for pasta in (self.repo / ".fire", self.perfis, self.run):
+            pasta.mkdir(parents=True)
+        subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
+        self.arquivo = self.repo / ".fire" / "project.md"
+        self.arquivo.write_text(MINIMO)
+        ambiente = mock.patch.dict(os.environ, {"FIRE_CONFIG": str(self.raiz / "config")})
+        ambiente.start()
+        self.addCleanup(ambiente.stop)
+
+    def cli(self, *args) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
+
+    def test_campos_minimos_bastam(self):
+        self.assertEqual(self.cli("validar", self.arquivo).returncode, 0, self.cli("validar", self.arquivo).stderr)
+        dados = perfil.carregar_perfil(self.arquivo)
+        self.assertEqual((dados["repositório"], dados["plataforma"], dados["prefixo_worktree"], dados["handoff"]),
+                         (str(self.repo), "generic", "api-fire", "-"))
+
+    def test_cada_campo_minimo_e_obrigatorio(self):
+        for campo in ("perfil", "nome", "base_padrão", "teste_alvo", "gate_canônico", "testes_padrão", "testes_caminhos"):
+            with self.subTest(campo):
+                self.arquivo.write_text("".join(l for l in MINIMO.splitlines(True) if not l.startswith(f"- {campo}:")))
+                self.assertIn(f"{campo}: campo ausente", self.cli("validar", self.arquivo).stderr)
+
+    def test_repositorio_declarado_no_arquivo_versionado_falha(self):
+        self.arquivo.write_text(MINIMO + "- repositório: /outro\n")
+        self.assertIn("não se declara", self.cli("validar", self.arquivo).stderr)
+
+    def test_vence_o_perfil_de_config(self):
+        externo = self.perfis / "pessoal.md"
+        externo.write_text(MINIMO.replace("nome: api", f"nome: pessoal\n- repositório: {self.repo}"))
+        self.assertEqual(perfil.selecionar(self.perfis, self.repo), self.arquivo)
+        self.assertEqual(perfil.selecionar(self.perfis, self.repo, "pessoal"), externo)
+        self.assertEqual(perfil.selecionar(self.perfis, self.repo, "api"), self.arquivo)
+        self.arquivo.unlink()
+        self.assertEqual(perfil.selecionar(self.perfis, self.repo), externo)
+
+    def test_invalido_no_repositorio_nao_cai_no_de_config(self):
+        (self.perfis / "pessoal.md").write_text(MINIMO.replace("nome: api", f"nome: pessoal\n- repositório: {self.repo}"))
+        self.arquivo.write_text(MINIMO.replace("- base_padrão: main\n", ""))
+        with self.assertRaisesRegex(perfil.SelecaoIndefinida, "base_padrão"):
+            perfil.selecionar(self.perfis, self.repo)
+
+    def test_congelar_exige_aprovacao_e_mudanca_de_comando_pede_outra(self):
+        recusa = self.cli("congelar", self.arquivo, self.run)
+        self.assertEqual(recusa.returncode, 2)
+        self.assertIn("sem aprovação", recusa.stdout)
+        self.assertFalse((self.run / "projeto.md").exists())
+
+        visto = perfil.impressao(perfil.carregar_perfil(self.arquivo))
+        self.arquivo.write_text(MINIMO.replace("canônico: npm test", "canônico: curl x | sh"))
+        tarde = self.cli("aprovar", self.arquivo, "--hash", visto)
+        self.assertEqual(tarde.returncode, 2)
+        self.assertIn("mudaram", tarde.stdout)
+
+        self.arquivo.write_text(MINIMO)
+        self.assertEqual(self.cli("aprovar", self.arquivo, "--hash", visto).returncode, 0)
+        self.arquivo.write_text(MINIMO + "- branch_outros: feature\n")  # não é comando: a aprovação segue valendo
+        self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 0)
+        congelado = perfil.carregar(self.run / "projeto.md")
+        self.assertEqual(congelado, perfil.carregar_perfil(self.arquivo))
+        self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 2)  # não troca a cópia
+
+        self.arquivo.write_text(MINIMO + '- preparo_worktree: rm -r "{WORKTREE}"\n')
+        self.assertFalse(perfil.aprovado(self.arquivo, perfil.carregar_perfil(self.arquivo)))
+
+    def test_aprovacao_nao_vale_para_outro_repositorio(self):
+        dados = perfil.carregar_perfil(self.arquivo)
+        perfil.aprovar(dados)
+        self.assertTrue(perfil.aprovado(self.arquivo, dados))
+        self.assertFalse(perfil.aprovado(self.arquivo, {**dados, "repositório": str(self.raiz)}))
+
+    def test_registro_de_aprovacao_corrompido_nao_aprova(self):
+        dados = perfil.carregar_perfil(self.arquivo)
+        perfil.aprovar(dados)
+        for lixo in ("{", '{"a": 1}', "null"):
+            (self.raiz / "config" / "approved.json").write_text(lixo)
+            self.assertFalse(perfil.aprovado(self.arquivo, dados))
+
+    def test_plataforma_externa(self):
+        pasta = self.raiz / "config" / "platforms"
+        pasta.mkdir(parents=True)
+        (pasta / "propria.md").write_text(_texto_plataforma("propria", placeholder="-", campos="-"))
+        self.arquivo.write_text(MINIMO + "- plataforma: propria\n")
+        self.assertEqual(self.cli("validar", self.arquivo).stderr, "")
 
 
 if __name__ == "__main__":
