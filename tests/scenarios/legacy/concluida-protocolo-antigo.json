@@ -1,0 +1,15 @@
+{
+  "run_id": "20261018T201709Z",
+  "phase": "concluida",
+  "delivery": {
+    "sha": "3333333333333333333333333333333333333333",
+    "push": "feito",
+    "mr": "https://gitlab.fake/demo-ios/-/merge_requests/7",
+    "comentario": "https://jira.fake/browse/PROJ-92004?focusedCommentId=7"
+  },
+  "effects": [
+    {"type": "push", "accepted": true},
+    {"type": "merge_request", "accepted": true},
+    {"type": "jira_comment", "accepted": true}
+  ]
+}

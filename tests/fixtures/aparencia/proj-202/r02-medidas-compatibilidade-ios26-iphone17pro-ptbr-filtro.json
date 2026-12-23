@@ -1,0 +1,234 @@
+{
+  "formato": "fire-medidas/1",
+  "commit": "89b9b3345f749e21b442f22ec8257e1903d40ced",
+  "plataforma": "ios",
+  "variante": {
+    "modo": "compatibilidade",
+    "sistema": "iOS 26.5",
+    "tela": "iPhone 17 Pro",
+    "idioma": "pt-BR"
+  },
+  "captura": "evidence/r02-compatibilidade-ios26-iphone17pro-ptbr-filtro.png",
+  "tela": {
+    "largura": 402.0,
+    "altura": 874.0
+  },
+  "area_segura": {
+    "topo": 62.0,
+    "base": 34.0,
+    "esquerda": 0.0,
+    "direita": 0.0
+  },
+  "elementos": {
+    "sheet Filtro de unidades": {
+      "frame": [
+        0.0,
+        72.0,
+        402.0,
+        802.0
+      ],
+      "papel": "contêiner",
+      "area_segura": {
+        "base": 34.0
+      }
+    },
+    "grabber": {
+      "frame": [
+        163,
+        67,
+        76,
+        25
+      ],
+      "papel": "sistema",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Filtro de unidades": {
+      "frame": [
+        133.17,
+        88,
+        135.67,
+        20.33
+      ],
+      "papel": "texto",
+      "pai": "sheet Filtro de unidades",
+      "truncado": false
+    },
+    "Endereço": {
+      "frame": [
+        16,
+        146.33,
+        370,
+        44
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Buscar": {
+      "frame": [
+        35,
+        159,
+        20.33,
+        18.67
+      ],
+      "papel": "imagem",
+      "pai": "Endereço"
+    },
+    "Região/Grupo": {
+      "frame": [
+        16,
+        206.33,
+        370,
+        66
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Região/Grupo (staticText)": {
+      "frame": [
+        16,
+        206.33,
+        93.67,
+        18
+      ],
+      "papel": "texto",
+      "pai": "Região/Grupo",
+      "truncado": false
+    },
+    "Ir Para Baixo": {
+      "frame": [
+        361.33,
+        246,
+        14.67,
+        8.33
+      ],
+      "papel": "imagem",
+      "pai": "Região/Grupo"
+    },
+    "Tipo de Unidades": {
+      "frame": [
+        16,
+        288.33,
+        370,
+        66
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Tipo de Unidades (staticText)": {
+      "frame": [
+        16,
+        288.33,
+        120.33,
+        18
+      ],
+      "papel": "texto",
+      "pai": "Tipo de Unidades",
+      "truncado": false
+    },
+    "Ir Para Baixo (image)": {
+      "frame": [
+        361.33,
+        574.33,
+        14.67,
+        8.33
+      ],
+      "papel": "imagem",
+      "pai": "Cidade"
+    },
+    "País": {
+      "frame": [
+        16,
+        370.33,
+        370,
+        66
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "País (staticText)": {
+      "frame": [
+        16,
+        370.33,
+        28.33,
+        18
+      ],
+      "papel": "texto",
+      "pai": "País",
+      "truncado": false
+    },
+    "Brasil": {
+      "frame": [
+        24,
+        404.17,
+        42,
+        20.33
+      ],
+      "papel": "texto",
+      "pai": "País",
+      "truncado": false
+    },
+    "Estado": {
+      "frame": [
+        16,
+        452.33,
+        370,
+        66.0
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Estado (staticText)": {
+      "frame": [
+        16,
+        452.33,
+        47.33,
+        18
+      ],
+      "papel": "texto",
+      "pai": "Estado",
+      "truncado": false
+    },
+    "Cidade": {
+      "frame": [
+        16,
+        534.33,
+        370,
+        66.0
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "Cidade (staticText)": {
+      "frame": [
+        16,
+        534.33,
+        48.33,
+        18
+      ],
+      "papel": "texto",
+      "pai": "Cidade",
+      "truncado": false
+    },
+    "FILTRAR": {
+      "frame": [
+        16,
+        728,
+        370,
+        44
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    },
+    "LIMPAR SELEÇÃO": {
+      "frame": [
+        16,
+        780,
+        370,
+        44
+      ],
+      "papel": "controle",
+      "pai": "sheet Filtro de unidades"
+    }
+  },
+  "vista": "filtro"
+}

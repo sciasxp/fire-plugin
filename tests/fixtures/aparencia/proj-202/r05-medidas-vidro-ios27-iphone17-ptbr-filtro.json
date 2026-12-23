@@ -1,0 +1,224 @@
+{
+ "formato": "fire-medidas/1",
+ "commit": "469227b1f1c42ce9ded82f62b7b6f687e56b489c",
+ "plataforma": "ios",
+ "variante": {
+  "modo": "vidro",
+  "sistema": "iOS 27.2",
+  "tela": "iPhone 17",
+  "idioma": "pt-BR"
+ },
+ "vista": "filtro",
+ "captura": "evidence/r05-vidro-ios27-iphone17-ptbr-filtro.png",
+ "tela": {
+  "largura": 402.0,
+  "altura": 874.0
+ },
+ "area_segura": {
+  "topo": 62.0,
+  "base": 34.0,
+  "esquerda": 0.0,
+  "direita": 0.0
+ },
+ "elementos": {
+  "sheet Filtro de unidades": {
+   "frame": [
+    8.0,
+    235.79,
+    386.0,
+    630.21
+   ],
+   "papel": "contêiner",
+   "area_segura": {
+    "base": 26.0
+   }
+  },
+  "grabber": {
+   "frame": [
+    152.99,
+    231.95,
+    96.02,
+    23.04
+   ],
+   "papel": "sistema",
+   "pai": "sheet Filtro de unidades"
+  },
+  "Filtro de unidades": {
+   "frame": [
+    135.87,
+    251.15,
+    130.27,
+    19.52
+   ],
+   "papel": "texto",
+   "pai": "sheet Filtro de unidades",
+   "truncado": false
+  },
+  "Endereço": {
+   "frame": [
+    23.36,
+    307.16,
+    355.27,
+    42.25
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "Buscar": {
+   "frame": [
+    41.61,
+    319.01,
+    19.52,
+    18.56
+   ],
+   "papel": "imagem",
+   "pai": "Endereço"
+  },
+  "Região/Grupo": {
+   "frame": [
+    23.36,
+    364.78,
+    355.27,
+    63.37
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "Região/Grupo (staticText)": {
+   "frame": [
+    23.36,
+    364.78,
+    89.94,
+    17.28
+   ],
+   "papel": "texto",
+   "pai": "Região/Grupo",
+   "truncado": false
+  },
+  "Ir Para Baixo": {
+   "frame": [
+    354.95,
+    403.18,
+    14.08,
+    8.0
+   ],
+   "papel": "imagem",
+   "pai": "Região/Grupo"
+  },
+  "Tipo de Unidades": {
+   "frame": [
+    23.36,
+    443.51,
+    355.27,
+    63.37
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "Tipo de Unidades (staticText)": {
+   "frame": [
+    23.36,
+    443.51,
+    115.54,
+    17.28
+   ],
+   "papel": "texto",
+   "pai": "Tipo de Unidades",
+   "truncado": false
+  },
+  "Ir Para Baixo (image)": {
+   "frame": [
+    354.95,
+    639.39,
+    14.08,
+    8.0
+   ],
+   "papel": "imagem",
+   "pai": "Estado"
+  },
+  "País": {
+   "frame": [
+    23.36,
+    522.25,
+    355.27,
+    63.37
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "País (staticText)": {
+   "frame": [
+    23.36,
+    522.25,
+    27.21,
+    17.28
+   ],
+   "papel": "texto",
+   "pai": "País",
+   "truncado": false
+  },
+  "Brasil": {
+   "frame": [
+    31.04,
+    554.74,
+    40.33,
+    19.52
+   ],
+   "papel": "texto",
+   "pai": "País",
+   "truncado": false
+  },
+  "Estado": {
+   "frame": [
+    23.36,
+    600.99,
+    355.27,
+    63.37
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "Estado (staticText)": {
+   "frame": [
+    23.36,
+    600.99,
+    45.45,
+    17.28
+   ],
+   "papel": "texto",
+   "pai": "Estado",
+   "truncado": false
+  },
+  "Cidade": {
+   "frame": [
+    23.36,
+    679.72,
+    46.41,
+    17.28
+   ],
+   "papel": "texto",
+   "pai": "sheet Filtro de unidades",
+   "truncado": false
+  },
+  "FILTRAR": {
+   "frame": [
+    23.36,
+    698.93,
+    355.27,
+    55.69
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  },
+  "LIMPAR SELEÇÃO": {
+   "frame": [
+    23.36,
+    762.3,
+    355.27,
+    55.69
+   ],
+   "papel": "controle",
+   "pai": "sheet Filtro de unidades"
+  }
+ }
+}

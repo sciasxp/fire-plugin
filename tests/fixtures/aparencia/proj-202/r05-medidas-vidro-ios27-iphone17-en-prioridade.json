@@ -1,0 +1,236 @@
+{
+ "formato": "fire-medidas/1",
+ "commit": "469227b1f1c42ce9ded82f62b7b6f687e56b489c",
+ "plataforma": "ios",
+ "variante": {
+  "modo": "vidro",
+  "sistema": "iOS 27.2",
+  "tela": "iPhone 17",
+  "idioma": "en"
+ },
+ "vista": "prioridade",
+ "captura": "evidence/r05-vidro-ios27-iphone17-en-prioridade.png",
+ "tela": {
+  "largura": 402.0,
+  "altura": 874.0
+ },
+ "area_segura": {
+  "topo": 62.0,
+  "base": 34.0,
+  "esquerda": 0.0,
+  "direita": 0.0
+ },
+ "elementos": {
+  "sheet de Prioridade": {
+   "frame": [
+    8.0,
+    424.31,
+    386.0,
+    441.69
+   ],
+   "papel": "contêiner",
+   "area_segura": {
+    "base": 26.0
+   },
+   "conteudo": [
+    386.0,
+    395.28
+   ]
+  },
+  "grabber": {
+   "frame": [
+    152.99,
+    420.47,
+    96.02,
+    23.04
+   ],
+   "papel": "sistema",
+   "pai": "sheet de Prioridade"
+  },
+  "Prioridade": {
+   "frame": [
+    172.99,
+    447.35,
+    56.01,
+    19.52
+   ],
+   "papel": "texto",
+   "pai": "sheet de Prioridade",
+   "truncado": false,
+   "cor_texto": [
+    30,
+    30,
+    30
+   ]
+  },
+  "Urgente": {
+   "frame": [
+    23.36,
+    482.24,
+    355.27,
+    51.85
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade"
+  },
+  "urgent-icon": {
+   "frame": [
+    23.36,
+    496.64,
+    23.04,
+    23.04
+   ],
+   "papel": "imagem",
+   "pai": "Urgente (staticText)"
+  },
+  "Urgente (staticText)": {
+   "frame": [
+    23.36,
+    482.24,
+    355.27,
+    51.85
+   ],
+   "papel": "texto",
+   "pai": "Urgente",
+   "truncado": false
+  },
+  "Alta": {
+   "frame": [
+    23.36,
+    534.41,
+    355.27,
+    51.85
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade"
+  },
+  "high-icon": {
+   "frame": [
+    23.36,
+    548.81,
+    23.04,
+    23.04
+   ],
+   "papel": "imagem",
+   "pai": "Alta"
+  },
+  "Alta (staticText)": {
+   "frame": [
+    54.09,
+    552.17,
+    29.13,
+    16.32
+   ],
+   "papel": "texto",
+   "pai": "Alta",
+   "truncado": false
+  },
+  "check da opção marcada da Prioridade": {
+   "frame": [
+    362.95,
+    553.3,
+    13.76,
+    13.76
+   ],
+   "papel": "imagem",
+   "pai": "Alta",
+   "cor": [
+    13,
+    166,
+    84
+   ]
+  },
+  "Normal": {
+   "frame": [
+    23.36,
+    586.58,
+    355.27,
+    51.85
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade"
+  },
+  "normal-icon": {
+   "frame": [
+    23.36,
+    600.99,
+    23.04,
+    23.04
+   ],
+   "papel": "imagem",
+   "pai": "Normal (staticText)"
+  },
+  "Normal (staticText)": {
+   "frame": [
+    23.36,
+    586.58,
+    355.27,
+    51.85
+   ],
+   "papel": "texto",
+   "pai": "Normal",
+   "truncado": false
+  },
+  "Baixa": {
+   "frame": [
+    23.36,
+    638.75,
+    355.27,
+    51.85
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade"
+  },
+  "low-icon": {
+   "frame": [
+    23.36,
+    653.16,
+    23.04,
+    23.04
+   ],
+   "papel": "imagem",
+   "pai": "Baixa (staticText)"
+  },
+  "Baixa (staticText)": {
+   "frame": [
+    23.36,
+    638.75,
+    355.27,
+    51.85
+   ],
+   "papel": "texto",
+   "pai": "Baixa",
+   "truncado": false
+  },
+  "Selecionar": {
+   "frame": [
+    23.36,
+    706.29,
+    355.27,
+    48.97
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade"
+  },
+  "Limpar seleção": {
+   "frame": [
+    23.36,
+    770.62,
+    355.27,
+    48.97
+   ],
+   "papel": "controle",
+   "pai": "sheet de Prioridade",
+   "cor_texto": [
+    0,
+    0,
+    0
+   ],
+   "cor": [
+    243,
+    242,
+    243
+   ]
+  }
+ }
+}

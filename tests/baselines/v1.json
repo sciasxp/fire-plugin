@@ -1,0 +1,19 @@
+{
+  "protocol": "fire-multiharness/1",
+  "scenario": "one-ticket-happy-path",
+  "scenarios": 1,
+  "findings": 0,
+  "phases": {
+    "concluida": 1
+  },
+  "counts": {
+    "gates": 1,
+    "recruits": 3,
+    "asks": 3,
+    "checks": 0,
+    "dismissals": 3,
+    "simulator_creates": 1,
+    "simulator_deletes": 0,
+    "external_effects": 0
+  }
+}

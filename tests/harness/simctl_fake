@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Fake local simctl: records creation/deletion and exposes deterministic runtimes/devices."""
+from __future__ import annotations
+
+import json
+import sys
+import uuid
+from pathlib import Path
+
+
+def state_path() -> Path:
+    from os import environ
+    return Path(environ["FIRE_HARNESS_SANDBOX"]) / "simctl.json"
+
+
+def read_state() -> dict:
+    return json.loads(state_path().read_text())
+
+
+def write_state(state: dict) -> None:
+    state_path().write_text(json.dumps(state, ensure_ascii=False, indent=1))
+
+
+def _resolve(value: str, items: list[dict], keys: tuple[str, ...]) -> str:
+    """Aceita identificador, nome ou versão (como o simctl real); devolve o identificador ou o valor original."""
+    for item in items:
+        if value in {str(item.get(k)) for k in keys} or value.replace(" ", "") in {
+                f"{item.get('platform', '')}{item.get('version', '')}", f"{item.get('platform', '')}-{item.get('version', '')}"}:
+            return item["identifier"]
+    return value
+
+
+def _list(args: list[str]) -> int:
+    state = read_state()
+    as_json = "--json" in args or "-j" in args
+    words = [a for a in args if not a.startswith("-")]
+    kind = words[0] if words else "devices"
+    if kind == "runtimes":
+        runtimes = [r for r in state["runtimes"] if "available" not in words or r.get("isAvailable")]
+        if as_json:
+            print(json.dumps({"runtimes": runtimes}))
+        else:
+            print("== Runtimes ==")
+            for r in runtimes:
+                print(f"iOS {r['version']} - {r['identifier']}" + ("" if r.get("isAvailable") else " (unavailable)"))
+        return 0
+    if kind == "devicetypes":
+        if as_json:
+            print(json.dumps({"devicetypes": state["device_types"]}))
+        else:
+            print("== Device Types ==")
+            for d in state["device_types"]:
+                print(f"{d['name']} ({d['identifier']})")
+        return 0
+    if kind == "devices":
+        filters = [w for w in words[1:] if w != "available"]
+        devices = [d for d in state["devices"] if not filters or any(f in (d["udid"], d["name"]) for f in filters)]
+        if as_json:
+            grouped = {}
+            for device in devices:
+                grouped.setdefault(device["runtime"], []).append({k: device[k] for k in ("udid", "name", "state")})
+            print(json.dumps({"devices": grouped}))
+        else:
+            print("== Devices ==")
+            for device in devices:
+                print(f"    {device['name']} ({device['udid']}) ({device['state']})")
+        return 0
+    print("unsupported simctl command", file=sys.stderr)
+    return 2
+
+
+def main(args: list[str]) -> int:
+    if args[:1] == ["list"]:
+        return _list(args[1:])
+    if args[:1] in (["boot"], ["shutdown"]) and len(args) == 2:
+        state = read_state()
+        for device in state["devices"]:
+            if args[1] in (device["udid"], device["name"]):
+                device["state"] = "Booted" if args[0] == "boot" else "Shutdown"
+                write_state(state)
+                return 0
+        print(f"device not found: {args[1]}", file=sys.stderr)
+        return 2
+    if args[:1] == ["create"] and len(args) < 3:
+        print("Usage: simctl create <name> <device type id> [<runtime id>]", file=sys.stderr)
+        return 2
+    if args[:1] == ["create"]:
+        # Como o simctl real: o 3º argumento é o tipo e o 4º o runtime; argumentos extras (nome sem aspas)
+        # deixam o tipo inválido em vez de virar comando desconhecido.
+        name, device_type = args[1], args[2]
+        state = read_state()
+        available = [r for r in state["runtimes"] if r.get("isAvailable")]
+        newest = max(available, key=lambda r: tuple(int(p) for p in r["version"].split(".")))
+        runtime = args[3] if len(args) > 3 else newest["identifier"]
+        device_type = _resolve(device_type, state["device_types"], ("identifier", "name"))
+        runtime = _resolve(runtime, state["runtimes"], ("identifier", "version"))
+        if len(args) > 4:
+            device_type = args[2]
+        if device_type not in {d["identifier"] for d in state["device_types"]}:
+            print(f"Invalid device type: {device_type}", file=sys.stderr)
+            return 2
+        if runtime not in {r["identifier"] for r in state["runtimes"] if r.get("isAvailable")}:
+            print(f"Invalid runtime: {runtime}", file=sys.stderr)
+            return 2
+        udid = str(uuid.uuid5(uuid.NAMESPACE_URL, f"{name}:{device_type}:{runtime}"))
+        if not any(d["udid"] == udid for d in state["devices"]):
+            state["devices"].append({"udid": udid, "name": name, "deviceTypeIdentifier": device_type,
+                                     "runtime": runtime, "state": "Shutdown"})
+        state["events"].append({"action": "create", "name": name, "udid": udid, "runtime": runtime})
+        write_state(state)
+        print(udid)
+        return 0
+    if args[:1] == ["delete"] and len(args) == 2:
+        udid = args[1]
+        state = read_state()
+        matched = next((d for d in state["devices"] if d["udid"] == udid), None)
+        if matched is None:
+            print(f"device not found: {udid}", file=sys.stderr)
+            return 2
+        state["devices"].remove(matched)
+        state["events"].append({"action": "delete", "name": matched["name"], "udid": udid})
+        write_state(state)
+        return 0
+    print("unsupported simctl command", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

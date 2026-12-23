@@ -1,0 +1,151 @@
+{
+  "formato": "fire-medidas/1",
+  "commit": "4d275101b7f4488aa2173f807d93354d09782bd0",
+  "plataforma": "ios",
+  "variante": {
+    "modo": "compatibilidade",
+    "sistema": "iOS 26.5",
+    "tela": "iPhone 17 Pro",
+    "idioma": "pt-BR"
+  },
+  "captura": "evidence/r04-compatibilidade-ios26-iphone17pro-ptbr-informacoes.png",
+  "tela": {
+    "largura": 402.0,
+    "altura": 874.0
+  },
+  "area_segura": {
+    "topo": 62.0,
+    "base": 34.0,
+    "esquerda": 0.0,
+    "direita": 0.0
+  },
+  "elementos": {
+    "sheet de Informações": {
+      "frame": [
+        0.0,
+        72.0,
+        402.0,
+        802.0
+      ],
+      "papel": "contêiner",
+      "area_segura": {
+        "base": 34.0
+      },
+      "conteudo": [
+        402.0,
+        443.89
+      ]
+    },
+    "grabber": {
+      "frame": [
+        163,
+        67,
+        76,
+        25
+      ],
+      "papel": "sistema",
+      "pai": "sheet de Informações"
+    },
+    "título de Informações": {
+      "frame": [
+        157,
+        99.83,
+        88,
+        20.33
+      ],
+      "papel": "texto",
+      "pai": "sheet de Informações",
+      "truncado": false,
+      "cor_texto": [
+        33,
+        33,
+        33
+      ]
+    },
+    "Fechar": {
+      "frame": [
+        333.67,
+        88,
+        52.33,
+        44
+      ],
+      "papel": "controle",
+      "pai": "sheet de Informações"
+    },
+    "introdução": {
+      "frame": [
+        67.67,
+        140,
+        266.67,
+        40.33
+      ],
+      "papel": "texto",
+      "pai": "sheet de Informações",
+      "truncado": false
+    },
+    "texto do número": {
+      "frame": [
+        21.83,
+        260.67,
+        358.33,
+        38
+      ],
+      "papel": "texto",
+      "pai": "sheet de Informações",
+      "truncado": false
+    },
+    "texto do check": {
+      "frame": [
+        26,
+        379,
+        350,
+        38
+      ],
+      "papel": "texto",
+      "pai": "sheet de Informações",
+      "truncado": false
+    },
+    "texto da porcentagem": {
+      "frame": [
+        16,
+        477.89,
+        370,
+        38
+      ],
+      "papel": "texto",
+      "pai": "sheet de Informações",
+      "truncado": false
+    },
+    "Área 1 do exemplo": {
+      "frame": [
+        368.0,
+        204.33,
+        18.0,
+        29.34
+      ],
+      "papel": "imagem",
+      "pai": "sheet de Informações"
+    },
+    "Área 4 do exemplo": {
+      "frame": [
+        354.0,
+        322.67,
+        32.0,
+        32.0
+      ],
+      "papel": "imagem",
+      "pai": "sheet de Informações"
+    },
+    "barra de exemplo": {
+      "frame": [
+        16.0,
+        433.0,
+        37.0,
+        4.0
+      ],
+      "papel": "imagem",
+      "pai": "sheet de Informações"
+    }
+  },
+  "vista": "informacoes"
+}

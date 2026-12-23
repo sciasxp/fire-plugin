@@ -1,0 +1,128 @@
+{
+ "formato": "fire-medidas/1",
+ "commit": "775d61b151ee3ec67252783050b2de8bbc75add8",
+ "plataforma": "ios",
+ "variante": {
+  "modo": "vidro",
+  "sistema": "iOS 27.2"
+ },
+ "captura": "evidence/r01-e20-vidro-alta-ios27.png",
+ "tela": {
+  "largura": 402,
+  "altura": 874
+ },
+ "area_segura": {
+  "topo": 62,
+  "base": 34,
+  "esquerda": 0,
+  "direita": 0
+ },
+ "elementos": {
+  "contêiner": {
+   "frame": [
+    8.0,
+    365.7363184079602,
+    386.0,
+    500.2636815920398
+   ],
+   "papel": "contêiner",
+   "area_segura": {
+    "topo": 0,
+    "base": 34,
+    "esquerda": 0,
+    "direita": 0
+   }
+  },
+  "Prioridade": {
+   "frame": [
+    163.3922056384743,
+    388.78109452736317,
+    75.21558872305144,
+    18.563847429519114
+   ],
+   "papel": "texto",
+   "pai": "contêiner",
+   "truncado": false
+  },
+  "Urgente": {
+   "frame": [
+    23.363184079601993,
+    422.70812603648426,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "papel": "controle",
+   "pai": "contêiner"
+  },
+  "Alta": {
+   "frame": [
+    23.363184079601993,
+    474.8789386401327,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "papel": "controle",
+   "pai": "contêiner"
+  },
+  "Normal": {
+   "frame": [
+    23.363184079601993,
+    527.0497512437811,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "papel": "controle",
+   "pai": "contêiner"
+  },
+  "Baixa": {
+   "frame": [
+    23.363184079601993,
+    579.2205638474295,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "papel": "controle",
+   "pai": "contêiner"
+  },
+  "Selecionar": {
+   "frame": [
+    23.363184079601993,
+    646.7545605306799,
+    355.27363184079604,
+    48.97014925373139
+   ],
+   "papel": "controle",
+   "pai": "contêiner",
+   "cor": [
+    12,
+    163,
+    82
+   ]
+  },
+  "Limpar Seleção": {
+   "frame": [
+    23.363184079601993,
+    711.0878938640133,
+    355.27363184079604,
+    48.97014925373128
+   ],
+   "papel": "controle",
+   "pai": "contêiner"
+  },
+  "check": {
+   "frame": [
+    363.3,
+    494.3,
+    12.7,
+    12.4
+   ],
+   "papel": "imagem",
+   "pai": "Alta",
+   "cor": [
+    13,
+    166,
+    84
+   ]
+  }
+ }
+}

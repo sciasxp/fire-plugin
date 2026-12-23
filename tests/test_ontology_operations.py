@@ -1,0 +1,125 @@
+"""O aceite e a auditoria distinguem criar, mudar e aposentar o mesmo ID."""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from harness import audit, golden, synth  # noqa: E402
+
+
+class MarcadorDaOntologiaTest(unittest.TestCase):
+    """A ontologia vale pelo SHA da base, pelo marcador `ontologia.json`; o layout anterior à migração não conta."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo = Path(tmp.name)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.git("init", "-q")
+
+    def git(self, *args):
+        return subprocess.run(["git", "-C", str(self.repo), "-c", "user.name=t", "-c", "user.email=t@t", *args],
+                              check=True, capture_output=True, text=True, env=self.env).stdout.strip()
+
+    def commitar(self) -> str:
+        (self.repo / "README.md").write_text("x\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "base")
+        return self.git("rev-parse", "HEAD")
+
+    def test_marcador_da_ontologia(self):
+        for instalada, esperado in ((True, "ontologia.json"), (False, "")):
+            with self.subTest(instalada=instalada):
+                self.setUp()
+                if instalada:
+                    synth._install_ontology(self.repo, fingerprints=True)
+                self.assertEqual(audit.ontology_marker(str(self.repo), self.commitar()), esperado)
+
+    def test_marcador_so_conta_no_sha_da_base_nunca_no_checkout(self):
+        base = self.commitar()
+        synth._install_ontology(self.repo, fingerprints=True)
+        self.assertEqual(audit.ontology_marker(str(self.repo), base), "")
+
+    def test_base_so_com_o_marcador_antigo_conta_como_sem_ontologia(self):
+        antigo = self.repo / "flows" / "_quality" / "ontology-tools.py"
+        antigo.parent.mkdir(parents=True)
+        antigo.write_text("# motor antigo\n")
+        (self.repo / "Makefile").write_text("ontology-diff:\n\t@true\n")
+        base = self.commitar()
+        self.assertEqual(audit.ontology_marker(str(self.repo), base), "")
+        self.assertFalse(golden._ontology_in_base(str(self.repo), base))
+
+    def test_ontology_in_base_exige_ontology_diff_no_makefile(self):
+        synth._install_ontology(self.repo, fingerprints=True)
+        self.assertTrue(golden._ontology_in_base(str(self.repo), self.commitar()))
+        (self.repo / "Makefile").write_text("verify:\n\t@true\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "sem alvo")
+        self.assertFalse(golden._ontology_in_base(str(self.repo), "HEAD"))
+
+    def test_auditoria_roda_o_diff_na_base_nova(self):
+        synth._install_ontology(self.repo, fingerprints=True)
+        base = self.commitar()
+        contract = self.repo / "contract-r1.md"
+        contract.write_text("## Ontologia\n-\n## Conhecimento\n-\n")
+        run = {"base": f"main @ {base}", "repositório": str(self.repo), "worktree": str(self.repo),
+               "contrato": contract.name}
+        with mock.patch.object(subprocess, "run", wraps=subprocess.run) as chamadas:
+            self.assertEqual(audit._audit_ontology(self.repo, run), [])
+        self.assertTrue(any(c.args[0][:3] == ["make", "-s", "ontology-diff"] for c in chamadas.call_args_list))
+
+
+class OntologyOperationsTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.contract = self.root / "contract-r1.md"
+        self.run = SimpleNamespace(f={"base": "main @ " + "a" * 40, "repositório": str(self.root)}, notes=[])
+        self.audit_run = {**self.run.f, "worktree": str(self.root), "contrato": self.contract.name}
+
+    def check(self, declarations, diff):
+        self.contract.write_text("## Ontologia\n" + declarations + "\n## Conhecimento\n-\n")
+        response = subprocess.CompletedProcess([], 0, json.dumps({"fingerprints_in_base": True, **diff}), "")
+        with mock.patch.object(golden, "_ontology_in_base", return_value=True), \
+                mock.patch.object(subprocess, "run", return_value=response):
+            return (golden._ontology_defect(self.run, self.root, self.contract, "01"),
+                    audit._audit_ontology(self.root, self.audit_run))
+
+    def test_operacao_diferente_com_mesmo_id_e_rejeitada_no_aceite_e_na_auditoria(self):
+        for declared in ("cria", "muda", "aposenta"):
+            for delivered in ("created", "changed", "retired", "terms_changed"):
+                expected_key = {"cria": "created", "muda": "changed", "aposenta": "retired"}[declared]
+                if delivered == expected_key:
+                    continue
+                with self.subTest(declared=declared, delivered=delivered):
+                    defect, findings = self.check(f"- {declared}: term_Unidade", {delivered: ["term_Unidade"]})
+                    self.assertTrue(defect)
+                    self.assertIn(delivered, defect)
+                    self.assertEqual([f.id for f in findings], ["M17"])
+
+    def test_termo_entregue_com_operacao_errada_e_rejeitado(self):
+        for operation in ("created", "changed", "retired"):
+            with self.subTest(operation=operation):
+                defect, findings = self.check("- termos: Unidade", {operation: ["term_Unidade"]})
+                self.assertTrue(defect)
+                self.assertEqual([f.id for f in findings], ["M17"])
+
+    def test_todas_as_operacoes_correspondentes_e_termos_multiplos_sao_aceitos(self):
+        defect, findings = self.check(
+            "- cria: rule_nova\n- muda: rule_atual\n- aposenta: rule_antiga\n- termos: Unidade, Loja",
+            {"created": ["rule_nova"], "changed": ["rule_atual"], "retired": ["rule_antiga"],
+             "terms_changed": ["term_Unidade", "term_Loja"]})
+        self.assertEqual((defect, findings), ("", []))
+
+    def test_ontologia_vazia_so_aceita_diff_vazio(self):
+        self.assertEqual(self.check("-", {}), ("", []))
+        defect, findings = self.check("-", {"created": ["rule_extra"]})
+        self.assertIn("rule_extra", defect)
+        self.assertEqual([f.id for f in findings], ["M17"])
