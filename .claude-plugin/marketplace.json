@@ -1,0 +1,5 @@
+{
+  "name": "fire-plugin",
+  "owner": { "name": "sciasxp" },
+  "plugins": [{ "name": "fire", "source": "./" }]
+}
