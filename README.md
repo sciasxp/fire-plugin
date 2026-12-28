@@ -4,6 +4,10 @@ Fire is a Claude Code plugin that takes a task in a git repository to a validate
 
 **Status:** in development, not ready to use. The live panel is not included yet.
 
+## Setup
+
+Run `/fire:setup` in the repository. It detects the test and gate commands, asks what it cannot find, runs them in a throwaway worktree of the base after you approve them, and writes the project profile. It also writes `~/.config/fire/sessions/<name>.json`, with the permissions a Fire session needs and `git push` denied, and shows the command that opens the session with it. A repository without tests is refused.
+
 ## Project profile
 
 Fire reads `.fire/project.md` in your repository, or a profile in `~/.config/fire/projects/`. The fields are in `skills/fire/references/profile.md`. Commands that come from `.fire/project.md` only run after you approve them.

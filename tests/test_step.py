@@ -76,9 +76,18 @@ class OpenTest(unittest.TestCase):
             PLUGIN,
             f"repository: {self.repo}",
             "trust: waived (profile outside the repository)",
+            "verified: -",
             "origin: https://example/r.git"])
         (self.tmp / "copy.md").write_text(body)
         self.assertEqual(project.load(self.tmp / "copy.md"), project.load_profile(self.profiles / "demo-uikit.md"))
+
+    def test_open_shows_the_baseline_of_the_setup(self):
+        env = {**self.env, "FIRE_CONFIG": str(self.tmp / "config")}
+        data = project.load_profile(self.profiles / "demo-uikit.md")
+        with mock.patch.dict("os.environ", env):
+            project.record_verified(data, "a" * 40, "2026-12-28T00:00:00Z")
+        result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles), env=env)
+        self.assertIn(f"verified: {'a' * 40} 2026-12-28T00:00:00Z", result.stdout.splitlines())
 
     def test_open_without_origin(self):
         result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles))

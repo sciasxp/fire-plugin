@@ -20,7 +20,7 @@ Your inputs are `implementation.md`, `ticket.md` and the worktree. Do not look f
 
 {{#ontology}}A new or changed rule becomes a test `test_<id>__<scenario>` in `{{ontology_domain}}/<BC>/`, followed by `make ontology-index`; retirement only through `make ontology-retire ID=<id> REASON=<reason> TICKET=<ticket>`. Do not touch an axiom outside `## Ontology`.{{/ontology}}
 
-Implement the behavior described in `implementation.md` in the worktree. Make a short plan and make selective local commits (`git add` per file), without publishing or rewriting history (no push, rebase or force); leave the Git state clean at the end. Record in `## Limitations` any new, proven, reusable learning that is outside the contract, without changing the scope.
+Implement the behavior described in `implementation.md` in the worktree. Make a short plan and make selective local commits (`git -C {{directory}} add` per file), without publishing or rewriting history (no push, rebase or force); leave the Git state clean at the end. Record in `## Limitations` any new, proven, reusable learning that is outside the contract, without changing the scope.
 
 A premise is what `implementation.md` states about the system, the platform or the base code, not what it asks of the change. When what you measure contradicts a premise, write in `## Limitations` the line `- refuted premise: <excerpt or requirement of implementation.md> — <measurement and evidence>` and implement the requirement as written: the decision about the premise belongs to the gate.
 

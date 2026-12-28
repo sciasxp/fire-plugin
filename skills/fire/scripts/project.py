@@ -222,12 +222,39 @@ def approved(path: Path, data: dict[str, str]) -> bool:
     return not from_repository(path) or fingerprint(data) in _approved_file()
 
 
-def approve(data: dict[str, str]) -> None:
+def _write_config(name: str, content) -> None:
     folder = config_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile("w", dir=folder, prefix=".approved-", delete=False, encoding="utf-8") as output:
-        json.dump(sorted({*_approved_file(), fingerprint(data)}), output, indent=1)
-    os.replace(output.name, folder / "approved.json")
+    with tempfile.NamedTemporaryFile("w", dir=folder, prefix=f".{name}-", delete=False, encoding="utf-8") as output:
+        json.dump(content, output, indent=1)
+    os.replace(output.name, folder / name)
+
+
+def approve(data: dict[str, str]) -> None:
+    _write_config("approved.json", sorted({*_approved_file(), fingerprint(data)}))
+
+
+def _verified_file() -> dict[str, dict[str, str]]:
+    """Baselines proved by `setup.py check`, by fingerprint; a missing or unreadable file proves nothing."""
+    try:
+        loaded = json.loads((config_dir() / "verified.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def verified(data: dict[str, str]) -> str:
+    """`<SHA> <date>` of the green baseline with these commands, or `-`."""
+    entry = _verified_file().get(fingerprint(data))
+    return f"{entry.get('sha')} {entry.get('date')}" if isinstance(entry, dict) else "-"
+
+
+def record_verified(data: dict[str, str], sha: str | None, date: str) -> None:
+    """Records the green baseline; with `sha` `None`, drops the record."""
+    entries = {key: value for key, value in _verified_file().items() if key != fingerprint(data)}
+    if sha is not None:
+        entries[fingerprint(data)] = {"name": data["name"], "sha": sha, "date": date}
+    _write_config("verified.json", entries)
 
 
 def _valid_key(value: str) -> bool:

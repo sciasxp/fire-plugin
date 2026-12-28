@@ -5,7 +5,7 @@ The profile tells Fire how to work in a repository. Fire looks in this order, an
 1. `.fire/project.md` in the repository, versioned and shared with the team.
 2. `~/.config/fire/projects/<name>.md`, for those who do not want a file in the repository. It needs the `repository` field, with the absolute path (accepts `~`).
 
-`scripts/project.py` is the authority on the format rules. Check a profile with:
+`/fire:setup` detects the values, proves them at the base and writes the file. `scripts/project.py` is the authority on the format rules. Check a profile with:
 
 ```bash
 python3 scripts/project.py validate .fire/project.md
@@ -57,3 +57,7 @@ A `command_wrapper` that gives up without running the command exits with 75 and 
 ## Approval of the commands
 
 `.fire/project.md` carries commands from a repository that may belong to someone else. On first use, and whenever one of them changes, Fire shows `test`, `gate`, `setup`, `teardown`, `command_wrapper` and `knowledge_command` and asks for approval. The record stays in `~/.config/fire/approved.json`, outside the repository. The approval covers the text of the commands, not the content of the scripts they call.
+
+## Verified baseline
+
+`scripts/setup.py check` runs `setup`, one focused `test` and the `gate` in a throwaway worktree of the base. When all pass, it records the SHA and the date in `~/.config/fire/verified.json`, for those exact commands: changing one drops the seal. Fire warns about a profile without it and goes on.
