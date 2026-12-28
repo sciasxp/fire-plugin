@@ -1,4 +1,4 @@
-"""Projeto de um cenário do harness: o cenário nomeia o projeto e o harness lê o perfil de `fixtures/projects/`."""
+"""Project of a harness scenario: the scenario names the project and the harness reads the profile from `fixtures/projects/`."""
 from __future__ import annotations
 
 import functools
@@ -13,15 +13,15 @@ PROJECTS = Path(__file__).resolve().parents[1] / "fixtures/projects"
 
 @functools.cache
 def _profile_py():
-    # por caminho, como o próprio Fire: `scripts/` não é pacote nem está no sys.path do harness
-    spec = importlib.util.spec_from_file_location("fire_perfil", SKILL / "scripts" / "project.py")
+    # by path, like Fire itself: `scripts/` is not a package and is not in the harness's sys.path
+    spec = importlib.util.spec_from_file_location("fire_project", SKILL / "scripts" / "project.py")
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
 
 
 def from_scenario(root: Path) -> str:
-    """`project` do cenário; o campo ou o arquivo ausente valem o padrão (cenários anteriores à F5)."""
+    """`project` of the scenario; a missing field or file gives the default (scenarios earlier than F5)."""
     try:
         scenario = json.loads((root / "scenario.json").read_text())
     except FileNotFoundError:
@@ -31,7 +31,7 @@ def from_scenario(root: Path) -> str:
 
 @functools.cache
 def load(name: str) -> dict[str, str]:
-    """Perfil `<nome>.md` já validado; um perfil inválido levanta `ValueError` com os erros."""
+    """Profile `<name>.md` already validated; an invalid profile raises `ValueError` with the errors."""
     profile = _profile_py()
     data = profile.load_profile(PROJECTS / f"{name}.md")
     if errors := profile.validate(data, name):
@@ -44,6 +44,6 @@ def freeze(name: str, run_dir: Path) -> None:
 
 
 def do_run(run_dir: Path) -> dict[str, str] | None:
-    """Perfil da cópia que a execução congelou em `project.md`, ou `None` quando não há cópia."""
+    """Profile of the copy the run froze in `project.md`, or `None` when there is no copy."""
     copied = run_dir / "project.md"
     return _profile_py().load(copied) if copied.exists() else None

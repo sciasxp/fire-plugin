@@ -1,4 +1,4 @@
-"""Auditor atual: marca do gate nas decisões (M23) e crítica sem gatilho (M14)."""
+"""Current auditor: gate mark in the decisions (M23) and critique without a trigger (M14)."""
 import shutil
 import sys
 import tempfile
@@ -6,15 +6,15 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from harness import audit as audit_atual  # noqa: E402
+from harness import audit as current_audit  # noqa: E402
 
 
 class GateMarkTest(unittest.TestCase):
-    """M23: `contract-rN` e `ticket <KEY>` em `## Decisions` levam `[<gate>]`; as demais refs não."""
+    """M23: `contract-rN` and `ticket <KEY>` in `## Decisions` carry `[<gate>]`; the other refs do not."""
 
     def findings(self, *lines):
         text = "".join(f'- 2026-10-15T12:05:00Z {l}: "ok"\n' for l in lines)
-        return [f.id for f in audit_atual._audit_mark(f"## Decisions\n{text}")]
+        return [f.id for f in current_audit._audit_mark(f"## Decisions\n{text}")]
 
     def test_unmarked_line_is_reported(self):
         self.assertEqual(self.findings("approval contract-r1", "adjustment ticket PROJ-1"), ["M23", "M23"])
@@ -28,8 +28,8 @@ class GateMarkTest(unittest.TestCase):
 
 
 class CritiqueWithoutTriggerTest(unittest.TestCase):
-    """M14: contrato aprovado sem gatilho. Fire normal exige a nota `waived`; com `autodrive: yes`, a crítica
-    (ou `not run`) vale, e `waived` segue aceita para run antigo ou retomado."""
+    """M14: contract approved without a trigger. Normal Fire requires the `waived` note; with `autodrive: yes`, the critique
+    (or `not run`) counts, and `waived` is still accepted for an old or resumed run."""
 
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
@@ -42,7 +42,7 @@ class CritiqueWithoutTriggerTest(unittest.TestCase):
         field = "- autodrive: yes\n" if autodrive else ""
         text = (f"{field}## Decisions\n- 2026-10-15T12:05:00Z approval contract-r1 [contract]: \"ok\"\n"
                  "## Notes\n" + "".join(f"- 2026-10-15T12:00:00Z {note}\n" for note in notes))
-        return [f.id for f in audit_atual._audit_critique(self.dir, text, [], [0])]
+        return [f.id for f in current_audit._audit_critique(self.dir, text, [], [0])]
 
     def test_normal_fire_still_requires_the_waived_note(self):
         self.assertEqual(self.findings(False), ["M14"])

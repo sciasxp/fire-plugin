@@ -1,4 +1,4 @@
-"""Perfil de projeto do Fire: carga, validação, seleção, aprovação e cópia congelada."""
+"""Fire project profile: loading, validation, selection, approval and frozen copy."""
 from __future__ import annotations
 
 import os
@@ -15,7 +15,7 @@ import project  # noqa: E402
 
 SCRIPT = SCRIPTS / "project.py"
 
-# variáveis que fazem o git responder por outro repositório que não o de `-C`
+# variables that make git answer for a repository other than the one of `-C`
 GIT_ENVIRONMENT = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
 
 VALID_FIELDS = {
@@ -35,15 +35,15 @@ VALID_FIELDS = {
     "test_pattern": "func test[A-Za-z0-9_]*",
     "test_paths": "*Tests*",
     "database_trigger": "realm",
-    "handoff": "enviar {BRANCH}",
+    "handoff": "submit {BRANCH}",
     "teardown": 'make -C "{WORKTREE}" sim-gate-delete',
 }
 _LIST_WITH_EMPTY_VALUE = (
     "key, forbidden_bases, handoff, teardown, xcodeproj, setup, execution_authorization, "
     "sensitive_paths, red, command_wrapper, knowledge, knowledge_command e ontology")
 VALID_STACK = (
-    "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
-    "4. A plataforma: modificador SwiftUI ou UIKit, Codable, restrição do banco, comportamento nativo do sistema."
+    "3. Swift and Foundation, respecting the project's deployment target (check before using a newer API).\n"
+    "4. The platform: SwiftUI or UIKit modifier, Codable, database constraint, native system behavior."
 )
 
 
@@ -58,32 +58,32 @@ _VALID_PLATFORM = """# Platform {id}
 
 ## Preflight
 
-Confirme as ferramentas.
+Confirm the tools.
 
 ## Resources
 
-Reserve o que a execução usa.
+Reserve what the run uses.
 
 ## Teardown
 
-Remova só o que a execução criou.
+Remove only what the run created.
 """
 
 
 def _platform_text(id: str, placeholder: str = "{SIMULATOR}", fields: str = "xcodeproj") -> str:
-    """Plataforma de fixture; o padrão é o contrato do ios-simulator."""
+    """Fixture platform; the default is the contract of ios-simulator."""
     return _VALID_PLATFORM.format(id=id, placeholder=placeholder, fields=fields)
 
 
 def _valid_profile(stack: str = VALID_STACK, **overwritten: str | None) -> str:
-    """Texto do perfil do demo-ios; `campo=None` remove o campo, `campo="x"` troca o valor."""
+    """Text of the demo-ios profile; `field=None` removes the field, `field="x"` changes the value."""
     fields = {**VALID_FIELDS, **overwritten}
     lines = [f"- {name}: {value}" for name, value in fields.items() if value is not None]
     return "# Project demo-ios\n" + "\n".join(lines) + "\n\n## Stack\n" + stack + "\n"
 
 
 def _with_line(text: str, line: str) -> str:
-    """Insere `linha` ao fim dos campos, antes da seção `## Stack`."""
+    """Inserts `line` at the end of the fields, before the `## Stack` section."""
     return text.replace("\n\n## Stack", f"\n{line}\n\n## Stack")
 
 
@@ -101,7 +101,7 @@ class ProfileTest(unittest.TestCase):
         return project.validate(project.load(self._write_file(text, name)), name)
 
     def assertErrorCites(self, errors: list[str], excerpt: str):
-        self.assertTrue(any(excerpt in error for error in errors), f"nenhum erro cita {excerpt!r}: {errors}")
+        self.assertTrue(any(excerpt in error for error in errors), f"no error cites {excerpt!r}: {errors}")
 
     def test_valid_profile_has_no_errors(self):
         self.assertEqual(self._errors(_valid_profile()), [])
@@ -129,8 +129,8 @@ class ProfileTest(unittest.TestCase):
         self.assertErrorCites(errors, "base_padrao")
 
     def test_unknown_section_fails(self):
-        errors = self._errors(_valid_profile() + "\n## Outra\nalgo\n")
-        self.assertErrorCites(errors, "Outra")
+        errors = self._errors(_valid_profile() + "\n## Other\nsomething\n")
+        self.assertErrorCites(errors, "Other")
 
     def test_missing_field_fails(self):
         self.assertErrorCites(self._errors(_valid_profile(base=None)), "base")
@@ -149,14 +149,14 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(self._errors(equal), [])
 
     def test_name_other_than_the_file_fails(self):
-        errors = self._errors(_valid_profile(), name="outro-nome")
+        errors = self._errors(_valid_profile(), name="other-name")
         self.assertErrorCites(errors, "name")
 
     def test_name_with_uppercase_fails(self):
         self.assertErrorCites(self._errors(_valid_profile(name="iOS"), name="iOS"), "name")
 
     def test_profile_with_another_version_fails(self):
-        self.assertErrorCites(self._errors(_valid_profile(profile="fire-projeto/2")), "profile")
+        self.assertErrorCites(self._errors(_valid_profile(profile="fire-project/2")), "profile")
 
     def test_relative_repository_fails(self):
         self.assertErrorCites(self._errors(_valid_profile(repository="Projetos/demo-ios")), "repository")
@@ -208,8 +208,8 @@ class ProfileTest(unittest.TestCase):
                 self.assertTrue(any(e.startswith("platform:") for e in errors), errors)
 
     def test_missing_platform_fails(self):
-        errors = self._errors(_valid_profile(platform="ios-simulador"))
-        self.assertTrue(any(e.startswith("platform:") and "ios-simulador.md" in e for e in errors), errors)
+        errors = self._errors(_valid_profile(platform="ios-emulator"))
+        self.assertTrue(any(e.startswith("platform:") and "ios-emulator.md" in e for e in errors), errors)
 
     def _platforms_dir(self, name: str, text: str) -> Path:
         folder = Path(self.tmp.name) / "platforms"
@@ -225,7 +225,7 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(any(e.startswith("platform:") and "is invalid" in e and "probe:" in e for e in errors), errors)
 
     def test_unreadable_platform_becomes_invalid_platform(self):
-        folder = self._platforms_dir("ios-simulator", "linha solta\n")
+        folder = self._platforms_dir("ios-simulator", "loose line\n")
         data = project.load(self._write_file(_valid_profile()))
         errors = project.validate(data, "demo-ios", platforms=folder)
         self.assertTrue(any(e.startswith("platform:") and "is invalid" in e for e in errors), errors)
@@ -236,7 +236,7 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(project.validate(data, "demo-ios", platforms=folder), [])
 
     def _errors_with(self, platform: str, platform_text: str, **fields: str | None) -> list[str]:
-        """Erros de um perfil que aponta para `platform`, definida por `texto_plataforma` numa pasta própria."""
+        """Errors of a profile that points to `platform`, defined by its text in a folder of its own."""
         folder = self._platforms_dir(platform, platform_text)
         data = project.load(self._write_file(_valid_profile(platform=platform, **fields)))
         return project.validate(data, "demo-ios", platforms=folder)
@@ -303,23 +303,23 @@ class ProfileTest(unittest.TestCase):
         self.assertEqual(self._errors(_valid_profile(setup=setup_text)), [])
 
     def test_platform_without_placeholder_rejects_simulator(self):
-        errors = self._errors_with("sem-marcador", _platform_text("sem-marcador", placeholder="-", fields="-"),
+        errors = self._errors_with("without-marker", _platform_text("without-marker", placeholder="-", fields="-"),
                                 xcodeproj="-", test="make test", gate="make verify {SIMULATOR}")
         self.assertErrorCites(errors, "gate: unknown placeholder {SIMULATOR}")
 
     def test_platform_without_placeholder_accepts_gate_without_marker(self):
-        errors = self._errors_with("sem-marcador", _platform_text("sem-marcador", placeholder="-", fields="-"),
+        errors = self._errors_with("without-marker", _platform_text("without-marker", placeholder="-", fields="-"),
                                 xcodeproj="-", test="make test", gate="make verify")
         self.assertEqual(errors, [])
 
     def test_platform_without_placeholder_does_not_accept_empty_gate(self):
-        errors = self._errors_with("sem-marcador", _platform_text("sem-marcador", placeholder="-", fields="-"),
+        errors = self._errors_with("without-marker", _platform_text("without-marker", placeholder="-", fields="-"),
                                 xcodeproj="-", test="make test", gate="")
         self.assertErrorCites(errors, "gate: cannot be empty")
 
     def test_platform_with_another_placeholder_requires_its_own(self):
-        text = _platform_text("outro", placeholder="{ALVO}", fields="-")
-        errors = self._errors_with("outro", text, xcodeproj="-",
+        text = _platform_text("other", placeholder="{ALVO}", fields="-")
+        errors = self._errors_with("other", text, xcodeproj="-",
                                 test="make test {ALVO}", gate="make verify {SIMULATOR}")
         self.assertErrorCites(errors, "gate: unknown placeholder {SIMULATOR} (accepted: {ALVO}, {WORKTREE}, {BASE_SHA})")
         self.assertErrorCites(errors, "gate: must contain {ALVO}")
@@ -348,8 +348,8 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(any("probe:" in e for e in errors), errors)
 
     def test_invalid_platform_does_not_accumulate_dependent_errors(self):
-        text = _platform_text("quebrada").replace("- probe: xcrun simctl list devices", "- probe: bash -c x")
-        errors = self._errors_with("quebrada", text, xcodeproj="-", test="make test", gate="make verify")
+        text = _platform_text("broken").replace("- probe: xcrun simctl list devices", "- probe: bash -c x")
+        errors = self._errors_with("broken", text, xcodeproj="-", test="make test", gate="make verify")
         self.assertEqual([e for e in errors if not e.startswith("platform:")], [])
         self.assertEqual(len(errors), 1, errors)
 
@@ -362,12 +362,12 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(errors[0].startswith("platform:"), errors)
 
     def test_xcodeproj_filled_outside_the_platform_fails(self):
-        errors = self._errors_with("sem-xcodeproj", _platform_text("sem-xcodeproj", fields="-"),
+        errors = self._errors_with("without-xcodeproj", _platform_text("without-xcodeproj", fields="-"),
                                 xcodeproj="X.xcodeproj")
-        self.assertErrorCites(errors, "xcodeproj: must be '-' on platform sem-xcodeproj")
+        self.assertErrorCites(errors, "xcodeproj: must be '-' on platform without-xcodeproj")
 
     def test_xcodeproj_hyphen_outside_the_platform_is_valid(self):
-        errors = self._errors_with("sem-xcodeproj", _platform_text("sem-xcodeproj", fields="-"), xcodeproj="-")
+        errors = self._errors_with("without-xcodeproj", _platform_text("without-xcodeproj", fields="-"), xcodeproj="-")
         self.assertEqual(errors, [])
 
     def test_xcodeproj_hyphen_on_ios_fails(self):
@@ -378,7 +378,7 @@ class ProfileTest(unittest.TestCase):
         self.assertErrorCites(self._errors(_valid_profile(xcodeproj="DemoApp.xcworkspace")), "xcodeproj")
 
     def test_handoff_is_free_text(self):
-        for value in ("-", "abra o MR de {BRANCH} para {BASE}"):
+        for value in ("-", "open the MR of {BRANCH} to {BASE}"):
             self.assertEqual(self._errors(_valid_profile(handoff=value)), [])
         self.assertErrorCites(self._errors(_valid_profile(handoff="")), "handoff")
 
@@ -393,7 +393,7 @@ class ProfileTest(unittest.TestCase):
     def test_stack_requires_items_3_and_4(self):
         only_one = "3. Swift e Foundation."
         self.assertErrorCites(self._errors(_valid_profile(stack=only_one)), "stack")
-        wrong_numbering = "3. Swift e Foundation.\n5. A plataforma."
+        wrong_numbering = "3. Swift and Foundation.\n5. The platform."
         self.assertErrorCites(self._errors(_valid_profile(stack=wrong_numbering)), "stack")
         three = "3. a\n4. b\n5. c"
         self.assertErrorCites(self._errors(_valid_profile(stack=three)), "stack")
@@ -422,8 +422,8 @@ class ProfileTest(unittest.TestCase):
                 self.assertIn(odd_one, str(ctx.exception))
 
     def test_handoff_accepts_only_the_orchestrator_markers(self):
-        self.assertEqual(self._errors(_valid_profile(handoff="publicar {BRANCH} em {BASE} com {RUN_DIR}")), [])
-        self.assertEqual(self._errors(_valid_profile(handoff="publicar {WORKTREE}")),
+        self.assertEqual(self._errors(_valid_profile(handoff="publish {BRANCH} to {BASE} with {RUN_DIR}")), [])
+        self.assertEqual(self._errors(_valid_profile(handoff="publish {WORKTREE}")),
                          ["handoff: unknown placeholder {WORKTREE} (accepted: {BRANCH}, {BASE}, {RUN_DIR})"])
 
     def test_cli_validate(self):
@@ -431,12 +431,12 @@ class ProfileTest(unittest.TestCase):
         ok = subprocess.run([sys.executable, str(SCRIPT), "validate", str(is_ok)], capture_output=True, text=True)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, "", ""))
 
-        invalid = self._write_file(_valid_profile(base=None, database_trigger="sync"), name="invalido")
+        invalid = self._write_file(_valid_profile(base=None, database_trigger="sync"), name="invalid")
         bad = subprocess.run([sys.executable, str(SCRIPT), "validate", str(invalid)], capture_output=True, text=True)
         self.assertEqual(bad.returncode, 1)
         self.assertEqual(bad.stdout, "")
         lines = bad.stderr.strip().splitlines()
-        self.assertGreaterEqual(len(lines), 3, bad.stderr)  # nome diverge, base ausente, gatilho colide
+        self.assertGreaterEqual(len(lines), 3, bad.stderr)  # name diverges, base missing, trigger collides
         self.assertTrue(any(line.startswith("base:") for line in lines))
 
     def test_cli_validate_conflicting_duplicate_exits_1(self):
@@ -456,7 +456,7 @@ class ProfileTest(unittest.TestCase):
         self.assertNotIn("Traceback", result.stderr)
 
     def test_cli_validate_missing_file_exits_1(self):
-        result = subprocess.run([sys.executable, str(SCRIPT), "validate", str(Path(self.tmp.name) / "nao-existe.md")],
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", str(Path(self.tmp.name) / "does-not-exist.md")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertTrue(result.stderr.strip())
@@ -464,13 +464,13 @@ class ProfileTest(unittest.TestCase):
 
 
 class SelectionTest(unittest.TestCase):
-    """Seleção do perfil pelo repositório git do cwd ou pelo nome; usa repositórios e worktrees git reais."""
+    """Selection of the profile by the git repository of the cwd or by name; uses real git repositories and worktrees."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)  # sem resolver: no macOS fica sob /var, symlink para /private/var
-        self.profiles = self.root / "perfis"
+        self.root = Path(self.tmp.name)  # without resolving: on macOS it is under /var, a symlink to /private/var
+        self.profiles = self.root / "profiles"
         self.profiles.mkdir()
 
     def _git(self, repo: Path, *args: str) -> None:
@@ -524,10 +524,10 @@ class SelectionTest(unittest.TestCase):
         link = self.root / "link"
         link.symlink_to(repo)
         cases = {
-            "caminho do tempfile sem resolver, cwd pelo realpath": (str(repo), Path(os.path.realpath(repo))),
-            "repositório é symlink, cwd é o real": (str(link), repo),
-            "repositório real, cwd pelo symlink": (str(repo), link),
-            "til expandido": ("~/repos/a", repo),
+            "tempfile path without resolving, cwd by the realpath": (str(repo), Path(os.path.realpath(repo))),
+            "repository is a symlink, cwd is the real one": (str(link), repo),
+            "real repository, cwd through the symlink": (str(repo), link),
+            "expanded tilde": ("~/repos/a", repo),
         }
         for description, (written_one, cwd) in cases.items():
             with self.subTest(description), mock.patch.dict(os.environ, {"HOME": str(self.root)}):
@@ -536,7 +536,7 @@ class SelectionTest(unittest.TestCase):
 
     def test_relative_repository_does_not_match_by_the_process_cwd(self):
         repo = self._repo("a")
-        self._profile("a", "repos/a")  # inválido; relativo ao cwd do processo, seria um falso casamento
+        self._profile("a", "repos/a")  # invalid; relative to the cwd of the process, it would be a false match
         self._profile("b", repo)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.root)
@@ -555,8 +555,8 @@ class SelectionTest(unittest.TestCase):
 
     def test_name_only_applies_to_a_profile_in_the_folder(self):
         repo_a, _ = self._two_repos()
-        (self.profiles / "README.md").write_text("# Perfis\n", encoding="utf-8")
-        for name in ("README", "../perfis/a", "a.md", ""):
+        (self.profiles / "README.md").write_text("# Profiles\n", encoding="utf-8")
+        for name in ("README", "../profiles/a", "a.md", ""):
             with self.subTest(name), self.assertRaises(project.UndefinedSelection) as ctx:
                 project.select(self.profiles, repo_a, name=name)
             self.assertEqual(ctx.exception.candidates, ["a", "b"])
@@ -610,28 +610,28 @@ class SelectionTest(unittest.TestCase):
 
     def test_select_with_missing_platform_fails(self):
         repo_a, _ = self._two_repos()
-        self._profile("a", repo_a, platform="ios-simulador")
+        self._profile("a", repo_a, platform="ios-emulator")
         with self.assertRaises(project.UndefinedSelection) as ctx:
             project.select(self.profiles, repo_a)
         self.assertIn("is invalid", ctx.exception.reason)
-        self.assertIn("ios-simulador.md", ctx.exception.reason)
+        self.assertIn("ios-emulator.md", ctx.exception.reason)
 
     def test_unreadable_profile_neither_matches_nor_is_a_candidate(self):
         repo_a, _ = self._two_repos()
         repo_c = self._repo("c")
-        conflicting = _with_line(_valid_profile(name="quebrado", repository=str(repo_c)), "- base: master")
-        (self.profiles / "quebrado.md").write_text(conflicting, encoding="utf-8")
-        (self.profiles / "binario.md").write_bytes(b"\xff\xfe")
+        conflicting = _with_line(_valid_profile(name="broken", repository=str(repo_c)), "- base: master")
+        (self.profiles / "broken.md").write_text(conflicting, encoding="utf-8")
+        (self.profiles / "binary.md").write_bytes(b"\xff\xfe")
         with self.assertRaises(project.UndefinedSelection) as ctx:
             project.select(self.profiles, repo_c)
         self.assertEqual(ctx.exception.candidates, ["a", "b"])
-        self.assertIn("quebrado", ctx.exception.reason)
-        self.assertIn("binario", ctx.exception.reason)
+        self.assertIn("broken", ctx.exception.reason)
+        self.assertIn("binary", ctx.exception.reason)
         self.assertEqual(project.select(self.profiles, repo_a), self.profiles / "a.md")
 
     def test_outside_git_fails(self):
         self._two_repos()
-        loose = self.root / "solto"
+        loose = self.root / "loose"
         loose.mkdir()
         with self.assertRaises(project.UndefinedSelection) as ctx:
             project.select(self.profiles, loose)
@@ -666,7 +666,7 @@ class SelectionTest(unittest.TestCase):
     def test_missing_profiles_folder_fails(self):
         repo_a = self._repo("a")
         with self.assertRaises(project.UndefinedSelection) as ctx:
-            project.select(self.root / "nao-existe", repo_a)
+            project.select(self.root / "does-not-exist", repo_a)
         self.assertEqual(ctx.exception.candidates, [])
 
     def _cli(self, *args: str | Path) -> subprocess.CompletedProcess:
@@ -702,7 +702,7 @@ class SelectionTest(unittest.TestCase):
 
     def test_cli_select_outside_git_exits_2(self):
         self._two_repos()
-        loose = self.root / "solto"
+        loose = self.root / "loose"
         loose.mkdir()
         result = self._cli("--cwd", loose, "--profiles", self.profiles)
         self.assertEqual(result.returncode, 2)
@@ -720,10 +720,10 @@ class SelectionTest(unittest.TestCase):
         ok = self._cli_with_environment({"FIRE_PROJECTS": str(self.profiles)}, "--cwd", repo_a)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, f"{self.profiles / 'a.md'}\n", ""))
 
-        other_one = self.root / "outra"
+        other_one = self.root / "other"
         other_one.mkdir()
         explicit = self._cli_with_environment({"FIRE_PROJECTS": str(self.profiles)}, "--cwd", repo_a, "--profiles", other_one)
-        self.assertEqual(explicit.returncode, 2)  # --profiles explícito vence o ambiente
+        self.assertEqual(explicit.returncode, 2)  # an explicit --profiles beats the environment
         self.assertEqual(explicit.stdout.splitlines()[1], "candidates: ")
 
     def test_cli_select_with_empty_fire_projects_uses_the_config_folder(self):
@@ -731,7 +731,7 @@ class SelectionTest(unittest.TestCase):
         empty_one = self.root / "config" / "projects"
         default = self._cli("--cwd", repo_a, "--profiles", empty_one)
         empty = self._cli_with_environment({"FIRE_PROJECTS": "", "FIRE_CONFIG": str(self.root / "config")}, "--cwd", repo_a)
-        self.assertEqual(default.returncode, 2)  # o repositório temporário não é o do perfil da skill
+        self.assertEqual(default.returncode, 2)  # the temporary repository is not the one of the skill's profile
         self.assertEqual((empty.returncode, empty.stdout, empty.stderr), (2, default.stdout, ""))
         self.assertNotIn("a;b", empty.stdout)
 
@@ -751,13 +751,13 @@ NOTE = "- 2026-11-12T12:00:00Z project: demo-ios from /x/projetos/demo-ios.md"
 
 
 class RunTest(unittest.TestCase):
-    """`perfil_da_execucao`: o projeto de uma execução existente, pela nota de `run.md` e a cópia `project.md`."""
+    """The project of an existing run, by the note of `run.md` and the copy `project.md`."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.root = Path(self.tmp.name)
-        self.profiles = self.root / "perfis"
+        self.profiles = self.root / "profiles"
         self.profiles.mkdir()
 
     def _run(self, notes: list[str], copied: str | None, run_md: bool = True) -> Path:
@@ -789,7 +789,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(project.run_profile(run_dir)[0], "demo-ios")
 
     def test_copy_with_name_other_than_the_note_fails(self):
-        run_dir = self._run(["- 2026-11-12T12:00:00Z project: outro from /x"], _valid_profile())
+        run_dir = self._run(["- 2026-11-12T12:00:00Z project: other from /x"], _valid_profile())
         reason = self._reason(run_dir)
         self.assertIn("is invalid", reason)
         self.assertIn("name", reason)
@@ -800,7 +800,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("base", reason)
 
     def test_unreadable_copy_fails(self):
-        self.assertIn("unreadable", self._reason(self._run([NOTE], "lixo sem formato\n")))
+        self.assertIn("unreadable", self._reason(self._run([NOTE], "junk without a format\n")))
 
     def test_copy_with_missing_or_empty_platform_fails(self):
         empty = self.root / "empty-platforms"
@@ -848,7 +848,7 @@ MINIMUM = """# Project api
 - profile: fire-project/1
 - name: api
 - base: main
-- test: npm test -- <arquivo>
+- test: npm test -- <file>
 - gate: npm test
 - test_pattern: test\\(
 - test_paths: *.test.js
@@ -856,13 +856,13 @@ MINIMUM = """# Project api
 
 
 class InRepositoryTest(unittest.TestCase):
-    """`.fire/project.md`: campos mínimos, prioridade na seleção, aprovação dos comandos e cópia congelada."""
+    """`.fire/project.md`: minimal fields, priority in the selection, approval of the commands and frozen copy."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve()
-        self.repo, self.profiles, self.run = (self.root / n for n in ("repo", "perfis", "run"))
+        self.repo, self.profiles, self.run = (self.root / n for n in ("repo", "profiles", "run"))
         for folder in (self.repo / ".fire", self.profiles, self.run):
             folder.mkdir(parents=True)
         subprocess.run(["git", "init", "-q", str(self.repo)], check=True)
@@ -888,20 +888,20 @@ class InRepositoryTest(unittest.TestCase):
                 self.assertIn(f"{field}: missing field", self.cli("validate", self.file).stderr)
 
     def test_repository_declared_in_the_versioned_file_fails(self):
-        self.file.write_text(MINIMUM + "- repository: /outro\n")
+        self.file.write_text(MINIMUM + "- repository: /other\n")
         self.assertIn("not declared", self.cli("validate", self.file).stderr)
 
     def test_beats_the_config_profile(self):
-        external = self.profiles / "pessoal.md"
-        external.write_text(MINIMUM.replace("name: api", f"name: pessoal\n- repository: {self.repo}"))
+        external = self.profiles / "personal.md"
+        external.write_text(MINIMUM.replace("name: api", f"name: personal\n- repository: {self.repo}"))
         self.assertEqual(project.select(self.profiles, self.repo), self.file)
-        self.assertEqual(project.select(self.profiles, self.repo, "pessoal"), external)
+        self.assertEqual(project.select(self.profiles, self.repo, "personal"), external)
         self.assertEqual(project.select(self.profiles, self.repo, "api"), self.file)
         self.file.unlink()
         self.assertEqual(project.select(self.profiles, self.repo), external)
 
     def test_invalid_in_the_repository_does_not_fall_back_to_the_config_one(self):
-        (self.profiles / "pessoal.md").write_text(MINIMUM.replace("name: api", f"name: pessoal\n- repository: {self.repo}"))
+        (self.profiles / "personal.md").write_text(MINIMUM.replace("name: api", f"name: personal\n- repository: {self.repo}"))
         self.file.write_text(MINIMUM.replace("- base: main\n", ""))
         with self.assertRaisesRegex(project.UndefinedSelection, "base"):
             project.select(self.profiles, self.repo)
@@ -920,11 +920,11 @@ class InRepositoryTest(unittest.TestCase):
 
         self.file.write_text(MINIMUM)
         self.assertEqual(self.cli("approve", self.file, "--hash", seen_item).returncode, 0)
-        self.file.write_text(MINIMUM + "- feature_branch: feature\n")  # não é command: a aprovação segue valendo
+        self.file.write_text(MINIMUM + "- feature_branch: feature\n")  # not a command: the approval still holds
         self.assertEqual(self.cli("freeze", self.file, self.run).returncode, 0)
         frozen = project.load(self.run / "project.md")
         self.assertEqual(frozen, project.load_profile(self.file))
-        self.assertEqual(self.cli("freeze", self.file, self.run).returncode, 2)  # não troca a cópia
+        self.assertEqual(self.cli("freeze", self.file, self.run).returncode, 2)  # does not replace the copy
 
         self.file.write_text(MINIMUM + '- setup: rm -r "{WORKTREE}"\n')
         self.assertFalse(project.approved(self.file, project.load_profile(self.file)))
@@ -945,8 +945,8 @@ class InRepositoryTest(unittest.TestCase):
     def test_external_platform(self):
         folder = self.root / "config" / "platforms"
         folder.mkdir(parents=True)
-        (folder / "propria.md").write_text(_platform_text("propria", placeholder="-", fields="-"))
-        self.file.write_text(MINIMUM + "- platform: propria\n")
+        (folder / "own.md").write_text(_platform_text("own", placeholder="-", fields="-"))
+        self.file.write_text(MINIMUM + "- platform: own\n")
         self.assertEqual(self.cli("validate", self.file).stderr, "")
 
 

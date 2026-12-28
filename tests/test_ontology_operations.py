@@ -1,4 +1,4 @@
-"""O aceite e a auditoria distinguem criar, mudar e aposentar o mesmo ID."""
+"""The acceptance and the audit tell apart creating, changing and retiring the same ID."""
 import json
 import os
 import subprocess
@@ -14,7 +14,7 @@ from harness import audit, golden, synth  # noqa: E402
 
 
 class OntologyMarkerTest(unittest.TestCase):
-    """A ontologia vale pelo SHA da base, pelo marcador `ontologia.json`; o layout anterior à migração não conta."""
+    """The ontology counts by the SHA of the base, by the marker `ontologia.json`; the layout before the migration does not count."""
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -49,7 +49,7 @@ class OntologyMarkerTest(unittest.TestCase):
     def test_base_with_only_the_old_marker_counts_as_without_ontology(self):
         old = self.repo / "flows" / "_quality" / "ontology-tools.py"
         old.parent.mkdir(parents=True)
-        old.write_text("# motor antigo\n")
+        old.write_text("# old engine\n")
         (self.repo / "Makefile").write_text("ontology-diff:\n\t@true\n")
         base = self.make_commit()
         self.assertEqual(audit.ontology_marker(str(self.repo), base), "")
@@ -60,7 +60,7 @@ class OntologyMarkerTest(unittest.TestCase):
         self.assertTrue(golden._ontology_in_base(str(self.repo), self.make_commit()))
         (self.repo / "Makefile").write_text("verify:\n\t@true\n")
         self.git("add", "-A")
-        self.git("commit", "-q", "-m", "sem alvo")
+        self.git("commit", "-q", "-m", "without a target")
         self.assertFalse(golden._ontology_in_base(str(self.repo), "HEAD"))
 
     def test_audit_runs_the_diff_on_the_new_base(self):
@@ -113,8 +113,8 @@ class OntologyOperationsTest(unittest.TestCase):
 
     def test_every_matching_operation_and_multiple_terms_are_accepted(self):
         defect, findings = self.check(
-            "- creates: rule_nova\n- changes: rule_atual\n- retires: rule_antiga\n- terms: Unidade, Loja",
-            {"created": ["rule_nova"], "changed": ["rule_atual"], "retired": ["rule_antiga"],
+            "- creates: rule_new\n- changes: rule_current\n- retires: rule_old\n- terms: Unidade, Loja",
+            {"created": ["rule_new"], "changed": ["rule_current"], "retired": ["rule_old"],
              "terms_changed": ["term_Unidade", "term_Loja"]})
         self.assertEqual((defect, findings), ("", []))
 

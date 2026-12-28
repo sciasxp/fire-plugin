@@ -252,7 +252,7 @@ def main(argv: list[str]) -> int:
     write_decision.add_argument("key", help="stable identifier of the occurrence")
     write_decision.add_argument("--decision", nargs=3, metavar=("KIND", "REF", "ANSWER"))
     write_decision.add_argument("--gate", choices=GATES)
-    write_decision.add_argument("--journal", nargs=5, metavar=("ETAPA", "EVENTO", "OPTION", "DETALHE", "REF"))
+    write_decision.add_argument("--journal", nargs=5, metavar=("STAGE", "EVENT", "OPTION", "DETAIL", "REF"))
     args = parser.parse_args(normalize(argv))
     try:
         if args.command == "note":

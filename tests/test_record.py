@@ -1,4 +1,4 @@
-"""Registro de decisões e diário com hora real e recuperação por chave (`scripts/record.py`)."""
+"""Record of decisions and journal with real time and recovery by key (`scripts/record.py`)."""
 from __future__ import annotations
 
 import json
@@ -20,13 +20,13 @@ from harness import fire_format as ff  # noqa: E402
 SCRIPT = SCRIPTS / "record.py"
 RUN = (
     "# Fire PROJ-1\n- ticket: PROJ-1\n- run: 20261123T170633Z\n- phase: awaiting-contract\n"
-    "- next action: gate contract\n\n## Notes\n- nota antiga\n\n## Decisions\n"
+    "- next action: gate contract\n\n## Notes\n- old note\n\n## Decisions\n"
     '- 2026-01-01T00:00:00Z approval execution: "sim"\n'
 )
 PILOT_GATE = ["--decision", "approval", "contract-r1", "Approve.", "--gate", "contract",
-               "--journal", "contract", "gate", "Approve", "contrato pronto", "pilot-01.md"]
-FINAL_ANSWER = ["--decision", "adjustment", "final", "Corrija o título.",
-                  "--journal", "final", "end", "Fix", "resposta do humano", "-"]
+               "--journal", "contract", "gate", "Approve", "contract ready", "pilot-01.md"]
+FINAL_ANSWER = ["--decision", "adjustment", "final", "Fix the title.",
+                  "--journal", "final", "end", "Fix", "the human's answer", "-"]
 FINAL_OPENING = ["--journal", "final", "stage-start", "-", "gate final", "-"]
 
 
@@ -40,7 +40,7 @@ class RecordTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.run_dir = Path(tmp.name)
         (self.run_dir / "run.md").write_text(RUN, encoding="utf-8")
-        (self.run_dir / "pilot-01.md").write_text("# Pilot\n- gate: contrato\n", encoding="utf-8")
+        (self.run_dir / "pilot-01.md").write_text("# Pilot\n- gate: contract\n", encoding="utf-8")
 
     def write_decision(self, key: str, args: list[str]) -> dict:
         options = record.argparse.ArgumentParser()
@@ -64,7 +64,7 @@ class RecordTest(unittest.TestCase):
         return ff.pilot_rows(self.ler("pilot.md"))
 
     def crash_on_journal(self, partial: bool):
-        """Grava a decisão e cai no append do diário, com metade da linha escrita ou nenhuma."""
+        """Writes the decision and crashes on the journal append, with half of the line written or none."""
         original = record.append
 
         def append(run_dir, attachment):
@@ -73,7 +73,7 @@ class RecordTest(unittest.TestCase):
             if partial:
                 with (run_dir / "pilot.md").open("ab") as file:
                     file.write(attachment["text"].encode()[: len(attachment["text"]) // 2])
-            raise SimulatedCrash("queda simulada")
+            raise SimulatedCrash("simulated crash")
 
         return mock.patch.object(record, "append", append)
 
@@ -92,11 +92,11 @@ class RecordTest(unittest.TestCase):
                          (outcome["iso"], "approval", "contract-r1", "contract", "pilot", "Approve."))
         line = self.journal()[-1]
         self.assertEqual(line, ff.PilotRow(outcome["iso"], "contract", "gate", "Approve",
-                                             "contrato pronto", "pilot-01.md"))
+                                             "contract ready", "pilot-01.md"))
         self.assertEqual(list(final.table_rows(self.ler("pilot.md"), 6))[-1][0], outcome["iso"])
 
         journal_before = (self.run_dir / "pilot.md").read_bytes()
-        self.write_decision("build-r01", ["--journal", "build", "stage-start", "-", "rodada 01", "-"])
+        self.write_decision("build-r01", ["--journal", "build", "stage-start", "-", "round 01", "-"])
         self.assertTrue((self.run_dir / "pilot.md").read_bytes().startswith(journal_before))
 
     def test_journal_crash_recovers_with_the_original_iso(self):
@@ -108,7 +108,7 @@ class RecordTest(unittest.TestCase):
                 iso = json.loads(self.ler(".record.json"))["pending"]["iso"]
                 self.assertEqual([d.at for d in self.decisions() if d.author], [iso])
 
-                # O Orchestrator muda o cabeçalho entre as chamadas: o prefixo conta a partir de `## Decisions`.
+                # The Orchestrator changes the header between the calls: the prefix counts from `## Decisions` on.
                 run = self.ler("run.md").replace("- phase: awaiting-contract", "- phase: paused\n- extra: yes")
                 (self.run_dir / "run.md").write_text(run, encoding="utf-8")
 
@@ -123,36 +123,36 @@ class RecordTest(unittest.TestCase):
     def test_key_reused_with_other_content_is_refused(self):
         self.write_decision("pilot-01.md", PILOT_GATE)
         altered = PILOT_GATE.copy()
-        altered[3] = "Outra resposta."
+        altered[3] = "Another answer."
         before = (self.run_dir / "run.md").read_bytes(), (self.run_dir / "pilot.md").read_bytes()
         with self.assertRaisesRegex(ValueError, "already used with other content"):
             self.write_decision("pilot-01.md", altered)
         self.assertEqual(((self.run_dir / "run.md").read_bytes(), (self.run_dir / "pilot.md").read_bytes()), before)
 
     def test_distinct_occurrences_with_equal_text(self):
-        args = ["--journal", "qa", "stage-start", "-", "rodada 01", "-"]
+        args = ["--journal", "qa", "stage-start", "-", "round 01", "-"]
         first = self.write_decision("qa-r01-a", args)
         second = self.write_decision("qa-r01-b", args)
         self.assertLess(first["iso"], second["iso"])
         self.assertEqual([l.iso for l in self.journal()], [first["iso"], second["iso"]])
 
     def test_resumed_final_gate_opens_one_round(self):
-        self.write_decision("final-1-abertura", FINAL_OPENING)
+        self.write_decision("final-1-opening", FINAL_OPENING)
         with self.crash_on_journal(partial=True), self.assertRaises(SimulatedCrash):
-            self.write_decision("final-1-resposta", FINAL_ANSWER)
+            self.write_decision("final-1-answer", FINAL_ANSWER)
 
-        # Retomada: completa o registro, repete as chaves do gate e abre a rodada pelo efeito pendente.
+        # Resume: completes the record, repeats the keys of the gate and opens the round by the pending effect.
         record.register(self.run_dir)
-        self.assertEqual(self.write_decision("final-1-abertura", FINAL_OPENING)["outcome"], "already written")
-        self.assertEqual(self.write_decision("final-1-resposta", FINAL_ANSWER)["outcome"], "already written")
-        opening = ["--journal", "build", "stage-start", "-", "rodada 03", "-"]
+        self.assertEqual(self.write_decision("final-1-opening", FINAL_OPENING)["outcome"], "already written")
+        self.assertEqual(self.write_decision("final-1-answer", FINAL_ANSWER)["outcome"], "already written")
+        opening = ["--journal", "build", "stage-start", "-", "round 03", "-"]
         self.write_decision("build-r03", opening)
         self.assertEqual(self.write_decision("build-r03", opening)["outcome"], "already written")
 
         events = [(l.stage, l.event) for l in self.journal()]
         self.assertEqual(events, [("final", "stage-start"), ("final", "end"), ("build", "stage-start")])
         finals = [d for d in self.decisions() if d.ref == "final"]
-        self.assertEqual([(d.kind, d.author, d.reply) for d in finals], [("adjustment", "", "Corrija o título.")])
+        self.assertEqual([(d.kind, d.author, d.reply) for d in finals], [("adjustment", "", "Fix the title.")])
         self.assertEqual(finals[0].at, self.journal()[1].iso)
 
     def test_legacy_recovery_without_pending_changes_no_files(self):
@@ -164,10 +164,10 @@ class RecordTest(unittest.TestCase):
 
     def test_template_refuses_incomplete_pairs(self):
         cases = {
-            "gate do Pilot sem decisão": ["--journal", "contract", "gate", "Approve", "x", "pilot-01.md"],
-            "decisão final sem diário": ["--decision", "adjustment", "final", "x"],
-            "fim sem decisão": ["--journal", "final", "end", "Fix", "x", "-"],
-            "campo com quebra de linha": ["--journal", "qa", "failure", "-", "a\nb", "-"],
+            "Pilot gate without a decision": ["--journal", "contract", "gate", "Approve", "x", "pilot-01.md"],
+            "final decision without a journal line": ["--decision", "adjustment", "final", "x"],
+            "end without a decision": ["--journal", "final", "end", "Fix", "x", "-"],
+            "field with a line break": ["--journal", "qa", "failure", "-", "a\nb", "-"],
         }
         for name, args in cases.items():
             with self.subTest(name), self.assertRaises(ValueError):
@@ -175,7 +175,7 @@ class RecordTest(unittest.TestCase):
 
     def test_cli_writes_and_resumes(self):
         command = [sys.executable, str(SCRIPT)]
-        written_one = subprocess.run([*command, "write", str(self.run_dir), "final-1-abertura", *FINAL_OPENING],
+        written_one = subprocess.run([*command, "write", str(self.run_dir), "final-1-opening", *FINAL_OPENING],
                                  capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(written_one.stdout)["outcome"], "written")
         resumed = subprocess.run([*command, "resume", str(self.run_dir)], capture_output=True, text=True, check=True)
@@ -186,23 +186,23 @@ class RecordTest(unittest.TestCase):
         self.assertIn("record:", error.stderr)
 
     def test_cli_add_note(self):
-        command = [sys.executable, str(SCRIPT), "note", str(self.run_dir), "refinamento: sem sugestão", "--once"]
+        command = [sys.executable, str(SCRIPT), "note", str(self.run_dir), "refinement: no suggestion", "--once"]
         first = subprocess.run(command, capture_output=True, text=True)
         second_one = subprocess.run(command, capture_output=True, text=True)
         self.assertEqual((first.returncode, second_one.returncode), (0, 0), first.stderr + second_one.stderr)
-        self.assertRegex(first.stdout.strip(), r"^- \S+Z refinamento: sem sugestão$")
+        self.assertRegex(first.stdout.strip(), r"^- \S+Z refinement: no suggestion$")
         self.assertEqual(second_one.stdout.strip(), "already recorded")
         notes = (self.run_dir / "run.md").read_text(encoding="utf-8").split("## Notes", 1)[1]
-        self.assertEqual(notes.count("refinamento: sem sugestão"), 1)
-        absent = subprocess.run([sys.executable, str(SCRIPT), "note", str(self.run_dir / "nao-existe"), "x"],
+        self.assertEqual(notes.count("refinement: no suggestion"), 1)
+        absent = subprocess.run([sys.executable, str(SCRIPT), "note", str(self.run_dir / "does-not-exist"), "x"],
                                  capture_output=True, text=True)
         self.assertEqual(absent.returncode, 2)
         self.assertIn("record:", absent.stderr)
 
     def test_fire_adjustment_request_writes_the_adjustment_mark(self):
         self.assertIn("adjustment", record.GATES)
-        self.write_decision("ajuste-01", ["--decision", "adjustment", "contract-r1", "Botão some.", "--gate", "adjustment"])
-        self.assertIn(' adjustment contract-r1 [adjustment]: "Botão some."', self.ler("run.md"))
+        self.write_decision("adjustment-01", ["--decision", "adjustment", "contract-r1", "Button vanishes.", "--gate", "adjustment"])
+        self.assertIn(' adjustment contract-r1 [adjustment]: "Button vanishes."', self.ler("run.md"))
         self.assertEqual(self.decisions()[-1].gate, "adjustment")
 
     def test_normalize_only_reorders_the_gate_in_the_middle(self):
@@ -224,9 +224,9 @@ class RecordTest(unittest.TestCase):
     def test_cli_accepts_gate_in_the_middle_and_writes_the_canonical_order(self):
         other = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (other / "run.md").write_text(RUN, encoding="utf-8")
-        (other / "pilot-01.md").write_text("# Pilot\n- gate: contrato\n", encoding="utf-8")
+        (other / "pilot-01.md").write_text("# Pilot\n- gate: contract\n", encoding="utf-8")
         meio = ["--decision", "approval", "contract-r1", "--gate", "contract", "Approve.",
-                "--journal", "contract", "gate", "Approve", "contrato pronto", "pilot-01.md"]
+                "--journal", "contract", "gate", "Approve", "contract ready", "pilot-01.md"]
         for run_dir, args in ((self.run_dir, meio), (other, PILOT_GATE)):
             result = subprocess.run([sys.executable, str(SCRIPT), "write", str(run_dir), "k", *args],
                                    capture_output=True, text=True)
@@ -268,7 +268,7 @@ class AddNoteTest(unittest.TestCase):
         record.decisions_start(self.run_md.read_bytes())
 
     def test_missing_notes_creates_the_section_before_decisions(self):
-        self.write_file("# Fire PROJ-1\n\n## Decisions\n- 2026-11-24T10:01:00Z aprovação x: \"ok\"\n")
+        self.write_file("# Fire PROJ-1\n\n## Decisions\n- 2026-11-24T10:01:00Z approval x: \"ok\"\n")
         line = record.add_note(self.run_dir, "setup: 0")
         text = self.run_md.read_text(encoding="utf-8")
         self.assertIn(f"## Notes\n{line}\n\n## Decisions", text)
@@ -296,7 +296,7 @@ class AddNoteTest(unittest.TestCase):
     def test_text_with_line_break_is_refused(self):
         self.write_file("# Fire PROJ-1\n\n## Notes\n\n## Decisions\n")
         with self.assertRaises(ValueError):
-            record.add_note(self.run_dir, "gate r01: 0\n- falsa")
+            record.add_note(self.run_dir, "gate r01: 0\n- false")
 
 
 if __name__ == "__main__":

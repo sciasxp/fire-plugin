@@ -1,4 +1,4 @@
-"""Transformações de formatação equivalentes para o audit multiharness."""
+"""Equivalent formatting transformations for the multiharness audit."""
 from __future__ import annotations
 
 import json

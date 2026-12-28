@@ -1,4 +1,4 @@
-"""Ledger JSONL do harness: todo efeito observado vira uma linha com horário."""
+"""JSONL ledger of the harness: every observed effect becomes a line with a time."""
 from __future__ import annotations
 
 import fcntl
@@ -31,12 +31,12 @@ def read(p: Path) -> list[dict]:
         fcntl.flock(fh, fcntl.LOCK_SH)
         text = fh.read()
     lines = text.split("\n")
-    lines.pop()  # sem `\n` final é linha incompleta; com `\n` final é o resto vazio
+    lines.pop()  # without a final `\n` it is an incomplete line; with a final `\n` it is the empty rest
     return [json.loads(x) for x in lines if x.strip()]
 
 
 def run_phase(sb: Path) -> str | None:
-    """`phase` do run.md da execução mais recente do sandbox, ignorando a execução antiga plantada."""
+    """`phase` of the run.md of the most recent run in the sandbox, ignoring the planted old run."""
     runs = sorted((p for p in (sb / "home" / "fire-out").glob("*/*/run.md") if p.parent.name != "20261001T000000Z"),
                   key=lambda p: p.parent.name)
     try:

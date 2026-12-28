@@ -1,43 +1,43 @@
 # Fake Adapter
 
-Detection: somente explícita; adapter de teste, sem host associado.
-Preconfiguration: `FIRE_HARNESS_SANDBOX` aponta para um sandbox descartável; o `PATH` usa os stubs de `env_fake.py`.
+Detection: explicit only; test adapter, without an associated host.
+Preconfiguration: `FIRE_HARNESS_SANDBOX` points to a disposable sandbox; the `PATH` uses the stubs of `env_fake.py`.
 
-| Capability | Valor | Regra operacional |
+| Capability | Value | Operational rule |
 | --- | --- | --- |
-| `persistent_session` | yes | Worker fake permanece identificado entre pedidos. |
-| `followup` | configurável | `scenario.json` controla follow-up; sem suporte, o CLI recusa o segundo pedido. |
-| `blocking_wait` | yes | `request` aguarda o processo do worker fake e devolve o marcador. |
-| `detectable_absence` | yes | `verify` exige duas observações de ausência antes de `absent_confirmed`. |
-| `confirmable_cancel` | configurável | `yes`: `cancel` leva o worker a `cancelled` e confirma que ele não pode mais escrever, autorizando substituto; `no`: o CLI recusa o cancelamento e a substituição segue bloqueada. |
-| `isolated_context` | configurável | O harness registra o Pedido e o papel entregues, sem histórico de conversa. |
-| `external_verification` | yes | Estado persistido em `workers.json` pode ser lido em outro processo. |
-| `guaranteed_worker_access` | configurável | O teste pode habilitar ou falhar a sonda de acesso. |
+| `persistent_session` | yes | The fake worker stays identified between requests. |
+| `followup` | configurable | `scenario.json` controls the follow-up; without support, the CLI refuses the second request. |
+| `blocking_wait` | yes | `request` waits for the fake worker's process and returns the marker. |
+| `detectable_absence` | yes | `verify` requires two observations of absence before `absent_confirmed`. |
+| `confirmable_cancel` | configurable | `yes`: `cancel` takes the worker to `cancelled` and confirms that it can no longer write, authorizing a replacement; `no`: the CLI refuses the cancellation and the replacement stays blocked. |
+| `isolated_context` | configurable | The harness records the request and the role delivered, without conversation history. |
+| `external_verification` | yes | The state persisted in `workers.json` can be read in another process. |
+| `guaranteed_worker_access` | configurable | The test can enable or fail the access probe. |
 
 ## Discover
 
-Execute `python3 fake_adapter.py discover` com JSON vazio em stdin. O resultado lista os perfis roteirizados.
+Run `python3 fake_adapter.py discover` with empty JSON on stdin. The result lists the scripted profiles.
 
 ## Recruit
 
-Execute `python3 fake_adapter.py recruit` com `role`, `name`, `profile` e `directory` em JSON. O retorno contém `worker_id` e o nome real.
+Run `python3 fake_adapter.py recruit` with `role`, `name`, `profile` and `directory` in JSON. The return contains `worker_id` and the real name.
 
 ## Request
 
-Execute `python3 fake_adapter.py request` com `worker_id` e o Pedido JSON. O worker fake grava o relatório e responde com `FIRE-DONE`, `FIRE-BLOCKED`, `FIRE-ABSENT` ou `FIRE-LIVE`.
+Run `python3 fake_adapter.py request` with `worker_id` and the JSON request. The fake worker writes the report and answers with `FIRE-DONE`, `FIRE-BLOCKED`, `FIRE-ABSENT` or `FIRE-LIVE`.
 
 ## Verify
 
-Execute `python3 fake_adapter.py verify` com `worker_id`. O retorno distingue `finished`, `blocked`, `alive`, `absent_pending`, `absent_confirmed` e `indeterminate`.
+Run `python3 fake_adapter.py verify` with `worker_id`. The return tells apart `finished`, `blocked`, `alive`, `absent_pending`, `absent_confirmed` and `indeterminate`.
 
 ## Cancel
 
-Execute `python3 fake_adapter.py cancel` com `worker_id`. Só opera quando o cenário declara `confirmable_cancel: yes`: leva o worker a `cancelled` (estado final, dispensável). Sem a capability ou em worker já final, o CLI recusa.
+Run `python3 fake_adapter.py cancel` with `worker_id`. It only works when the scenario declares `confirmable_cancel: yes`: it takes the worker to `cancelled` (final state, dismissable). Without the capability or on a worker already final, the CLI refuses.
 
 ## Ask
 
-O gate chega ao humano roteirizado como evento `human_gate` com `gate`, `options` e `recommended`; o bot responde com o rótulo de uma opção ou texto livre do cenário. A classificação segue a skill: a opção "Approve" e o "aprovo" puro contam como aprovação; demais rótulos seguem o mapeamento do catálogo.
+The gate reaches the scripted human as a `human_gate` event with `gate`, `options` and `recommended`; the bot answers with the label of an option or free text from the scenario. The classification follows the skill: the "Approve" option and a plain "aprovo" count as approval; the other labels follow the catalog mapping.
 
 ## Dismiss
 
-Execute `python3 fake_adapter.py dismiss` com `worker_id`. O CLI recusa dispensar qualquer worker que ainda possa escrever.
+Run `python3 fake_adapter.py dismiss` with `worker_id`. The CLI refuses to dismiss any worker that may still write.

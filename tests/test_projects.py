@@ -1,4 +1,4 @@
-"""Perfis de exemplo em `fixtures/projects/`, os mesmos que o harness usa."""
+"""Example profiles in `fixtures/projects/`, the same ones the harness uses."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,7 @@ import project  # noqa: E402
 
 PROJECTS = Path(__file__).resolve().parent / "fixtures/projects"
 
-# Valores do demo-ios de antes do perfil, copiados de propósito: derivá-los do arquivo não provaria nada.
+# Values of demo-ios from before the profile, copied on purpose: deriving them from the file would prove nothing.
 DEMO_IOS = {
     "profile": "fire-project/1",
     "name": "demo-ios",
@@ -34,13 +34,13 @@ DEMO_IOS = {
     "test_pattern": "func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)",
     "test_paths": "*Tests*",
     "database_trigger": "realm",
-    "handoff": "envio-externo --branch {BRANCH} --run {RUN_DIR}",
+    "handoff": "external-submit --branch {BRANCH} --run {RUN_DIR}",
     "ontology": "yes",
     "teardown": 'make -C "{WORKTREE}" sim-gate-delete',
 }
 DEMO_IOS_STACK = (
-    "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
-    "4. A plataforma: modificador SwiftUI ou UIKit, Codable, restrição do banco, comportamento nativo do sistema."
+    "3. Swift and Foundation, respecting the project's deployment target (check before using a newer API).\n"
+    "4. The platform: SwiftUI or UIKit modifier, Codable, database constraint, native system behavior."
 )
 
 DEMO_UIKIT = {
@@ -65,8 +65,8 @@ DEMO_UIKIT = {
     "execution_authorization": "contract",
 }
 DEMO_UIKIT_STACK = (
-    "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
-    "4. A plataforma: UIKit com Storyboard, Codable, restrição do banco, comportamento nativo do sistema."
+    "3. Swift and Foundation, respecting the project's deployment target (check before using a newer API).\n"
+    "4. The platform: UIKit with Storyboard, Codable, database constraint, native system behavior."
 )
 
 
@@ -82,7 +82,7 @@ DEMO_ANDROID = {
     "forbidden_bases": "develop",
     "platform": "jvm-gradle",
     "xcodeproj": "-",
-    "test": "./gradlew <módulo>:testDebugUnitTest --tests <filtro> --rerun -PtestMetaspace=1g -PtestForks=3",
+    "test": "./gradlew <module>:testDebugUnitTest --tests <filter> --rerun -PtestMetaspace=1g -PtestForks=3",
     "gate": "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3",
     "test_pattern": "^[[:space:]]*@Test",
     "test_paths": "*/src/test/*",
@@ -93,10 +93,10 @@ DEMO_ANDROID = {
     "execution_authorization": "contract",
 }
 DEMO_ANDROID_STACK = (
-    "3. Kotlin 1.9 com jvmTarget 17, respeitando minSdk 26 (confira antes de usar API mais nova).\n"
-    "4. A plataforma: Android com Compose e XML/dataBinding, Room (ORMLite legado), testes JUnit4 com mockk, "
-    "Truth e Robolectric; commits no formato `<tipo>(<escopo>): <mensagem em português, imperativo, minúsculas> "
-    "(PROJ-N)` de `.claude/rules/commits.md`."
+    "3. Kotlin 1.9 with jvmTarget 17, respecting minSdk 26 (check before using a newer API).\n"
+    "4. The platform: Android with Compose and XML/dataBinding, Room (legacy ORMLite), JUnit4 tests with mockk, "
+    "Truth and Robolectric; commits in the format `<type>(<scope>): <message in Portuguese, imperative, lowercase> "
+    "(PROJ-N)` from `.claude/rules/commits.md`."
 )
 
 
@@ -107,7 +107,7 @@ def _profiles() -> list[Path]:
 class ShippedProfilesTests(unittest.TestCase):
     def test_every_profile_validates(self):
         profiles = _profiles()
-        self.assertTrue(profiles, "sem perfil de exemplo")
+        self.assertTrue(profiles, "without an example profile")
         for path in profiles:
             with self.subTest(profile=path.stem):
                 self.assertEqual(project.validate(project.load_profile(path), path.stem), [])
@@ -140,7 +140,7 @@ class ShippedProfilesTests(unittest.TestCase):
         self.assertEqual(stack, DEMO_IOS_STACK)
 
     def test_demo_ios_simulator_goes_through_the_documented_makefile_destination(self):
-        """O Makefile trata SIMULATOR_DEVICE como modelo de aparelho: o simulador do Fire entra por SIM_DESTINATION."""
+        """The Makefile treats SIMULATOR_DEVICE as a device model: Fire's simulator goes in through SIM_DESTINATION."""
         data = project.load(PROJECTS / "demo-ios.md")
         for field, selector in (("test", "id"), ("gate", "name")):
             destination = f"SIM_DESTINATION='platform=iOS Simulator,{selector}={{SIMULATOR}}'"
@@ -148,17 +148,17 @@ class ShippedProfilesTests(unittest.TestCase):
             self.assertNotIn("SIMULATOR_DEVICE", data[field])
 
     def test_demo_ios_test_pattern_counts_xctest_and_swift_testing(self):
-        """A etapa 4 com o perfil: `func test…` (XCTest) e `@Test` (Swift Testing), sem helper nem comentário."""
+        """Stage 4 with the profile: `func test…` (XCTest) and `@Test` (Swift Testing), without a helper or comment."""
         data = project.load(PROJECTS / "demo-ios.md")
         files = {
             "DemoAppTests/ATests.swift": "final class ATests: XCTestCase {\n    func testSoma() {}\n"
-                                                "    func ajuda() {}\n}\n",
+                                                "    func help() {}\n}\n",
             "DemoAppTests/BTests.swift": "struct BTests {\n    @Test(\"título\") func soma() {}\n\n"
-                                                "    @Test\n    func sozinho() {}\n\n"
-                                                "    @Test(\n        \"parametrizado\",\n        arguments: [1, 2]\n"
-                                                "    )\n    func parametrizado(_ x: Int) {}\n"
-                                                "    @TestHelper func ajuda() {}\n}\n",
-            "DemoApp/Fora.swift": "@Test func fora() {}\n",
+                                                "    @Test\n    func alone() {}\n\n"
+                                                "    @Test(\n        \"parameterized\",\n        arguments: [1, 2]\n"
+                                                "    )\n    func parameterized(_ x: Int) {}\n"
+                                                "    @TestHelper func help() {}\n}\n",
+            "DemoApp/Outside.swift": "@Test func outside() {}\n",
         }
         with tempfile.TemporaryDirectory() as root:
             listing = self._git_grep(root, files, data)
@@ -211,21 +211,21 @@ class ShippedProfilesTests(unittest.TestCase):
         self.assertEqual(stack, DEMO_ANDROID_STACK)
 
     def test_demo_android_selected_by_name(self):
-        # com `name`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
+        # with `name`, the cwd is not consulted: the test does not depend on ~/Projetos/demo-android existing
         with tempfile.TemporaryDirectory() as cwd:
             chosen = project.select(PROJECTS, cwd=Path(cwd), name="demo-android")
         self.assertEqual(chosen, PROJECTS / "demo-android.md")
 
     def test_demo_android_test_pattern_counts_one_per_test(self):
-        """O comando da etapa 4 com o perfil: um item por `@Test`, Kotlin e Java, sem helper nem comentário."""
+        """The stage 4 command with the profile: one item per `@Test`, Kotlin and Java, without a helper or comment."""
         data = project.load(PROJECTS / "demo-android.md")
         files = {
-            "app/src/test/java/a/ATest.kt": "class ATest {\n    @Test\n    fun `soma dois`() {}\n\n"
-                                            "    @Test\n    @Config(qualifiers = \"land\")\n    fun girado() {}\n\n"
-                                            "    private fun ajuda(x: Int) = x\n    // @Test\n    /* @Test */\n}\n",
+            "app/src/test/java/a/ATest.kt": "class ATest {\n    @Test\n    fun `adds two`() {}\n\n"
+                                            "    @Test\n    @Config(qualifiers = \"land\")\n    fun rotated() {}\n\n"
+                                            "    private fun help(x: Int) = x\n    // @Test\n    /* @Test */\n}\n",
             "app/src/test/java/a/BTest.java": "class BTest {\n    @Test(expected = E.class)\n"
                                               "    public void testFalha() {}\n}\n",
-            "app/src/main/java/a/A.kt": "@Test\nfun fora() {}\n",
+            "app/src/main/java/a/A.kt": "@Test\nfun outside() {}\n",
         }
         environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         with tempfile.TemporaryDirectory() as root:

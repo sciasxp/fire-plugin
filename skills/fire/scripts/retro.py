@@ -114,7 +114,7 @@ def request_doc(text: str, run_id: str) -> tuple[str, str] | None:
     # <run_dir>/requests/ or, for the Developer, the copy <inputs>/request-; file <role>-rNN[-variant].md,
     # reviewer-NN.md, pilot-NN.md or probe.md (no round)
     run = re.escape(run_id)
-    path = re.search(rf"Leia o arquivo \S*(?:/{run}/requests/|/\.fire-inputs-{run}/request-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
+    path = re.search(rf"Read the file \S*(?:/{run}/requests/|/\.fire-inputs-{run}/request-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
                         text)
     return (role[1], path[1] or "") if path else None
 

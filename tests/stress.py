@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CLI offline para executar e comparar cenários do Fire multiharness."""
+"""Offline CLI to run and compare Fire multiharness scenarios."""
 from __future__ import annotations
 
 import argparse
@@ -9,7 +9,7 @@ from pathlib import Path
 try:
     from .harness.metrics import compare, compute, render
     from .harness.runner import run
-except ImportError:  # execução direta por `python tests/stress.py`
+except ImportError:  # direct execution through `python tests/stress.py`
     from harness.metrics import compare, compute, render
     from harness.runner import run
 
@@ -17,11 +17,11 @@ except ImportError:  # execução direta por `python tests/stress.py`
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
-    execute = sub.add_parser("run", help="executa um cenário JSON com o adapter determinístico")
+    execute = sub.add_parser("run", help="runs a JSON scenario with the deterministic adapter")
     execute.add_argument("scenario", type=Path)
     execute.add_argument("--out", type=Path, required=True)
     execute.add_argument("--adapter", choices=("fake",), default="fake")
-    compare_cmd = sub.add_parser("compare", help="compara métricas JSON com uma baseline")
+    compare_cmd = sub.add_parser("compare", help="compares JSON metrics with a baseline")
     compare_cmd.add_argument("current", type=Path)
     compare_cmd.add_argument("baseline", type=Path)
     args = parser.parse_args(argv)

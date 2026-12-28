@@ -15,7 +15,7 @@ HARNESS = Path(__file__).resolve().parent
 DEFAULT_RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-26-0"
 DEFAULT_DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
 DEFAULT_HOST_SIGNALS = {
-    "host-falso": ("HOST_FALSO_SOCKET", "HOST_FALSO_ID"),
+    "fake-host": ("FAKE_HOST_SOCKET", "FAKE_HOST_ID"),
 }
 
 
@@ -26,7 +26,7 @@ class HostSelectionError(ValueError):
 def identity(ioreg_output: str, username: str) -> str:
     match = re.search(r'"IOPlatformUUID"\s*=\s*"([^"]+)"', ioreg_output)
     if not match or not username.strip():
-        raise ValueError("identidade macOS indisponível")
+        raise ValueError("macOS identity unavailable")
     return f"macos:{match.group(1)}:{username.strip()}"
 
 
@@ -34,28 +34,28 @@ def select_host(explicit: str | None, env: Mapping[str, str], adapters: set[str]
                 signals: Mapping[str, tuple[str, ...]] = DEFAULT_HOST_SIGNALS) -> str:
     if explicit:
         if explicit not in adapters:
-            raise HostSelectionError(f"adapter indisponível: {explicit}")
+            raise HostSelectionError(f"adapter unavailable: {explicit}")
         return explicit
     found = [host for host, keys in signals.items()
              if host in adapters and keys and all(env.get(key) for key in keys)]
     if len(found) == 1:
         return found[0]
     if not found:
-        raise HostSelectionError("nenhum sinal de host; informe o host explicitamente")
-    raise HostSelectionError(f"sinais de host ambíguos: {', '.join(sorted(found))}")
+        raise HostSelectionError("no host signal; give the host explicitly")
+    raise HostSelectionError(f"ambiguous host signals: {', '.join(sorted(found))}")
 
 
 def latest_ios_runtime(runtimes: list[dict]) -> dict:
     available = [r for r in runtimes if r.get("isAvailable") and r.get("platform") == "iOS"]
     if not available:
-        raise ValueError("nenhum runtime iOS disponível")
+        raise ValueError("no iOS runtime available")
     return max(available, key=lambda r: tuple(int(part) for part in re.findall(r"\d+", r.get("version", ""))))
 
 
 def device_type(device_types: list[dict], name: str) -> dict:
     found = next((d for d in device_types if d.get("name") == name and d.get("productFamily") == "iPhone"), None)
     if not found:
-        raise ValueError(f"tipo de simulador indisponível: {name}")
+        raise ValueError(f"simulator type unavailable: {name}")
     return found
 
 

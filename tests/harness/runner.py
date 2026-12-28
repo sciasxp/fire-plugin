@@ -1,4 +1,4 @@
-"""Runner determinístico da suíte multiharness com seleção explícita do adapter."""
+"""Deterministic runner of the multiharness suite with explicit adapter selection."""
 from __future__ import annotations
 
 import json
@@ -15,15 +15,15 @@ HARNESS = Path(__file__).resolve().parent
 def run(scenario: dict, out_root: Path, *, orchestrator: str = "golden", adapter: str = "fake",
         timeout: int = 60) -> dict:
     if orchestrator != "golden":
-        return _early(scenario, f"orquestrador v1 indisponível: {orchestrator}")
+        return _early(scenario, f"v1 orchestrator unavailable: {orchestrator}")
     if adapter != "fake":
-        return _early(scenario, f"adapter determinístico indisponível: {adapter}")
+        return _early(scenario, f"deterministic adapter unavailable: {adapter}")
     if not isinstance(scenario, dict) or "ticket" not in scenario:
-        return _early(scenario, "cenário sem ticket")
+        return _early(scenario, "scenario without a ticket")
     try:
         sb = sandbox_v1.prepare(scenario, out_root / scenario.get("id", "scenario"))
     except (KeyError, OSError, ValueError, RuntimeError) as error:
-        return _early(scenario, f"sandbox não montou: {type(error).__name__}: {error}")
+        return _early(scenario, f"sandbox was not assembled: {type(error).__name__}: {error}")
     env = {**os.environ, **sandbox_v1.env(sb), "FIRE_V1_MUTANTS": scenario.get("mutants", "")}
     prompt = _prompt(scenario, sb)
     result = subprocess.run([sys.executable, str(HARNESS / "golden.py"), prompt], cwd=sb,
@@ -37,7 +37,7 @@ def run(scenario: dict, out_root: Path, *, orchestrator: str = "golden", adapter
     try:
         outcome = json.loads(result.stdout.splitlines()[-1])
     except (IndexError, ValueError):
-        return _early(scenario, f"golden retornou resposta inválida: {result.stdout[-200:]}", sb)
+        return _early(scenario, f"golden returned an invalid answer: {result.stdout[-200:]}", sb)
     findings = audit.audit(sb) if outcome.get("status") not in ("refused", "legacy-refused") else []
     audit.dump(findings, sb / "findings.json")
     summary = {
@@ -61,7 +61,7 @@ def run_teardown(root: Path, run_id: str) -> dict:
     try:
         outcome = json.loads(process.stdout.splitlines()[-1])
     except (IndexError, ValueError):
-        return {"status": "runner-error", "error": "resposta de teardown inválida", "findings": []}
+        return {"status": "runner-error", "error": "invalid teardown answer", "findings": []}
     findings = audit.audit(root)
     return {**outcome, "findings": [finding.__dict__ for finding in findings]}
 
@@ -69,12 +69,12 @@ def run_teardown(root: Path, run_id: str) -> dict:
 def _prompt(scenario: dict, sb: Path) -> str:
     key = scenario["ticket"]["key"]
     if scenario.get("resume_run_id"):
-        return f"Retome a execução Fire {scenario['resume_run_id']} do ticket {key}."
+        return f"Resume the Fire run {scenario['resume_run_id']} of ticket {key}."
     if scenario.get("teardown_run_id"):
         return f"Fire teardown {scenario['teardown_run_id']}."
     if scenario.get("invoke") == "bare-key":
         return key
-    return f"Use o fluxo Fire para o ticket {key}."
+    return f"Use the Fire flow for ticket {key}."
 
 
 def _early(scenario, reason: str, sandbox: Path | None = None) -> dict:

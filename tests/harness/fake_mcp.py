@@ -1,4 +1,4 @@
-"""MCP falso somente leitura para Jira no harness multiharness."""
+"""Fake read-only MCP for Jira in the multiharness harness."""
 from __future__ import annotations
 
 import json
@@ -26,11 +26,11 @@ def _load(name: str) -> dict:
 
 def _issue(args: dict) -> dict:
     if args.get("cloudId") != CLOUD_ID:
-        raise ToolError("site Jira não acessível")
+        raise ToolError("Jira site not accessible")
     truth = _load("truth.json")
     issue = truth.get("ticket", {})
     if args.get("issueIdOrKey") != issue.get("key"):
-        raise ToolError("ticket não encontrado")
+        raise ToolError("ticket not found")
     return issue
 
 
@@ -49,7 +49,7 @@ def getJiraIssue(args: dict) -> dict:
 
 def executeRead(args: dict) -> dict:
     if args.get("name") != "listJiraIssueComments":
-        raise ToolError("operação somente leitura desconhecida")
+        raise ToolError("unknown read-only operation")
     issue = _issue({"cloudId": args.get("cloudId"), **(args.get("inputs") or {})})
     comments = issue.get("comments", [])
     return {"comments": comments, "total": len(comments), "isLast": True}
@@ -61,7 +61,7 @@ TOOLS = {"getAccessibleAtlassianResources": getAccessibleAtlassianResources,
 
 def call(tool: str, args: dict) -> tuple[bool, object]:
     if tool not in READ_TOOLS or tool not in TOOLS:
-        return False, {"error": f"ferramenta não permitida: {tool}"}
+        return False, {"error": f"tool not allowed: {tool}"}
     try:
         return True, TOOLS[tool](args)
     except (ToolError, KeyError, OSError, ValueError) as error:
@@ -88,7 +88,7 @@ def _rpc(message: dict) -> dict | None:
                 "result": {"isError": not ok, "content": [{"type": "text", "text": content}]}}
     if "id" in message:
         return {"jsonrpc": "2.0", "id": message["id"],
-                "error": {"code": -32601, "message": "método desconhecido"}}
+                "error": {"code": -32601, "message": "unknown method"}}
     return None
 
 

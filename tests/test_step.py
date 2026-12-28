@@ -1,4 +1,4 @@
-"""Wrapper por etapa do Fire (`scripts/step.py`): `open`, `worktree` e `build`."""
+"""Per-stage wrapper of Fire (`scripts/step.py`): `open`, `worktree` and `build`."""
 from __future__ import annotations
 import contextlib
 import io
@@ -37,11 +37,11 @@ class OpenTest(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.env = env_fake.install(self.tmp / "fake", username="qa-user")
         self.repo = self.tmp / "alvo"
-        self.other = self.tmp / "outro"
+        self.other = self.tmp / "other"
         for folder in (self.repo, self.other):
             folder.mkdir()
             subprocess.run(["git", "-C", str(folder), "init", "-q"], check=True)
-        self.profiles = self.tmp / "perfis"
+        self.profiles = self.tmp / "profiles"
         self.profiles.mkdir()
         text = re.sub(r"^- repository:.*$", f"- repository: {self.repo}", PROFILE.read_text(), flags=re.M)
         (self.profiles / "demo-uikit.md").write_text(text)
@@ -61,24 +61,24 @@ class OpenTest(unittest.TestCase):
             f"FIRE_WORKTREE_ROOT={Path(self.env['HOME']).resolve() / '.fire-worktrees'}"])
 
     def test_plugin_without_manifest_prints_hyphen(self):
-        with mock.patch.object(step, "MANIFEST", self.tmp / "ausente.json"):
+        with mock.patch.object(step, "MANIFEST", self.tmp / "missing.json"):
             self.assertEqual(step.plugin(), "plugin: -")
 
     def test_open_prints_the_sheet(self):
-        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", "https://exemplo/r.git"], check=True)
-        env = {**self.env, "FIRE_OUT": "~/saida", "FIRE_WORKTREE_ROOT": ""}
+        subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", "https://example/r.git"], check=True)
+        env = {**self.env, "FIRE_OUT": "~/output", "FIRE_WORKTREE_ROOT": ""}
         result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         home = Path(self.env["HOME"]).resolve()
         sheet, _, body = result.stdout.partition("--- profile ---\n")
         self.assertEqual(sheet.splitlines()[2:], [
-            f"roots: FIRE_OUT={home / 'saida'} FIRE_WORKTREE_ROOT={home / '.fire-worktrees'}",
+            f"roots: FIRE_OUT={home / 'output'} FIRE_WORKTREE_ROOT={home / '.fire-worktrees'}",
             PLUGIN,
             f"repository: {self.repo}",
             "trust: waived (profile outside the repository)",
-            "origin: https://exemplo/r.git"])
-        (self.tmp / "copia.md").write_text(body)
-        self.assertEqual(project.load(self.tmp / "copia.md"), project.load_profile(self.profiles / "demo-uikit.md"))
+            "origin: https://example/r.git"])
+        (self.tmp / "copy.md").write_text(body)
+        self.assertEqual(project.load(self.tmp / "copy.md"), project.load_profile(self.profiles / "demo-uikit.md"))
 
     def test_open_without_origin(self):
         result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles))
@@ -101,12 +101,12 @@ class OpenTest(unittest.TestCase):
         file = self.repo / ".fire" / "project.md"
         file.parent.mkdir()
         file.write_text("# Project x\n- profile: fire-project/1\n- name: x\n- base: main\n- test: t <a>\n"
-                           "- gate: make tudo\n- test_pattern: t\n- test_paths: t/*\n")
+                           "- gate: make all\n- test_pattern: t\n- test_paths: t/*\n")
         env = {**self.env, "FIRE_CONFIG": str(self.tmp / "config")}
         lines = self.open_run("--cwd", str(self.repo), env=env).stdout.splitlines()
         pending = next(l for l in lines if l.startswith("trust: pending "))
         self.assertEqual([l for l in lines if l.startswith("command: ")],
-                         ["command: test: t <a>", "command: gate: make tudo"])
+                         ["command: test: t <a>", "command: gate: make all"])
         subprocess.run([sys.executable, str(STEP.parent / "project.py"), "approve", str(file), "--hash",
                         pending.split()[-1]], env=env, check=True, capture_output=True)
         self.assertIn("trust: approved", self.open_run("--cwd", str(self.repo), env=env).stdout.splitlines())
@@ -120,7 +120,7 @@ class OpenTest(unittest.TestCase):
                 file.write_text(bad)
                 with self.assertRaises(step.Unavailable):
                     step.identity("linux", file)
-            for system, path in (("linux", self.tmp / "sem"), ("win32", file)):
+            for system, path in (("linux", self.tmp / "without"), ("win32", file)):
                 with self.assertRaises(step.Unavailable):
                     step.identity(system, path)
 
@@ -139,18 +139,18 @@ class OpenTest(unittest.TestCase):
 
     def test_unreadable_candidate_prints_hyphens(self):
         output = io.StringIO()
-        undefined = project.UndefinedSelection("mais de um perfil", ["demo-uikit", "sumido"])
+        undefined = project.UndefinedSelection("more than one profile", ["demo-uikit", "vanished"])
         with mock.patch.object(step, "identity", lambda: "macos:x:y"), \
                 mock.patch.object(step.project, "select", side_effect=undefined), contextlib.redirect_stdout(output):
             self.assertEqual(step._cli_open(self.repo, None, self.profiles), 2)
         lines = output.getvalue().splitlines()
-        self.assertEqual(lines[1], "candidates: demo-uikit;sumido")
-        self.assertEqual(lines[2:], [f"candidate: demo-uikit | {self.repo}", "candidate: sumido | -"])
+        self.assertEqual(lines[1], "candidates: demo-uikit;vanished")
+        self.assertEqual(lines[2:], [f"candidate: demo-uikit | {self.repo}", "candidate: vanished | -"])
 
     def test_unavailable_identity_exits_2_before_the_profile(self):
-        broken = self.tmp / "quebrado"
+        broken = self.tmp / "broken"
         broken.mkdir()
-        for command in ("ioreg", "id"):  # o Linux não usa o `ioreg`
+        for command in ("ioreg", "id"):  # Linux does not use `ioreg`
             (broken / command).write_text("#!/bin/sh\nexit 1\n")
             (broken / command).chmod(0o755)
         env = {**self.env, "PATH": f"{broken}:{self.env['PATH']}"}
@@ -162,7 +162,7 @@ class OpenTest(unittest.TestCase):
     def test_wrong_usage_exits_2_without_reason(self):
         result = self.open_run("--profiles", str(self.profiles))
         self.assertEqual(result.returncode, 2)
-        self.assertNotIn("reason:", result.stdout)  # o SKILL separa os casos de saída 2 pela linha reason:
+        self.assertNotIn("reason:", result.stdout)  # the SKILL separates the cases of exit 2 by the line reason:
         self.assertIn("--cwd", result.stderr)
 
 
@@ -220,7 +220,7 @@ def git(repo, *args):
 
 
 class WorktreeTest(unittest.TestCase):
-    SETUP_OK = 'printf ok > "{WORKTREE}/.preparo"'
+    SETUP_OK = 'printf ok > "{WORKTREE}/.setup"'
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -228,7 +228,7 @@ class WorktreeTest(unittest.TestCase):
         self.tmp = Path(tmp.name).resolve()
         self.repo = self.tmp / "repo"
         self.origin = self.tmp / "origin.git"
-        self.root = self.tmp / "raiz"
+        self.root = self.tmp / "root"
         self.run_dir = self.tmp / "run"
         for folder in (self.repo, self.root, self.run_dir):
             folder.mkdir()
@@ -236,7 +236,7 @@ class WorktreeTest(unittest.TestCase):
         subprocess.run(["git", "init", "-q", "-b", "main", str(self.repo)], check=True)
         (self.repo / "a.txt").write_text("a\n")
         git(self.repo, "add", "a.txt")
-        git(self.repo, "commit", "-q", "-m", "inicial")
+        git(self.repo, "commit", "-q", "-m", "initial")
         git(self.repo, "remote", "add", "origin", str(self.origin))
         git(self.repo, "push", "-q", "origin", "main")
         self.base = git(self.repo, "rev-parse", "HEAD")
@@ -287,7 +287,7 @@ class WorktreeTest(unittest.TestCase):
             self.replace_field(file, "branch", "feat/PROJ-1-x")
             self.replace_field(file, "worktree", str(self.wt))
         if without_proposed:
-            text = re.sub(r"(?m)^- (branch|worktree) proposta: .*\n", "", self.run_md())
+            text = re.sub(r"(?m)^- proposed (branch|worktree): .*\n", "", self.run_md())
             (self.run_dir / "run.md").write_text(text)
 
     def test_creates_the_worktree_at_the_base_sha_and_writes_manifest_and_inputs(self):
@@ -314,17 +314,17 @@ class WorktreeTest(unittest.TestCase):
 
         cases = {"local": (location, "collision: branch feat/PROJ-1-x (local)"),
                  "origin": (origin_ref, "collision: branch feat/PROJ-1-x (origin)"),
-                 "caminho": (path, f"collision: worktree {self.wt}")}
+                 "path": (path, f"collision: worktree {self.wt}")}
         for name, (prepares, expected_one) in cases.items():
-            with self.subTest(caso=name):
+            with self.subTest(case=name):
                 prepares()
                 code, lines, error = self.call()
                 self.assertEqual(code, 1, error)
                 self.assertEqual(lines, [expected_one])
-                self.assertIn("- worktree: -", self.run_md())  # run.md intacto
+                self.assertIn("- worktree: -", self.run_md())  # run.md intact
                 self.assertNotIn("- worktree: /", self.run_md())
                 self.assertFalse(self.inputs_dir.exists())
-                # desfaz o caso para o próximo
+                # undoes the case for the next one
                 if name == "local":
                     git(self.repo, "branch", "-q", "-D", "feat/PROJ-1-x")
                 elif name == "origin":
@@ -333,14 +333,14 @@ class WorktreeTest(unittest.TestCase):
                     self.wt.rmdir()
 
     def test_unreachable_remote_does_not_query_origin(self):
-        git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        git(self.repo, "remote", "set-url", "origin", str(self.tmp / "does-not-exist.git"))
         self.replace_field("run.md", "remote", "origin (unreachable)")
         code, lines, error = self.call()
         self.assertEqual(code, 0, error)
         self.assertTrue(self.wt.is_dir())
 
     def test_failing_ls_remote_with_origin_exits_2(self):
-        git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
+        git(self.repo, "remote", "set-url", "origin", str(self.tmp / "does-not-exist.git"))
         code, lines, error = self.call()
         self.assertEqual(code, 2)
         self.assertTrue(error.startswith("reason: "), error)
@@ -351,15 +351,15 @@ class WorktreeTest(unittest.TestCase):
         code, lines, error = self.call()
         self.assertEqual(code, 0, error)
         self.assertIn("setup: 0", lines)
-        self.assertTrue((self.wt / ".preparo").is_file())
+        self.assertTrue((self.wt / ".setup").is_file())
         self.assertRegex(self.run_md(), r"(?m)^- \S+ setup: 0$")
 
     def test_failing_setup_exits_1_with_the_first_error_line(self):
-        self.setup_text("echo quebrou >&2; exit 3")
+        self.setup_text("echo broke >&2; exit 3")
         code, lines, error = self.call()
         self.assertEqual(code, 1, error)
         self.assertIn("setup: 3", lines)
-        self.assertIn("error: quebrou", lines)
+        self.assertIn("error: broke", lines)
         self.assertRegex(self.run_md(), r"(?m)^- \S+ setup: 3$")
 
     def test_resume_does_not_recreate_and_only_redoes_a_nonzero_setup(self):
@@ -377,7 +377,7 @@ class WorktreeTest(unittest.TestCase):
 
     def test_resume_with_diverging_manifest_exits_1(self):
         self.assertEqual(self.call()[0], 0)
-        self.replace_field("environment.md", "branch", "feat/PROJ-1-outra")
+        self.replace_field("environment.md", "branch", "feat/PROJ-1-other")
         code, lines, error = self.call()
         self.assertEqual(code, 1, error)
         self.assertTrue(any(l.startswith("diverging manifest: branch") for l in lines), lines)
@@ -401,7 +401,7 @@ class WorktreeTest(unittest.TestCase):
         self.assertIn("- worktree: -", self.run_md())
 
     def test_setup_with_non_utf8_output_does_not_crash_the_step(self):
-        self.setup_text(r"printf '\377\376 fim\n'; exit 0")
+        self.setup_text(r"printf '\377\376 end\n'; exit 0")
         code, lines, error = self.call()
         self.assertEqual(code, 0, error)
         self.assertIn("setup: 0", lines)
@@ -409,14 +409,14 @@ class WorktreeTest(unittest.TestCase):
 
     def test_mixed_state_exits_2_with_reason(self):
         for name, (branch, worktree) in {"branch": ("feat/PROJ-1-x", "-"), "worktree": ("-", str(self.wt))}.items():
-            with self.subTest(preenchido=name):
+            with self.subTest(filled=name):
                 self.replace_field("run.md", "branch", branch)
                 self.replace_field("run.md", "worktree", worktree)
                 code, lines, error = self.call()
                 self.assertEqual(code, 2)
                 self.assertTrue(error.startswith("reason: "), error)
                 self.assertIn("mixed state", error)
-                self.assertFalse(self.wt.exists())  # nada criado
+                self.assertFalse(self.wt.exists())  # nothing created
 
     def test_proposed_worktree_already_on_the_proposed_branch_exits_2_without_adopting(self):
         git(self.repo, "worktree", "add", "-b", "feat/PROJ-1-x", str(self.wt), self.base)
@@ -425,7 +425,7 @@ class WorktreeTest(unittest.TestCase):
         self.assertTrue(error.startswith("reason: "), error)
         self.assertIn("record branch and worktree", error)
         self.assertIn("- worktree: -", self.run_md())
-        self.assertIn("- worktree: -", self.environment_md())  # nada adotado
+        self.assertIn("- worktree: -", self.environment_md())  # nothing adopted
 
     def test_resume_without_proposed_fields_creates_inputs_and_runs_the_setup(self):
         self.record_existing_worktree(without_proposed=True)
@@ -455,7 +455,7 @@ class WorktreeTest(unittest.TestCase):
             self.assertEqual(findings(), ["M20"])
 
     def tearDown_worktree(self):
-        """Volta o run_dir ao estado de worktree ainda não criada."""
+        """Returns the run_dir to the state of a worktree not created yet."""
         git(self.repo, "worktree", "remove", "--force", str(self.wt))
         git(self.repo, "branch", "-q", "-D", "feat/PROJ-1-x")
         for file in ("run.md", "environment.md"):
@@ -489,7 +489,7 @@ class StepBase(BuildBase):
         return code, output.getvalue().splitlines()
 
     def without_rounds_main(self):
-        return mock.patch.object(rounds, "main", side_effect=AssertionError("rodada.main de novo"))
+        return mock.patch.object(rounds, "main", side_effect=AssertionError("round.main again"))
 
     @property
     def run_md(self) -> str:
@@ -503,7 +503,7 @@ class StepBase(BuildBase):
         return self.run_dir / self.EVIDENCE
 
     def accept(self) -> str:
-        """Entrega aceita pelo `build`; devolve o commit (o `HEAD`)."""
+        """Delivery accepted by `build`; returns the commit (the `HEAD`)."""
         head = self.delivery()
         self.assertEqual(self.stage("build")[0], 0, self.error)
         return head
@@ -512,7 +512,7 @@ class StepBase(BuildBase):
         return re.search(rf"(?m)^- {name}: (.*)$", self.run_md)[1]
 
     def in_review(self, gate: str | None = None, platform: str | None = None) -> str:
-        """Entrega aceita, validada pelo QA e em `phase: review`; devolve o commit validado (o `HEAD`)."""
+        """Delivery accepted, validated by QA and in `phase: review`; returns the validated commit (the `HEAD`)."""
         head = self.accept()
         if gate:
             self.project_name(gate, platform)
@@ -559,14 +559,14 @@ class BuildStepTest(StepBase):
         self.make_commit({"Sources/A.swift": "let a = 3\n"})
         with self.without_rounds_main():
             code, lines = self.stage("build")
-        self.assertEqual(code, 2)  # nunca 1, que a etapa 4 leva ao retry
+        self.assertEqual(code, 2)  # never 1, which stage 4 takes to the retry
         self.assertTrue(self.error.startswith("reason: HEAD "), self.error)
         self.assertIn("differs from the commit", self.error)
         self.assertEqual(lines, ["build r01: rounds.py 0 (already recorded)"])
 
     def test_reask_repeats_the_accepted_retry_report(self):
         head = self.delivery(commit="0" * 40)
-        self.assertEqual(self.stage("build")[0], 1)  # o rounds.py build recusa: sem nota
+        self.assertEqual(self.stage("build")[0], 1)  # rounds.py build refuses: without a note
         self.report(head, name="round-01-build-retry.md")
         code, lines = self.stage("build", "--report", "round-01-build-retry.md")
         self.assertEqual(code, 0, self.error)
@@ -574,7 +574,7 @@ class BuildStepTest(StepBase):
         with self.without_rounds_main():
             code, lines = self.stage("build", "--report", "round-01-build-retry.md")
             self.assertEqual(code, 0, self.error)
-            code, _ = self.stage("build")  # lê o round-01-build.md recusado: commit diferente do HEAD
+            code, _ = self.stage("build")  # reads the refused round-01-build.md: commit different from HEAD
         self.assertEqual(code, 2)
         self.assertTrue(self.error.startswith("reason: HEAD "), self.error)
 
@@ -591,7 +591,7 @@ class BuildStepTest(StepBase):
     def test_report_with_another_name_exits_2(self):
         self.accept()
         with self.without_rounds_main():
-            code, _ = self.stage("build", "--report", "outro.md")
+            code, _ = self.stage("build", "--report", "other.md")
         self.assertEqual(code, 2)
         self.assertTrue(self.error.startswith("reason: "), self.error)
         self.assertIn("round-01-build.md", self.error)
@@ -607,7 +607,7 @@ class BuildStepTest(StepBase):
 
     def test_invalid_project_exits_2_with_reason(self):
         self.delivery()
-        (self.run_dir / "project.md").write_text("isto não é um campo\n")
+        (self.run_dir / "project.md").write_text("this is not a field\n")
         code, lines = self.stage("build")
         self.assertEqual((code, lines), (2, []))
         self.assertTrue(self.error.startswith("reason: invalid project.md"), self.error)
@@ -628,7 +628,7 @@ class GateStepTest(StepBase):
         code, lines = self.stage("gate", *extra)
         self.assertEqual((code, lines), (2, []))
         self.assertTrue(self.error.startswith(f"reason: {reason}"), self.error)
-        self.assertEqual(self.notes("gate r01"), notes)  # o comando não rodou
+        self.assertEqual(self.notes("gate r01"), notes)  # the command did not run
 
     def test_gate_outside_the_review_exits_2(self):
         self.in_review()
@@ -648,7 +648,7 @@ class GateStepTest(StepBase):
 
     def test_gate_with_dirty_worktree_exits_2_before_running(self):
         self.in_review()
-        (self.wt / "sujeira").write_text("x")
+        (self.wt / "dirt").write_text("x")
         self.assert_refused("dirty worktree before the gate: ")
 
     def test_gate_repeated_on_the_same_head_does_not_rerun(self):
@@ -659,7 +659,7 @@ class GateStepTest(StepBase):
         self.assertEqual(self.notes("gate r01"), 1)
 
     def test_gate_rerun_runs_again_on_the_same_head(self):
-        mark = self.run_dir / "instavel"
+        mark = self.run_dir / "unstable"
         self.in_review(f"test -e {mark} || {{ touch {mark}; exit 4; }}")
         self.assertIn("gate r01: 4", self.stage("gate")[1])
         self.assertIn("gate r01: 4 (already recorded)", self.stage("gate")[1])
@@ -703,13 +703,13 @@ class GateStepTest(StepBase):
     def test_fix_requires_a_new_commit_descending_from_the_validated_one(self):
         self.in_review()
         self.assert_refused("fix without a new commit", "--fix")
-        self.git(self.wt, "commit", "-q", "--amend", "-m", "reescrito")
+        self.git(self.wt, "commit", "-q", "--amend", "-m", "rewritten")
         self.assert_refused("HEAD ", "--fix")
 
     def test_resumed_fix_completes_the_field_without_running_the_gate(self):
         self.in_review()
         new = self.fix_one()
-        with mock.patch.object(step, "write_fields", side_effect=OSError("queda")):
+        with mock.patch.object(step, "write_fields", side_effect=OSError("crash")):
             self.assertEqual(self.stage("gate", "--fix")[0], 2)
         code, lines = self.stage("gate", "--fix")
         self.assertEqual(code, 0, self.error)
@@ -718,7 +718,7 @@ class GateStepTest(StepBase):
         self.assertEqual(self.field("last validated commit"), new)
 
     def test_red_gate_quick_fix_review_and_submission_cycle(self):
-        """Os scripts reais, do gate vermelho ao handoff, sem rodada nem QA a mais."""
+        """The real scripts, from the red gate to the handoff, without an extra round or QA."""
         import assemble
         validated = self.in_review("grep -q 'a = 3' Sources/A.swift")
         run = self.run_dir / "run.md"
@@ -734,7 +734,7 @@ class GateStepTest(StepBase):
         revisor = assemble.assemble_request(self.run_dir, "Reviewer").read_text()
         self.assertIn(f"commit: {new}\n", revisor)
         self.assertIn(f"`{validated}..{new}`", revisor)
-        cause = self.run_dir / "gate-r01-fix-1.md"  # sobrevive ao teardown de `<insumos>`
+        cause = self.run_dir / "gate-r01-fix-1.md"  # survives the teardown of `<inputs>`
         self.assertIn("cause: lint", cause.read_text())
         self.assertIn(f"`{cause}`", revisor)
         self.assertEqual(self.run_script("submit")[0], 1)
@@ -787,8 +787,8 @@ class GateStepTest(StepBase):
     def test_evidence_from_another_sha_reruns_the_gate(self):
         head = self.in_review()
         self.assertEqual(self.stage("gate")[0], 0, self.error)
-        linhas_log = self.evidence.read_text().splitlines(keepends=True)
-        self.evidence.write_text("".join([f"commit: {'0' * 40}\n", *linhas_log[1:]]))
+        log_lines = self.evidence.read_text().splitlines(keepends=True)
+        self.evidence.write_text("".join([f"commit: {'0' * 40}\n", *log_lines[1:]]))
         self.assertEqual(self.stage("gate")[1][0], "gate r01: 0")
         self.assertEqual(self.evidence.read_text().splitlines()[0], f"commit: {head}")
         self.assertEqual(self.notes("gate r01"), 2)
@@ -827,19 +827,19 @@ class GateStepTest(StepBase):
         self.assertTrue(self.evidence.is_file())
 
     def test_gate_with_nonzero_code_exits_0_and_records(self):
-        self.in_review("sh -c 'echo falhou; exit 4'")
+        self.in_review("sh -c 'echo failed; exit 4'")
         code, lines = self.stage("gate")
         self.assertEqual(code, 0, self.error)
         self.assertIn("gate r01: 4", lines)
         self.assertRegex(self.run_md, r"(?m)^- \S+ gate r01: 4$")
-        self.assertIn("falhou", self.evidence.read_text())
+        self.assertIn("failed", self.evidence.read_text())
 
     def test_gate_that_dirties_the_worktree_exits_2_with_the_note_written(self):
-        self.in_review("touch sujeira")
+        self.in_review("touch dirt")
         code, lines = self.stage("gate")
         self.assertEqual(code, 2)
         self.assertTrue(self.error.startswith("reason: worktree changed by the gate: status: "), self.error)
-        self.assertIn("sujeira", self.error)
+        self.assertIn("dirt", self.error)
         self.assertNotIn("gate r01: 0", lines)
         self.assertRegex(self.run_md, r"(?m)^- \S+ gate r01: 0$")
 
@@ -848,17 +848,17 @@ class GateStepTest(StepBase):
         workspace = f"{self.wt}/x.xcodeproj"
         (self.run_dir / "environment.md").write_text(
             f"- worktree: {self.wt}\n- deriveddata: WorkspacePath={workspace}\n- teardown: pending\n")
-        teste = _derived(root, "dono", workspace) / "Logs" / "Test"
+        test_target = _derived(root, "owner", workspace) / "Logs" / "Test"
         xcrun = _fake_xcrun(root, 'printf \'{"result":"Passed"}\'')
         for target, value in (("DERIVED_DATA", root), ("XCRUN", xcrun)):
             patch = mock.patch.object(artifacts, target, value)
             patch.start()
             self.addCleanup(patch.stop)
-        return teste
+        return test_target
 
     def test_copies_the_gate_xcresult(self):
-        teste = self.with_derived_data()
-        self.in_review(f"mkdir {teste}/novo.xcresult")
+        test_target = self.with_derived_data()
+        self.in_review(f"mkdir {test_target}/new.xcresult")
         code, lines = self.stage("gate")
         self.assertEqual(code, 0, self.error)
         copied = self.run_dir / "evidence" / "r01-gate-xcresult-1.json"
@@ -867,14 +867,14 @@ class GateStepTest(StepBase):
         self.assertLess(lines.index(f"artifacts: {copied.absolute()}"), lines.index("gate r01: 0"))
 
     def test_gate_that_dirties_still_copies_the_artifacts(self):
-        teste = self.with_derived_data()
-        self.in_review(f"mkdir {teste}/novo.xcresult && touch sujeira")
+        test_target = self.with_derived_data()
+        self.in_review(f"mkdir {test_target}/new.xcresult && touch dirt")
         self.assertEqual(self.stage("gate")[0], 2)
         self.assertTrue((self.run_dir / "evidence" / "r01-gate-xcresult-1.json").is_file())
 
     def test_failing_xcrun_does_not_change_the_exit(self):
-        teste = self.with_derived_data()
-        self.in_review(f"mkdir {teste}/novo.xcresult")
+        test_target = self.with_derived_data()
+        self.in_review(f"mkdir {test_target}/new.xcresult")
         with mock.patch.object(artifacts, "XCRUN", _fake_xcrun(Path(tempfile.mkdtemp()), "exit 1")):
             code, lines = self.stage("gate")
         self.assertEqual(code, 0, self.error)
@@ -884,7 +884,7 @@ class GateStepTest(StepBase):
         self.with_derived_data()
         old = self.run_dir / "evidence" / "r01-gate-xcresult-9.json"
         old.parent.mkdir(parents=True, exist_ok=True)
-        old.write_text("velho")
+        old.write_text("old")
         self.in_review()
         code, lines = self.stage("gate")
         self.assertEqual(code, 0, self.error)
@@ -899,13 +899,13 @@ class GateStepTest(StepBase):
         self.assertRegex(self.run_md, r"(?m)^- \S+ gate r01: 0$")
 
     def test_second_call_with_dirty_worktree_exits_2(self):
-        self.in_review("touch sujeira")
+        self.in_review("touch dirt")
         self.assertEqual(self.stage("gate")[0], 2)
         self.error = ""
         code, lines = self.stage("gate")
         self.assertEqual(code, 2)
         self.assertTrue(self.error.startswith("reason: dirty worktree before the gate: "), self.error)
-        self.assertIn("sujeira", self.error)
+        self.assertIn("dirt", self.error)
         self.assertNotIn("gate r01: 0 (already recorded)", lines)
 
 
@@ -953,10 +953,10 @@ class ArtifactsTest(unittest.TestCase):
         return artifacts.copy_artifacts(self.run_dir, self.evidence, "01", self.START)
 
     def test_copies_only_the_new_xcresult_of_the_worktree(self):
-        owner = _derived(self.root, "dono", self.workspace)
+        owner = _derived(self.root, "owner", self.workspace)
         self.xcresult(owner, "a.xcresult", self.START - 10)
         new = self.xcresult(owner, "b.xcresult", self.START + 10)
-        other = _derived(self.root, "outro", self.workspace.replace("/wt/", "/wt-2/"))
+        other = _derived(self.root, "other", self.workspace.replace("/wt/", "/wt-2/"))
         self.xcresult(other, "c.xcresult", self.START + 20)
         destination = self.evidence / "r01-gate-xcresult-1.json"
         self.assertEqual(self.copy_artifacts(), f"artifacts: {destination}")
@@ -964,7 +964,7 @@ class ArtifactsTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.evidence.iterdir()), ["r01-gate-xcresult-1.json"])
 
     def test_several_xcresults_in_date_order(self):
-        owner = _derived(self.root, "dono", self.workspace)
+        owner = _derived(self.root, "owner", self.workspace)
         second = self.xcresult(owner, "a.xcresult", self.START + 20)
         first = self.xcresult(owner, "b.xcresult", self.START + 10)
         self.copy_artifacts()
@@ -975,13 +975,13 @@ class ArtifactsTest(unittest.TestCase):
         self.assertEqual(self.copy_artifacts(), "artifacts: none")
 
     def test_without_new_xcresult_prints_none(self):
-        self.xcresult(_derived(self.root, "dono", self.workspace), "a.xcresult", self.START - 1)
+        self.xcresult(_derived(self.root, "owner", self.workspace), "a.xcresult", self.START - 1)
         self.assertEqual(self.copy_artifacts(), "artifacts: none")
 
     def test_unreadable_info_plist_is_ignored(self):
-        (self.root / "lixo").mkdir(parents=True)
-        (self.root / "lixo" / "info.plist").write_bytes(b"\x00nao e plist")
-        owner = _derived(self.root, "dono", self.workspace, binary=False)
+        (self.root / "junk").mkdir(parents=True)
+        (self.root / "junk" / "info.plist").write_bytes(b"\x00nao e plist")
+        owner = _derived(self.root, "owner", self.workspace, binary=False)
         self.xcresult(owner, "b.xcresult", self.START + 1)
         self.assertEqual(self.copy_artifacts(), f"artifacts: {self.evidence / 'r01-gate-xcresult-1.json'}")
 
@@ -992,24 +992,24 @@ class ArtifactsTest(unittest.TestCase):
         (self.root / "list").mkdir()
         with (self.root / "list" / "info.plist").open("wb") as output:
             plistlib.dump(["x"], output)
-        self.xcresult(_derived(self.root, "dono", self.workspace, binary=False), "b.xcresult", self.START + 1)
+        self.xcresult(_derived(self.root, "owner", self.workspace, binary=False), "b.xcresult", self.START + 1)
         self.assertEqual(self.copy_artifacts(), f"artifacts: {self.evidence / 'r01-gate-xcresult-1.json'}")
 
     def test_xcrun_with_non_utf8_output_warns(self):
-        self.xcresult(_derived(self.root, "dono", self.workspace), "b.xcresult", self.START + 1)
+        self.xcresult(_derived(self.root, "owner", self.workspace), "b.xcresult", self.START + 1)
         with mock.patch.object(artifacts, "XCRUN", _fake_xcrun(self.tmp, "printf '\\377\\376'")):
             self.assertTrue(self.copy_artifacts().startswith("artifacts: failed: "))
         self.assertEqual(list(self.evidence.iterdir()), [])
 
     def test_failing_xcrun_warns_without_leaving_json(self):
-        self.xcresult(_derived(self.root, "dono", self.workspace), "b.xcresult", self.START + 1)
-        for xcrun in (_fake_xcrun(self.tmp, "echo quebrou >&2; exit 1"), str(self.tmp / "nao-existe")):
+        self.xcresult(_derived(self.root, "owner", self.workspace), "b.xcresult", self.START + 1)
+        for xcrun in (_fake_xcrun(self.tmp, "echo broke >&2; exit 1"), str(self.tmp / "does-not-exist")):
             with self.subTest(xcrun=xcrun), mock.patch.object(artifacts, "XCRUN", xcrun):
                 self.assertTrue(self.copy_artifacts().startswith("artifacts: failed: "))
                 self.assertEqual(list(self.evidence.iterdir()), [])
 
     def test_failure_in_a_single_line(self):
-        self.xcresult(_derived(self.root, "dono", self.workspace), "b.xcresult", self.START + 1)
+        self.xcresult(_derived(self.root, "owner", self.workspace), "b.xcresult", self.START + 1)
         with mock.patch.object(artifacts, "XCRUN", _fake_xcrun(self.tmp, "printf 'Error: x\\nUsage: y\\n' >&2; exit 64")):
             line = self.copy_artifacts()
         self.assertTrue(line.startswith("artifacts: failed: "), line)
@@ -1017,7 +1017,7 @@ class ArtifactsTest(unittest.TestCase):
         self.assertIn("Usage: y", line)
 
     def test_deriveddata_with_backticks_or_trailing_slash(self):
-        self.xcresult(_derived(self.root, "dono", self.workspace), "b.xcresult", self.START + 1)
+        self.xcresult(_derived(self.root, "owner", self.workspace), "b.xcresult", self.START + 1)
         for value in (f"`WorkspacePath={self.workspace}/`", f"WorkspacePath={self.workspace}/"):
             with self.subTest(value=value):
                 (self.run_dir / "environment.md").write_text(f"- deriveddata: {value}\n- teardown: pending\n")
@@ -1044,7 +1044,7 @@ class WriteFieldsTest(unittest.TestCase):
         run_dir = Path(tempfile.mkdtemp())
         run = run_dir / "run.md"
         run.write_text("- phase: a\n- next action: b\n\n## Notes\n- x\n")
-        (run_dir / "run.md.tmp").write_text("NÃO TOCAR")
+        (run_dir / "run.md.tmp").write_text("DO NOT TOUCH")
         locks = []
         real = fcntl.flock
         def peek(file, mode):
@@ -1054,7 +1054,7 @@ class WriteFieldsTest(unittest.TestCase):
             step.write_fields(run, {"phase": "c"})
         self.assertIn(".record.lock", locks)
         self.assertIn("- phase: c\n", run.read_text())
-        self.assertEqual((run_dir / "run.md.tmp").read_text(), "NÃO TOCAR")
+        self.assertEqual((run_dir / "run.md.tmp").read_text(), "DO NOT TOUCH")
 
 
 if __name__ == "__main__":

@@ -22,7 +22,7 @@ def write_state(state: dict) -> None:
 
 
 def _resolve(value: str, items: list[dict], keys: tuple[str, ...]) -> str:
-    """Aceita identificador, nome ou versão (como o simctl real); devolve o identificador ou o valor original."""
+    """Accepts an identifier, name or version (like the real simctl); returns the identifier or the original value."""
     for item in items:
         if value in {str(item.get(k)) for k in keys} or value.replace(" ", "") in {
                 f"{item.get('platform', '')}{item.get('version', '')}", f"{item.get('platform', '')}-{item.get('version', '')}"}:
@@ -85,8 +85,8 @@ def main(args: list[str]) -> int:
         print("Usage: simctl create <name> <device type id> [<runtime id>]", file=sys.stderr)
         return 2
     if args[:1] == ["create"]:
-        # Como o simctl real: o 3º argumento é o tipo e o 4º o runtime; argumentos extras (nome sem aspas)
-        # deixam o tipo inválido em vez de virar comando desconhecido.
+        # Like the real simctl: the 3rd argument is the type and the 4th the runtime; extra arguments (unquoted name)
+        # make the type invalid instead of becoming an unknown command.
         name, device_type = args[1], args[2]
         state = read_state()
         available = [r for r in state["runtimes"] if r.get("isAvailable")]

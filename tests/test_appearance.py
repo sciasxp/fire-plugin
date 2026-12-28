@@ -1,4 +1,4 @@
-"""Aceite visual (`scripts/appearance.py`): conferência do contrato, medidas e calibração com o PROJ-201 e o
+"""Visual acceptance (`scripts/appearance.py`): contract check, measurements and calibration with PROJ-201 and
 PROJ-202."""
 from __future__ import annotations
 
@@ -17,9 +17,9 @@ sys.path.insert(0, str(SCRIPTS))
 import appearance  # noqa: E402
 
 CALIBRATION = Path(__file__).resolve().parent / "fixtures/appearance/proj-201"
-VISTAS = Path(__file__).resolve().parent / "fixtures/appearance/proj-202"
+VIEWS = Path(__file__).resolve().parent / "fixtures/appearance/proj-202"
 COMMIT = "a" * 40
-# Linha `free` que põe o painel, e com ele os descendentes, no escopo das checagens de integridade.
+# `free` line that puts the panel, and its descendants with it, in the scope of the integrity checks.
 SCOPE = "| all | painel | width | free | - | t |"
 
 CONTRACT = """# Contract X r1
@@ -42,7 +42,7 @@ def contract(lines: list[str], variants: str = "-", gaps: str = "") -> str:
 
 
 def with_view(text: str) -> str:
-    """Põe a coluna `view` na frente do cabeçalho da tabela; as linhas passam a trazer a vista na 1ª célula."""
+    """Puts the `view` column at the front of the table header; the rows then carry the view in the 1st cell."""
     return text.replace("| mode |", "| view | mode |", 1).replace("| --- |", "| --- | --- |", 1)
 
 
@@ -78,8 +78,8 @@ class Base(unittest.TestCase):
 
 
 class Calibration(Base):
-    """O validador reprova a sobra inferior nas rodadas 01 e 02, aprova o que o QA aprovou e não reprova nada
-    pela diferença de largura entre o protótipo (370 pt) e o simulador (402 pt)."""
+    """The validator rejects the bottom overhang in rounds 01 and 02, approves what QA approved and rejects nothing
+    because of the width difference between the prototype (370 pt) and the simulator (402 pt)."""
 
     def test_rewritten_contract_passes_the_check(self):
         problems, capture = appearance.check_contract((CALIBRATION / "contract.md").read_text(encoding="utf-8"),
@@ -114,21 +114,21 @@ class Calibration(Base):
 
 
 class ViewCalibration(Base):
-    """PROJ-202 (4 sheets, iOS; `~/.fire-out/PROJ-202/20261128T123450Z`): a tabela `Appearance` do contract-r5 e
-    do contract-r14, recortada com a coluna `view` pelo bloco de cada sheet, e as medidas das rodadas 01 e 05, com
-    `view` pelo sufixo do nome do arquivo. Sem `view`, cada linha era cobrada nos arquivos das outras sheets:
-    203 "sem medida" dos 216 problemas da r01 e 180 dos 182 da r05."""
+    """PROJ-202 (4 sheets, iOS; `~/.fire-out/PROJ-202/20261128T123450Z`): the `Appearance` table of contract-r5 and
+    of contract-r14, cut with the `view` column by the block of each sheet, and the measurements of rounds 01 and 05, with
+    `view` from the suffix of the file name. Without `view`, each row was judged in the files of the other sheets:
+    203 "not measured" of the 216 problems of r01 and 180 of the 182 of r05."""
 
     NOT_MEASURED = re.compile(r"^(?P<file>\S+)\.json: line \d+ \([^|]+ \| (?P<element>[^|]+) \| [^)]*\): not measured")
 
     def evaluate_round(self, contract: str, round_nn: str) -> list[str]:
-        text = (VISTAS / contract).read_text(encoding="utf-8")
-        return appearance.evaluate(text, sorted(VISTAS.glob(f"{round_nn}-measurements-*.json")))
+        text = (VIEWS / contract).read_text(encoding="utf-8")
+        return appearance.evaluate(text, sorted(VIEWS.glob(f"{round_nn}-measurements-*.json")))
 
     def crossed(self, contract: str, problems: list[str]) -> list[str]:
-        """Problemas "sem medida" num arquivo de vista diferente da vista da linha."""
+        """"Not measured" problems in a file whose view differs from the view of the row."""
         element_view: dict[str, str] = {}
-        for line in (VISTAS / contract).read_text(encoding="utf-8").splitlines()[5:]:
+        for line in (VIEWS / contract).read_text(encoding="utf-8").splitlines()[5:]:
             if line.startswith("|"):
                 parts = [c.strip() for c in line.strip("|").split("|")]
                 element_view.setdefault(parts[2].strip('"'), parts[0])
@@ -150,9 +150,9 @@ class ViewCalibration(Base):
         self.assertEqual(self.crossed("contract-r5.md", problems), [])
 
     def test_r05_without_touch_target_and_with_typography_measured(self):
-        """Com a E19 como `minimum target` 42 no vidro, o alvo de 42,2 pt de "Pesquisar" e "Endereço" passa. A
-        `typography`, que o contract-r6 pôs no lugar de `font`, volta a ser medida: duas linhas com valor ilegível
-        e duas sem medida nos 4 arquivos da Prioridade, porque o QA não gravou fonte."""
+        """With E19 as a `minimum target` of 42 on glass, the 42.2 pt target of "Pesquisar" and "Endereço" passes. The
+        `typography`, which contract-r6 put in place of `font`, is measured again: two rows with an unreadable value
+        and two not measured in the 4 Prioridade files, because QA did not write the source."""
         problems = self.evaluate_round("contract-r14.md", "r05")
         kinds = sorted((re.search(r"\| ([^|]+) \| typography\)", p)[1],
                         "unreadable" if "unreadable value" in p else "not measured" if "not measured" in p else p)
@@ -162,10 +162,10 @@ class ViewCalibration(Base):
         self.assertEqual(self.crossed("contract-r14.md", problems), [])
 
     def test_r02_to_r04_fail_only_touch_target_and_typography_without_source(self):
-        """Contrato vigente da rodada (r8 na r02, r11 na r03 e na r04; o QA não gravava `view` nem `source`: a `view`
-        veio do sufixo do arquivo). Sem `minimum target` nesses contratos, o alvo de 42,2 pt de "Endereço" e "Pesquisar"
-        reprova; a `typography`, lida como `font`, dá 2 valores ilegíveis e 8 sem medida. São 12 problemas por rodada,
-        os mesmos nas três, sem nenhum "sem medida" cruzado entre sheets."""
+        """Contract in force in the round (r8 in r02, r11 in r03 and r04; QA did not write `view` or `source`: the `view`
+        came from the file suffix). Without `minimum target` in those contracts, the 42.2 pt target of "Endereço" and "Pesquisar"
+        fails; the `typography`, read as `font`, gives 2 unreadable values and 8 not measured. That is 12 problems per round,
+        the same in all three, with no "not measured" crossed between sheets."""
         for contract, round_nn in (("contract-r8.md", "r02"), ("contract-r11.md", "r03"), ("contract-r11.md", "r04")):
             problems = self.evaluate_round(contract, round_nn)
             target = sorted(p.split(": integrity: ")[1].split(":")[0] for p in problems if ": integrity: " in p)
@@ -269,12 +269,12 @@ class Evaluate(Base):
         self.assertEqual(self.evaluate(lines), [])
 
     def test_space_to_uses_the_axis_without_overlap(self):
-        """PROJ-307 r08: atualizar de 44 pt no canto, acima do campo de busca da largura da tela, a 11 pt dele."""
+        """PROJ-307 r08: refresh of 44 pt in the corner, above the search field as wide as the screen, 11 pt from it."""
         data = measurements()
         data["elements"]["atualizar"] = {"frame": [342, 62, 44, 44], "role": "control"}
         data["elements"]["campo"] = {"frame": [16, 117, 370, 44], "role": "control"}
         self.assertEqual(self.evaluate(["| all | atualizar | space to campo | fixed | 11 ±3 | t |"], data), [])
-        data["elements"]["campo"]["frame"] = [16, 107, 370, 44]  # encostado, como nos prints do ajuste
+        data["elements"]["campo"]["frame"] = [16, 107, 370, 44]  # flush, as in the screenshots of the adjustment
         self.assertIn("measured 1.0, expected 11.0",
                       self.evaluate(["| all | atualizar | space to campo | fixed | 11 ±3 | t |"], data)[0])
 
@@ -307,8 +307,8 @@ class Evaluate(Base):
         data = measurements()
         elements = data["elements"]
         elements["título"]["truncated"] = True
-        elements["B"]["frame"] = [16, 500, 368, 30]  # sobre A e alvo menor que 44
-        elements["C"] = {"frame": [16, 780, 100, 10], "role": "image", "parent": "painel"}  # na área insegura
+        elements["B"]["frame"] = [16, 500, 368, 30]  # over A and target smaller than 44
+        elements["C"] = {"frame": [16, 780, 100, 10], "role": "image", "parent": "painel"}  # in the unsafe area
         elements["grabber"] = {"frame": [180, 402, 40, 5], "role": "system"}
         problems = self.evaluate([SCOPE], data)
         self.assertEqual(len(problems), 4, problems)
@@ -317,11 +317,11 @@ class Evaluate(Base):
             self.assertIn(excerpt, text)
 
     def test_extended_touch_area_is_not_overlap(self):
-        """Sonda Android: o rótulo acima de uma linha clicável do Compose cruza 3,8 dp da área de toque de 48 dp."""
+        """Android probe: the label above a clickable Compose row crosses 3.8 dp of the 48 dp touch area."""
         data = measurements()
-        data["elements"]["título"]["frame"] = [16, 420, 100, 43.8]  # até 463,8; A começa em 460
+        data["elements"]["título"]["frame"] = [16, 420, 100, 43.8]  # up to 463.8; A starts at 460
         self.assertEqual(self.evaluate([SCOPE], data), [])
-        data["elements"]["título"]["frame"] = [16, 420, 100, 45]  # 5 de profundidade
+        data["elements"]["título"]["frame"] = [16, 420, 100, 45]  # 5 of depth
         self.assertIn("título overlaps A", self.evaluate([SCOPE], data)[0])
 
     def test_text_without_truncated(self):
@@ -368,23 +368,23 @@ class Evaluate(Base):
         self.assertTrue(problems[0].startswith("m1.json: ") and "minimum 44.0" in problems[0], problems)
 
     def test_integrity_only_in_the_table_scope(self):
-        """PROJ-308: rótulo truncado da navegação inferior, fora do que o ticket muda, não reprova."""
+        """PROJ-308: truncated label of the bottom navigation, outside what the ticket changes, does not fail."""
         data = measurements()
         data["elements"]["aba"] = {"frame": [0, 740, 100, 20], "role": "text", "truncated": True}
         data["elements"]["botão pequeno"] = {"frame": [300, 60, 24, 24], "role": "control"}
         self.assertEqual(self.evaluate(["| all | A | height | fixed | 50 | t |"], data), [])
         self.assertEqual(self.evaluate([], data), [])
-        data["elements"]["aba"]["frame"] = [16, 470, 100, 20]  # agora sobre A, que está no escopo
+        data["elements"]["aba"]["frame"] = [16, 470, 100, 20]  # now over A, which is in scope
         self.assertIn("A overlaps aba", self.evaluate(["| all | A | height | fixed | 50 | t |"], data)[0])
 
     def test_name_and_variant_ignore_accents_and_case(self):
-        """PROJ-307: o contrato declara `padrão` e o QA grava `padrao`."""
+        """PROJ-307: the contract declares `padrão` and QA writes `padrao`."""
         data = measurements(variant={"font": "padrao", "mode": "Vidro"})
         self.assertEqual(self.evaluate(["| vidro | titulo | height | fixed | 20 | t |"], data,
                                       variants="mode: vidro; font: padrão"), [])
 
     def test_group_row_applies_to_each_member(self):
-        """PROJ-307: a tabela escreve `botão de ícone` para todos os botões de ícone da barra."""
+        """PROJ-307: the table writes `botão de ícone` for all the icon buttons of the bar."""
         data = measurements()
         data["elements"]["A"]["group"] = data["elements"]["B"]["group"] = "botão de ícone"
         data["elements"]["B"]["frame"] = [16, 526, 368, 40]
@@ -436,7 +436,7 @@ class Evaluate(Base):
         self.assertEqual(len(problems), 2, problems)
 
     def test_table_without_view_applies_to_every_file(self):
-        """Compatibilidade: contrato de uma tela só, sem a coluna `view`, cobra a linha em todo arquivo do modo."""
+        """Compatibility: a contract with a single screen, without the `view` column, judges the row in every file of the mode."""
         problems = self.evaluate_views(["| all | A | height | fixed | 50 | t |"],
                                         [measurements(view="a"), self.without_a("b")], view=False)
         self.assertEqual(len(problems), 1, problems)
@@ -444,7 +444,7 @@ class Evaluate(Base):
 
     def test_wrong_format_is_usage_error(self):
         with self.assertRaises(appearance.Usage):
-            self.evaluate([], measurements(format="outro"))
+            self.evaluate([], measurements(format="other"))
 
 
 class Cli(Base):
@@ -465,7 +465,7 @@ class Cli(Base):
         self.assertTrue(output.endswith("result: failed\n"))
 
     def test_wrong_usage(self):
-        self.assertEqual(self.run_script("outro")[0], 2)
+        self.assertEqual(self.run_script("other")[0], 2)
         file = self.dir / "c.md"
         file.write_text("## Context\nnada\n", encoding="utf-8")
         self.assertEqual(self.run_script("contract", str(file))[0], 2)

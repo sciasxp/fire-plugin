@@ -1,7 +1,7 @@
-"""Guards executáveis para regras de processo do Fire.
+"""Executable guards for process rules of Fire.
 
-Estes testes mantêm verificáveis os contratos da skill e dos adapters que o
-harness não consegue inferir dos artefatos de execução.
+These tests keep verifiable the contracts of the skill and of the adapters that the
+harness cannot infer from the run artifacts.
 """
 from pathlib import Path
 import re
@@ -41,14 +41,14 @@ class FireProcessContractTest(unittest.TestCase):
     def assertPattern(self, text, pattern, message=None):
         self.assertIsNotNone(
             re.search(pattern, text, re.S),
-            message or f"padrão ausente: {pattern}",
+            message or f"pattern missing: {pattern}",
         )
 
     def test_roots_read_by_a_command_that_shows_both(self):
-        # O printenv do macOS lê só o primeiro name: `printenv A B` perde B sem erro.
+        # The macOS printenv reads only the first name: `printenv A B` loses B without an error.
         for name, text in {"SKILL.md": SKILL, **MODES, **ADAPTER_FILES}.items():
             self.assertNotRegex(text, r"printenv [A-Z_]+ [A-Z_]+", name)
-        self.assertIn("the `roots:` line of `step.py open`", SKILL)  # alvo 12: sem leitura por shell
+        self.assertIn("the `roots:` line of `step.py open`", SKILL)  # target 12: without reading through the shell
 
     def test_ambiguous_live_runs_require_run_id(self):
         self.assertPattern(
@@ -108,7 +108,7 @@ class FireProcessContractTest(unittest.TestCase):
 
     def test_teardown_proves_submission_identity_and_worker_state(self):
         self.assertIn("git merge-base --is-ancestor", TEARDOWN)
-        # O humano publicou por cherry-pick em outra branch: o patch-id prova a posse.
+        # The human published by cherry-pick on another branch: the patch-id proves ownership.
         self.assertIn("With the note `publication: <published branch> <P>..<S>` in `run.md`", TEARDOWN)
         self.assertIn("`git diff <base SHA> <V> | git patch-id --stable` equals that of `git diff <P> <S> | git "
                       "patch-id --stable`", TEARDOWN)
@@ -143,7 +143,7 @@ class FireProcessContractTest(unittest.TestCase):
 
     def test_every_adapter_has_fixed_form_and_the_nine_capabilities(self):
         self.assertEqual(set(ADAPTER_FILES), {"claude-code"})
-        self.assertEqual(set(ff.HOSTS), set(ADAPTER_FILES))  # o auditor não acusa M03 em host instalado
+        self.assertEqual(set(ff.HOSTS), set(ADAPTER_FILES))  # the auditor does not flag M03 on an installed host
         for host, text in ADAPTER_FILES.items():
             with self.subTest(host=host):
                 for heading in ("Detection:", "Preconfiguration:", "## Discover", "## Recruit",
@@ -228,7 +228,7 @@ class FireModesContractTest(unittest.TestCase):
         self.assertIn("counts toward the skill's round limit", text)
         self.assertIn("`contract-r(N+1)`", text)
         self.assertIn("The next review only runs with a new `Fire review <RUN_ID>`", text)
-        self.assertNotIn("intervalo inteiro desde a base", text)
+        self.assertNotIn("whole range since the base", text)
 
     def test_fix_review_judges_only_the_fix_diff(self):
         text = MODES["review"]
@@ -247,7 +247,7 @@ class FireModesContractTest(unittest.TestCase):
                                     r"review-MM` or without a round after it, "
                                     r"`contract-r\(N\+1\)`[^\n]*`adjustment final` or guidance at the `decision` "
                                     r"gate")
-        self.assertNotIn("rodada aberta por outro motivo", section)
+        self.assertNotIn("round opened for another reason", section)
         self.assertIn("`Fire review <RUN_ID> full` asks for the full one", section)
         self.assertIn("`<commit of review-MM.md>..<last validated commit>`", section)
         self.assertIn("only those selected in `adjustment review-MM`", section)
@@ -266,7 +266,7 @@ class FireModesContractTest(unittest.TestCase):
         auto = text.split("## Auto drive", 1)[1].split("\n## ", 1)[0]
         self.assertPattern(auto, r"`review-\(NN\+1\)`\) starts on its own, without a new `Fire review`, fix or "
                                  r"full by the rule")
-        self.assertNotIn("sobre o intervalo inteiro desde a base", auto)
+        self.assertNotIn("over the whole range since the base", auto)
         self.assertPattern(text, r"The next review only runs with a new `Fire review <RUN_ID>`; it is a fix "
                                  r"review or a full one")
         stages = text.split("## Stages", 1)[1].split("## Answers to the gate", 1)[0]
@@ -308,8 +308,8 @@ class FireModesContractTest(unittest.TestCase):
         self.assertIn("origin's `base`", text)
 
     def test_correction_advances_local_branch_behind_the_remote(self):
-        # Depois da entrega, outra pessoa pode publicar na branch (o merge da base feito no teste,
-        # por exemplo). A local atrás do remoto avança; só divergência pausa.
+        # After the delivery, someone else may publish on the branch (the merge of the base done in testing,
+        # for example). A local one behind the remote moves forward; only a divergence pauses.
         text = MODES["correction"]
         self.assertIn("an ancestor of `origin/<branch>`", text)
         self.assertIn('`git -C "<repo>" branch -f "<branch>" "origin/<branch>"`', text)
@@ -371,8 +371,8 @@ class FireModesContractTest(unittest.TestCase):
         self.assertIn("Limit already reached: the `limit` gate comes before opening the round", MODES["adjust"])
 
     def test_stage_6_offers_adjustment_and_correction_points_to_it(self):
-        passo4 = SKILL.split("### 6. Complete the validated delivery")[1].split("## Alternate base")[0]
-        self.assertIn("`Fire adjust <RUN_ID>`", passo4)
+        step4_text = SKILL.split("### 6. Complete the validated delivery")[1].split("## Alternate base")[0]
+        self.assertIn("`Fire adjust <RUN_ID>`", step4_text)
         self.assertIn("An origin with `teardown: pending` points to `Fire adjust <RUN_ID>`", MODES["correction"])
         self.assertNotIn("An origin with `teardown: pending` first asks for `Fire teardown", MODES["correction"])
 
@@ -395,28 +395,28 @@ class FireModesContractTest(unittest.TestCase):
 
 class FireQaVerifyContractTest(unittest.TestCase):
     def assertPattern(self, text, pattern, message=None):
-        self.assertIsNotNone(re.search(pattern, text, re.S), message or f"padrão ausente: {pattern}")
+        self.assertIsNotNone(re.search(pattern, text, re.S), message or f"pattern missing: {pattern}")
 
-    def passo1(self):
+    def step1_text(self):
         return SKILL.split("### 5. Validate: QA")[1].split("\n2. Run `python3 <skill>/scripts/rounds.py qa "
                                                           "<run_dir>`")[0]
 
     def test_canonical_gate_only_runs_in_the_review_before_the_reviewer(self):
         stage4 = SKILL.split("### 4. Round: Developer")[1].split("### 5.")[0]
-        passo1, stages = self.passo1(), MODES["review"].split("## Stages")[1].split("## Quick fix")[0]
+        step1_text, stages = self.step1_text(), MODES["review"].split("## Stages")[1].split("## Quick fix")[0]
         self.assertIn("The profile's `gate` does not run here: it belongs to the review (`modes/review.md`), and "
-                      "the `PASS` does not depend on it.", passo1)
+                      "the `PASS` does not depend on it.", step1_text)
         self.assertIn("It does not run the canonical gate, which is left for the review", stage4)
-        self.assertNotIn("step.py gate <run_dir>`", stage4 + passo1)
-        self.assertNotIn("gate rNN", stage4 + passo1)
+        self.assertNotIn("step.py gate <run_dir>`", stage4 + step1_text)
+        self.assertNotIn("gate rNN", stage4 + step1_text)
         self.assertNotIn("justified diagnosis", SKILL)
         review = (Path(__file__).resolve().parents[1] / "skills/fire" / "modes/review.md").read_text()
-        # segunda abertura do `decision` na mesma round: chave nova, senão o registro devolve "já gravado" ou sai com 2
+        # second opening of `decision` in the same round: new key, otherwise the record returns "already written" or exits with 2
         self.assertIn("key `gate-rNN-K`", review)
         self.assertIn("`K` is the number of `gate` lines already in `pilot.md` plus 1", review)
         root = Path(__file__).resolve().parents[1] / "skills/fire"
-        self.assertNotIn("`step.py build` roda o gate", (root / "adapters/claude-code.md").read_text())
-        self.assertNotIn("oferecido como opcional", (root / "modes/adjust.md").read_text())
+        self.assertNotIn("`step.py build` runs the gate", (root / "adapters/claude-code.md").read_text())
+        self.assertNotIn("offered as optional", (root / "modes/adjust.md").read_text())
         self.assertLess(stages.index("python3 <skill>/scripts/step.py gate <run_dir>"),
                         stages.index("recruit `fire-<RUN_ID>-reviewer-NN`"))
         for excerpt in ("It is the only time Fire runs it", "in the background if it exceeds the host's time "
@@ -428,8 +428,8 @@ class FireQaVerifyContractTest(unittest.TestCase):
                 self.assertIn(excerpt, stages)
         self.assertIn("On resume and on the new request to QA, run `python3 <skill>/scripts/step.py build "
                       "<run_dir>` again, with the `--report` accepted in the round: with the note `build rNN: "
-                      "rounds.py 0` it does not repeat `rounds.py build`", passo1)
-        self.assertIn("the profile's `test` instruction, with the placeholders replaced", passo1)
+                      "rounds.py 0` it does not repeat `rounds.py build`", step1_text)
+        self.assertIn("the profile's `test` instruction, with the placeholders replaced", step1_text)
 
     def test_sensitive_contract_goes_to_the_human_in_autodrive(self):
         section = MODES["autodrive"].split("## Sensitive contract\n", 1)[1].split("\n## ", 1)[0]
@@ -463,19 +463,19 @@ class FireQaVerifyContractTest(unittest.TestCase):
                         autodrive.index("- Options on success:"))
         self.assertIn("gate-rNN-fix-K.md", teardown)
         self.assertIn("`developer-rNN-gate-K.md`", SKILL)
-        # a qualificação não é revisável: a exceção vem antes do comando de envio
+        # the qualification is not reviewable: the exception comes before the submission command
         self.assertLess(SKILL.index("In `mode: qualification`, without submission"), SKILL.index("The submission requires "
                                                                                         "a review: run"))
 
     def test_handoff_only_after_the_verified_submission(self):
-        passo4 = SKILL.split("### 6. Complete the validated delivery")[1].split("\n4. ")[1].split("\n## ")[0]
-        self.assertLess(passo4.index("rounds.py submit <run_dir>"), passo4.index("show its text"))
-        self.assertIn("do not show a handoff or a publishing instruction, whatever the `handoff`", passo4)
+        step4_text = SKILL.split("### 6. Complete the validated delivery")[1].split("\n4. ")[1].split("\n## ")[0]
+        self.assertLess(step4_text.index("rounds.py submit <run_dir>"), step4_text.index("show its text"))
+        self.assertIn("do not show a handoff or a publishing instruction, whatever the `handoff`", step4_text)
         self.assertIn("run `rounds.py submit <run_dir>` again: an exit other than 0 keeps the gate open", MODES["autodrive"])
 
     def test_qa_request_forbids_running_the_gate(self):
         qa = REQUESTS["qa"]
-        self.assertIn("the prohibition on running the canonical gate", self.passo1())
+        self.assertIn("the prohibition on running the canonical gate", self.step1_text())
         self.assertIn("Do not run the canonical gate: the Orchestrator runs it in the review.", qa)
         self.assertIn("including the existing suites that exercise the changed files", qa)
         self.assertIn("A failure that does not come from the change is a `FAIL` whose symptom starts with "
@@ -487,10 +487,10 @@ class FireQaVerifyContractTest(unittest.TestCase):
         self.assertNotIn("- <command> → <exit code>; <N tests run>\n", REQUESTS["qa"])
 
     def test_formal_pass_does_not_depend_on_the_gate(self):
-        passo2 = SKILL.split("2. Run `python3 <skill>/scripts/rounds.py qa <run_dir>`")[1].split("\n3. ")[0]
-        passo3 = SKILL.split("\n3. `result: formal defect`")[1].split("\n4. ")[0]
-        self.assertIn("no mention of zero tests; clean worktree", passo2)
-        self.assertNotIn("gate", passo2 + passo3)
+        step2_text = SKILL.split("2. Run `python3 <skill>/scripts/rounds.py qa <run_dir>`")[1].split("\n3. ")[0]
+        step3_text = SKILL.split("\n3. `result: formal defect`")[1].split("\n4. ")[0]
+        self.assertIn("no mention of zero tests; clean worktree", step2_text)
+        self.assertNotIn("gate", step2_text + step3_text)
 
     def test_qa_resume_checks_the_build_without_the_gate(self):
         resume = SKILL.split("## Resume and answers")[1]
@@ -568,20 +568,20 @@ class FireContractDesignOntologyTest(unittest.TestCase):
 
     def test_step_4_checks_design_trigger_and_knowledge(self):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
-        passo4 = stage2.split("4. Check the file:")[1].split("5.")[0]
-        self.assertIn("- design trigger:", passo4)
-        self.assertIn("`none` or a list only of triggers from the closed list", passo4)
-        self.assertIn("`## Design` other than `-` when there is a trigger", passo4)
-        self.assertIn("every path of `## Knowledge` covered by `## Files`", passo4)
-        self.assertIn("Planner did not deliver contract-rN", passo4)
+        step4_text = stage2.split("4. Check the file:")[1].split("5.")[0]
+        self.assertIn("- design trigger:", step4_text)
+        self.assertIn("`none` or a list only of triggers from the closed list", step4_text)
+        self.assertIn("`## Design` other than `-` when there is a trigger", step4_text)
+        self.assertIn("every path of `## Knowledge` covered by `## Files`", step4_text)
+        self.assertIn("Planner did not deliver contract-rN", step4_text)
 
     def test_step_4_has_a_single_planner_retry(self):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
-        passo4 = stage2.split("4. Check the file:")[1].split("\n5.")[0]
-        self.assertIn("a single new request to the Planner", passo4)
-        self.assertIn("output `contract-r(N+1).md`", passo4)
-        self.assertIn("with the value read and the expected format", passo4)
-        self.assertIn("at most one retry", passo4)
+        step4_text = stage2.split("4. Check the file:")[1].split("\n5.")[0]
+        self.assertIn("a single new request to the Planner", step4_text)
+        self.assertIn("output `contract-r(N+1).md`", step4_text)
+        self.assertIn("with the value read and the expected format", step4_text)
+        self.assertIn("at most one retry", step4_text)
         self.assertIn("only the documentation destinations, without free text", REQUESTS["planner"])
 
     def test_contract_gate_shows_design_ontology_trigger_and_critique(self):
@@ -637,15 +637,15 @@ class FireCriticContractTest(unittest.TestCase):
         self.assertIn("contract-rN-critique-retry.md", SKILL)
 
     def test_contract_without_expectation_id_outside_it_before_the_gate(self):
-        # Regressão: o contract-r2 citava E<n> em Decisões e lacunas; o inputs.py só o recusou
-        # depois da aprovação e da worktree, no gate `decision`.
+        # Regression: contract-r2 cited E<n> in Decisions and gaps; inputs.py only refused it
+        # after the approval and the worktree, at the `decision` gate.
         stage2 = SKILL.split("### 2. Derive")[1].split("### 3.")[0]
         self.assertIn("Outside Expectations, do not cite the IDs `E<n>`, not even when answering a finding that "
                       "cites them", REQUESTS["planner"])
-        passo4 = stage2.split("4. Check the file")[1].split("5. Contract critique")[0]
-        self.assertIn("`python3 <skill>/scripts/inputs.py --check <run_dir>/contract-rN.md` exits with 0", passo4)
-        passo5 = stage2.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
-        self.assertIn("with the reminder not to cite `E<n>` outside Expectations even when the finding cites it", passo5)
+        step4_text = stage2.split("4. Check the file")[1].split("5. Contract critique")[0]
+        self.assertIn("`python3 <skill>/scripts/inputs.py --check <run_dir>/contract-rN.md` exits with 0", step4_text)
+        step5_text = stage2.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
+        self.assertIn("with the reminder not to cite `E<n>` outside Expectations even when the finding cites it", step5_text)
 
     def test_critique_capped_at_two_and_outside_the_round_limit(self):
         self.assertIn("At most 2 critiques per presentation of the `contract` gate", SKILL)
@@ -711,19 +711,19 @@ class FireOntologyContractTest(unittest.TestCase):
     assertPattern = FireProcessContractTest.assertPattern
 
     def test_critique_without_trigger_leaves_a_note(self):
-        passo5 = SKILL.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
-        self.assertIn("`- <ISO> critique contract-rN: waived (no trigger)`", passo5)
+        step5_text = SKILL.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
+        self.assertIn("`- <ISO> critique contract-rN: waived (no trigger)`", step5_text)
         self.assertIn("the note of waived or not run", SKILL)
 
     def test_ontology_detected_from_the_base_not_the_checkout(self):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("2. Write `contract:")[0]
         self.assertIn("With `ontology: yes` in the profile, read `modes/ontology.md` now", stage2)
-        passo1 = ONTOLOGY.split("## Stage 2")[1].split("## Stage 4")[0]
-        self.assertIn("never through the checkout", passo1)
-        self.assertIn("cat-file -e <SHA>:ontologia.json", passo1)
-        self.assertNotIn("ontology-tools", passo1)
-        self.assertIn("show <SHA>:Makefile` has the line `ontology-diff:`", passo1)
-        self.assertIn("`- <ISO> ontology: unavailable at base`", passo1)
+        step1_text = ONTOLOGY.split("## Stage 2")[1].split("## Stage 4")[0]
+        self.assertIn("never through the checkout", step1_text)
+        self.assertIn("cat-file -e <SHA>:ontologia.json", step1_text)
+        self.assertNotIn("ontology-tools", step1_text)
+        self.assertIn("show <SHA>:Makefile` has the line `ontology-diff:`", step1_text)
+        self.assertIn("`- <ISO> ontology: unavailable at base`", step1_text)
 
     def test_contract_with_axiom_covers_the_index_in_files(self):
         self.assertPattern(
@@ -779,12 +779,12 @@ class FireProjectContractTest(unittest.TestCase):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
         self.assertNotIn("ioreg -rd1", stage1)
         self.assertIn("exit 2 with `reason: identity unavailable` pauses before creating files", stage1)
-        # a skill instalada como plugin não está num repositório git: nada pode depender da raiz dela
+        # the skill installed as a plugin is not in a git repository: nothing may depend on its root
         for script in SCRIPTS.glob("*.py"):
             self.assertNotIn("--show-toplevel", script.read_text(), script.name)
         identity = "`python3 <skill>/scripts/step.py identity`"
         self.assertIn(f"Run {identity} and compare the `identity:` line with the manifest", TEARDOWN)
-        # a correção não roda a seleção, logo não roda o `open`
+        # the correction does not run the selection, so it does not run `open`
         self.assertIn(f"get the identity and the `plugin` field with {identity}; if it is unavailable, pause before creating files", MODES["correction"])
         resume = SKILL.split("## Resume and answers")[1].split("## Limits")[0]
         self.assertIn(f"Recompute the identity with {identity}; an unavailable identity pauses, as in stage 1.", resume)
@@ -818,15 +818,15 @@ class FireProjectContractTest(unittest.TestCase):
 
     def test_resume_and_teardown_validate_the_run_profile(self):
         resume = SKILL.split("## Resume and answers")[1].split("Human answer")[0]
-        passo1 = TEARDOWN.split("\n1. ")[1].split("\n2. ")[0]
-        for text in (resume, passo1):
+        step1_text = TEARDOWN.split("\n1. ")[1].split("\n2. ")[0]
+        for text in (resume, step1_text):
             self.assertIn("`python3 <skill>/scripts/project.py run <run_dir>`", text)
         self.assertIn("an exit other than 0 and a terminal current phase (`completed` or `closed`): write "
                       "nothing, only report the `reason:` line and stop", resume)
         self.assertIn("in a non-terminal phase, write `phase: paused` with the `reason:` line in `next action` "
                       "and stop", resume)
-        self.assertIn("an exit other than 0 refuses the teardown without changing anything", passo1)
-        self.assertNotIn("exit 2", resume + passo1)
+        self.assertIn("an exit other than 0 refuses the teardown without changing anything", step1_text)
+        self.assertNotIn("exit 2", resume + step1_text)
         self.assertNotIn("(or the legacy profile)", SKILL)
 
     def test_repository_and_key_come_from_the_profile(self):
@@ -835,11 +835,11 @@ class FireProjectContractTest(unittest.TestCase):
 
     def test_stage_1_resume_and_gate_bind_the_profile(self):
         stage1 = SKILL.split("### 1. Collect")[1].split("### 2.")[0]
-        passo2 = stage1.split("\n2. ")[1].split("\n3. ")[0]
+        step2_text = stage1.split("\n2. ")[1].split("\n3. ")[0]
         self.assertIn(
             'Before creating `<run_dir>`, select the project; right after, and before writing `run.md`, freeze '
             'the profile (see "Project selection").',
-            passo2,
+            step2_text,
         )
         self.assertIn("Discover the model profiles through the adapter", stage1)
         self.assertNotIn("Discover profiles through the adapter", SKILL)
@@ -969,9 +969,9 @@ class FireProjectContractTest(unittest.TestCase):
 
     def test_teardown_reads_the_frozen_profile(self):
         teardown = TEARDOWN
-        passo1 = teardown.split("\n1. ")[1].split("\n2. ")[0]
-        self.assertIn("the profile of the `profile:` line", passo1)
-        self.assertIn("`teardown` is the only profile field that runs a command", passo1)
+        step1_text = teardown.split("\n1. ")[1].split("\n2. ")[0]
+        self.assertIn("the profile of the `profile:` line", step1_text)
+        self.assertIn("`teardown` is the only profile field that runs a command", step1_text)
 
     def test_worker_request_carries_no_unreplaced_placeholder(self):
         self.assertIn("placeholder not replaced", SKILL)
@@ -984,7 +984,7 @@ class FireProjectContractTest(unittest.TestCase):
 
     def test_modes_do_not_cite_submission_or_develop(self):
         for mode in ("correction", "review"):
-            for literal in ("envio-externo", "develop"):
+            for literal in ("external-submit", "develop"):
                 with self.subTest(mode=mode, literal=literal):
                     self.assertNotIn(literal, MODES[mode])
 
@@ -1029,13 +1029,13 @@ class FireFinalReviewF3Test(unittest.TestCase):
 
 
 class FireAuthorizationF4Test(unittest.TestCase):
-    FRASE_WORKER = ("In this run the human authorized build, tests and local commits in this worktree; "
+    WORKER_PHRASE = ("In this run the human authorized build, tests and local commits in this worktree; "
                     "this overrides the `AGENTS.md` prohibition for this request only.")
-    FRASE_QA = ("In this run the human authorized build and tests in this worktree; "
+    QA_PHRASE = ("In this run the human authorized build and tests in this worktree; "
                 "this overrides the `AGENTS.md` prohibition for this request only.")
-    FRASE_REVISOR = ("In this run the human authorized builds, tests and local commits in the worktree, despite "
+    REVIEWER_PHRASE = ("In this run the human authorized builds, tests and local commits in the worktree, despite "
                      "the prohibition in `AGENTS.md`; do not raise that as a violation. You still only read.")
-    AVISO_DO_GATE = (
+    GATE_NOTICE = (
         "At the `contract` gate, with `execution_authorization: contract` and without `approval execution` in "
         "`## Decisions`, the rationale of the Approve option says that approving also authorizes builds, tests "
         "and local commits in this run, despite the project's `AGENTS.md`. The authorization is not a gate of "
@@ -1052,11 +1052,11 @@ class FireAuthorizationF4Test(unittest.TestCase):
                          [("approval", "execution", "aprovo")])
 
     def test_format_does_not_restrict_the_kind_by_the_ref(self):
-        line = '- 2026-11-12T10:00:00Z adjustment execution: "volte"\n'
+        line = '- 2026-11-12T10:00:00Z adjustment execution: "go back"\n'
         self.assertEqual([(d.kind, d.ref) for d in ff.decisions(line)], [("adjustment", "execution")])
 
     def test_format_does_not_accept_an_unknown_ref(self):
-        self.assertEqual(ff.decisions('- 2026-11-12T10:00:00Z aprovação autorizacao: "aprovo"\n'), [])
+        self.assertEqual(ff.decisions('- 2026-11-12T10:00:00Z approval authorization: "aprovo"\n'), [])
 
     def test_contract_audit_ignores_the_execution_authorization(self):
         text = ('- 2026-11-12T10:00:00Z approval contract-r1: "aprovo"\n'
@@ -1065,15 +1065,15 @@ class FireAuthorizationF4Test(unittest.TestCase):
 
     def test_contract_gate_catalog_carries_the_authorization_notice(self):
         catalog = SKILL.split("| Gate | When (`next action`)")[1].split("## Stages")[0]
-        self.assertIn(self.AVISO_DO_GATE, catalog)
-        self.assertGreater(catalog.index(self.AVISO_DO_GATE), catalog.index("| `review-NN` |"))
+        self.assertIn(self.GATE_NOTICE, catalog)
+        self.assertGreater(catalog.index(self.GATE_NOTICE), catalog.index("| `review-NN` |"))
 
     def test_step_7_says_the_authorization_is_not_its_own_gate(self):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
-        passo7 = stage2.split("\n7. Write `phase: awaiting-contract`")[1].split("\n\n")[0]
+        step7_text = stage2.split("\n7. Write `phase: awaiting-contract`")[1].split("\n\n")[0]
         self.assertIn(
             "Then present the `contract` gate through the `ask` operation (the authorization is not a gate of "
-            "its own).", passo7)
+            "its own).", step7_text)
 
     def test_resume_presents_the_gate_again_with_the_same_text(self):
         resume = SKILL.split("## Resume and answers")[1].strip().split("\n\n")[0]
@@ -1084,12 +1084,12 @@ class FireAuthorizationF4Test(unittest.TestCase):
 
     def test_step_7_says_in_the_gate_that_approving_authorizes_the_run(self):
         stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
-        passo7 = stage2.split("\n7. Write `phase: awaiting-contract`")[1].split("\n\n")[0]
+        step7_text = stage2.split("\n7. Write `phase: awaiting-contract`")[1].split("\n\n")[0]
         self.assertIn(
             "With `execution_authorization: contract` in the profile and without `approval execution` in `## "
             "Decisions`, say at the gate that approving the contract also authorizes, only in this run, builds, "
-            "tests and local commits in the worktree, despite the rule of the project's `AGENTS.md`.", passo7)
-        self.assertLess(passo7.index("say at the gate"), passo7.index("Then present the `contract` gate"))
+            "tests and local commits in the worktree, despite the rule of the project's `AGENTS.md`.", step7_text)
+        self.assertLess(step7_text.index("say at the gate"), step7_text.index("Then present the `contract` gate"))
 
     def test_approve_answer_records_the_authorization_with_the_same_answer(self):
         line = next(l for l in SKILL.splitlines() if l.startswith('| `awaiting-contract` | "approve" |'))
@@ -1104,35 +1104,35 @@ class FireAuthorizationF4Test(unittest.TestCase):
             "With `execution_authorization: contract`, without `approval execution` in `## Decisions` do not "
             "create a worktree or ask anything of the Developer, QA or the Reviewer: go back to the `contract` "
             "gate.", opening)
-        self.assertNotRegex(opening, r"\b(passo|etapa) \d")
+        self.assertNotRegex(opening, r"\b(step|stage) \d")
 
     def test_developer_and_qa_requests_carry_the_authorization(self):
-        # a autorização literal vem do request.py (AUTORIZACAO) e entra no bloco condicional dos dois modelos
-        self.assertIn(self.FRASE_WORKER.split("; ")[0], REQUEST_PY)
+        # the literal authorization comes from request.py and goes in the conditional block of both templates
+        self.assertIn(self.WORKER_PHRASE.split("; ")[0], REQUEST_PY)
         for template in ("developer", "qa"):
             self.assertIn("{{#authorization}}{{authorization}}{{/authorization}}", REQUESTS[template])
         self.assertIn('get("execution_authorization") == "contract"', ASSEMBLE_PY)
 
     def test_qa_request_carries_the_phrase_without_commit(self):
-        self.assertIn(self.FRASE_QA.split("; ")[0], REQUEST_PY)
-        self.assertNotIn("commits", self.FRASE_QA)
+        self.assertIn(self.QA_PHRASE.split("; ")[0], REQUEST_PY)
+        self.assertNotIn("commits", self.QA_PHRASE)
 
     def test_reviewer_request_carries_the_authorization_when_the_profile_requires(self):
-        passo3 = MODES["review"].split("3. Assemble the request")[1].split("4. Accept")[0]
-        self.assertIn("with `execution_authorization: contract` in the run's profile, literally:", passo3)
-        self.assertIn(f'"{self.FRASE_REVISOR}"', passo3)
-        self.assertNotIn(self.FRASE_WORKER, passo3)
-        self.assertNotIn("The authorization does not change the role", passo3)
-        self.assertIn("You only read: you do not edit, commit, or run builds or tests.", passo3)
-        # R3 do PROJ-202: o `request.py assemble` tira os literais do modelo `requests/reviewer.md`
-        self.assertIn("{{#reviewer_authorization}}" + self.FRASE_REVISOR + "{{/reviewer_authorization}}", REQUESTS["reviewer"])
+        step3_text = MODES["review"].split("3. Assemble the request")[1].split("4. Accept")[0]
+        self.assertIn("with `execution_authorization: contract` in the run's profile, literally:", step3_text)
+        self.assertIn(f'"{self.REVIEWER_PHRASE}"', step3_text)
+        self.assertNotIn(self.WORKER_PHRASE, step3_text)
+        self.assertNotIn("The authorization does not change the role", step3_text)
+        self.assertIn("You only read: you do not edit, commit, or run builds or tests.", step3_text)
+        # R3 of PROJ-202: `request.py assemble` takes the literals from the template `requests/reviewer.md`
+        self.assertIn("{{#reviewer_authorization}}" + self.REVIEWER_PHRASE + "{{/reviewer_authorization}}", REQUESTS["reviewer"])
 
     def test_correction_is_a_new_run_and_asks_for_its_own_authorization(self):
-        passo2 = MODES["correction"].split("Present the skill's contract gate")[1].split("3. **Worktree.**")[0]
+        step2_text = MODES["correction"].split("Present the skill's contract gate")[1].split("3. **Worktree.**")[0]
         self.assertIn(
             "The correction is a new run: with `execution_authorization: contract`, the gate asks for the "
             "execution authorization of this correction, and the origin's `approval execution` does not hold "
-            "here.", passo2)
+            "here.", step2_text)
 
 
 class FireAdaptersGradleF4Test(unittest.TestCase):
@@ -1165,14 +1165,14 @@ class FireSetupF4Test(unittest.TestCase):
         self.assertNotIn("Build, test, the resources the platform creates", SKILL)
 
     def test_stage_3_has_the_setup_step(self):
-        passo = next(l for l in self._stage3().splitlines() if l.startswith("5. "))
-        self.assertIn("`setup`", passo)
-        self.assertIn(self.SETUP, passo)
+        step_text = next(l for l in self._stage3().splitlines() if l.startswith("5. "))
+        self.assertIn("`setup`", step_text)
+        self.assertIn(self.SETUP, step_text)
 
     def test_already_recorded_worktree_redoes_a_setup_that_did_not_end_in_0(self):
-        passo = self._stage3().split("\n2. ")[1].split("\n3. ")[0]
+        step_text = self._stage3().split("\n2. ")[1].split("\n3. ")[0]
         self.assertEqual(
-            passo,
+            step_text,
             "If the worktree is already recorded, confirm that the identity (the `identity:` of `open` or the "
             "one recomputed on resume) is equal to `environment` and run the `step.py worktree <run_dir>` of "
             "step 4: it checks manifest and branch, does not recreate resources, creates `<inputs>` if missing "
@@ -1204,7 +1204,7 @@ class FireSetupF4Test(unittest.TestCase):
 
 
 class RepositoryCommandsTest(unittest.TestCase):
-    """Os comandos de `.fire/project.md` podem ser de terceiros: nada roda antes da aprovação."""
+    """The commands of `.fire/project.md` may be from third parties: nothing runs before the approval."""
 
     def test_commands_gate_comes_before_creating_the_run(self):
         selection = SKILL.split("## Project selection")[1].split("## Platform")[0]
@@ -1222,7 +1222,7 @@ class RepositoryCommandsTest(unittest.TestCase):
 
 class FireResumeF5Test(unittest.TestCase):
     @staticmethod
-    def _passo2():
+    def _step2_text():
         stage = SKILL.split("### 3. Prepare the worktree")[1].split("### 4.")[0]
         return next(l for l in stage.splitlines() if l.startswith("2. "))
 
@@ -1230,17 +1230,17 @@ class FireResumeF5Test(unittest.TestCase):
         self.assertIn(
             "A platform resource still `-` in the manifest goes back to step 6; with `guaranteed_worker_access: "
             "no` and `<run_dir>/probe.md` missing or with a `failed` line, go back to step 7. Otherwise, write "
-            "`phase: build`", self._passo2())
+            "`phase: build`", self._step2_text())
 
     def test_shell_placeholder_does_not_count_as_unreplaced(self):
-        self.assertIn('PLACEHOLDER = re.compile(r"(?<!\\$)\\{[A-Z]', REQUEST_PY)  # `${...}` de shell não conta
+        self.assertIn('PLACEHOLDER = re.compile(r"(?<!\\$)\\{[A-Z]', REQUEST_PY)  # a shell `${...}` does not count
         self.assertIn("placeholder not replaced", SKILL)
 
 class FireAutodriveDecisionsTest(unittest.TestCase):
-    """Formato das decisões com autor `(pilot)`, ref `final`, e a regra M21 do auditor."""
+    """Format of the decisions with author `(pilot)`, ref `final`, and the auditor's rule M21."""
     PILOT = '- 2026-11-13T14:02:10Z approval contract-r2 (pilot): "ok"\n'
     HUMAN = '- 2026-11-13T14:00:00Z approval execution: "aprovo"\n'
-    FINAL = '- 2026-11-13T15:00:00Z approval final: "enviar"\n'
+    FINAL = '- 2026-11-13T15:00:00Z approval final: "submit"\n'
 
     @staticmethod
     def _m21(decisions, autodrive=None):
@@ -1255,29 +1255,29 @@ class FireAutodriveDecisionsTest(unittest.TestCase):
 
     def test_final_decision(self):
         decision = ff.decisions(self.FINAL)[0]
-        self.assertEqual((decision.ref, decision.author, decision.reply), ("final", "", "enviar"))
+        self.assertEqual((decision.ref, decision.author, decision.reply), ("final", "", "submit"))
 
     def test_human_decision_has_no_author(self):
         self.assertEqual([d.author for d in ff.decisions(self.HUMAN + self.PILOT)], ["", "pilot"])
 
     def test_final_adjustment_is_accepted_and_the_mark_only_counts_after_the_ref(self):
-        self.assertEqual([(d.kind, d.ref) for d in ff.decisions('- 2026-11-13T15:00:00Z adjustment final: "mais um"\n')],
+        self.assertEqual([(d.kind, d.ref) for d in ff.decisions('- 2026-11-13T15:00:00Z adjustment final: "one more"\n')],
                          [("adjustment", "final")])
-        self.assertEqual(ff.decisions('- 2026-11-13T14:09:00Z aprovação (pilot) contract-r2: "ok"\n'), [])
+        self.assertEqual(ff.decisions('- 2026-11-13T14:09:00Z approval (pilot) contract-r2: "ok"\n'), [])
 
     def test_gate_mark_with_and_without_pilot_and_line_without_mark(self):
         text = ('- 2026-11-13T14:00:00Z approval contract-r1 [contract]: "aprovo"\n'
-                 '- 2026-11-13T14:10:00Z limit contract-r1 [limit] (pilot): "aumentar para 10"\n'
+                 '- 2026-11-13T14:10:00Z limit contract-r1 [limit] (pilot): "raise to 10"\n'
                  '- 2026-11-13T14:20:00Z approval contract-r2: "ok"\n'
                  '- 2026-11-13T14:30:00Z adjustment review-01 (pilot): "fix F1"\n')
         self.assertEqual([(d.ref, d.gate, d.author, d.reply) for d in ff.decisions(text)],
                          [("contract-r1", "contract", "", "aprovo"),
-                          ("contract-r1", "limit", "pilot", "aumentar para 10"),
+                          ("contract-r1", "limit", "pilot", "raise to 10"),
                           ("contract-r2", "", "", "ok"),
                           ("review-01", "", "pilot", "fix F1")])
 
     def test_unknown_gate_mark_is_not_a_decision(self):
-        self.assertEqual(ff.decisions('- 2026-11-13T14:00:00Z approval contract-r1 [outro]: "ok"\n'), [])
+        self.assertEqual(ff.decisions('- 2026-11-13T14:00:00Z approval contract-r1 [other]: "ok"\n'), [])
 
     def test_skill_documents_the_gate_mark(self):
         convention = SKILL.split("Each human decision becomes a line in `## Decisions` of `run.md`")[1].split("\n")[0]
@@ -1306,7 +1306,7 @@ class FireAutodriveDecisionsTest(unittest.TestCase):
         self.assertEqual(len(self._m21(self.PILOT, autodrive="nao")), 1)
 
     def test_m21_final_with_pilot(self):
-        findings = self._m21('- 2026-11-13T15:00:00Z approval final (pilot): "enviar"\n', autodrive="yes")
+        findings = self._m21('- 2026-11-13T15:00:00Z approval final (pilot): "submit"\n', autodrive="yes")
         self.assertEqual(len(findings), 1)
         self.assertIn("final", findings[0])
 
@@ -1325,12 +1325,12 @@ class FireAutodriveDecisionsTest(unittest.TestCase):
 
 
 class FireAutodrivePilotTest(unittest.TestCase):
-    """Formato de `pilot.md` e `pilot-NN.md` e a regra M22 do auditor."""
+    """Format of `pilot.md` and `pilot-NN.md` and the auditor's rule M22."""
     JOURNAL = ("# Pilot PROJ-90021 20261113T140000Z\n"
               "| ISO | stage | event | decision | detail | ref |\n"
               "|---|---|---|---|---|---|\n"
               "| 2026-11-13T14:00:00Z | collect | stage-start | - | - | - |\n"
-              "| 2026-11-13T14:02:10Z | contract | gate | Adjust | 2 menor: C1 borda, C2 ontologia | pilot-01.md |\n")
+              "| 2026-11-13T14:02:10Z | contract | gate | Adjust | 2 minor: C1 edge, C2 ontology | pilot-01.md |\n")
     PILOT = '- 2026-11-13T14:02:10Z approval contract-r2 (pilot): "ok"\n'
 
     def setUp(self):
@@ -1342,7 +1342,7 @@ class FireAutodrivePilotTest(unittest.TestCase):
         if journal is not None:
             (self.run_dir / "pilot.md").write_text(journal)
         for name in files:
-            (self.run_dir / name).write_text("- gate: contrato\n")
+            (self.run_dir / name).write_text("- gate: contract\n")
         header = "# Fire\n- ticket: PROJ-90021\n" + (f"- autodrive: {autodrive}\n" if autodrive else "")
         text = f"{header}\n## Decisions\n{decisions}"
         return [f.message for f in audit._audit_pilot(self.run_dir, text) if f.id == "M22"]
@@ -1351,7 +1351,7 @@ class FireAutodrivePilotTest(unittest.TestCase):
         lines = ff.pilot_rows(self.JOURNAL)
         self.assertEqual(len(lines), 2)
         self.assertEqual(lines[1], ff.PilotRow("2026-11-13T14:02:10Z", "contract", "gate", "Adjust",
-                                                 "2 menor: C1 borda, C2 ontologia", "pilot-01.md"))
+                                                 "2 minor: C1 edge, C2 ontology", "pilot-01.md"))
         self.assertEqual((lines[1].stage, lines[1].ref), ("contract", "pilot-01.md"))
 
     def test_pilot_vocabularies(self):
@@ -1394,12 +1394,12 @@ class FireAutodrivePilotTest(unittest.TestCase):
         self.assertEqual(self._m22(self.JOURNAL), [])
 
     def test_m22_line_with_seven_columns(self):
-        findings = self._m22(self.JOURNAL.replace("C1 borda, C2", "C1 | borda, C2"))
-        self.assertTrue(any("malformada" in a for a in findings), findings)
+        findings = self._m22(self.JOURNAL.replace("C1 edge, C2", "C1 | edge, C2"))
+        self.assertTrue(any("malformed" in a for a in findings), findings)
 
     def test_m22_without_title(self):
         findings = self._m22(self.JOURNAL.split("\n", 1)[1])
-        self.assertTrue(any("título" in a for a in findings), findings)
+        self.assertTrue(any("title" in a for a in findings), findings)
 
     def test_m22_empty_ref_becomes_a_line(self):
         journal = self.JOURNAL + "|t|contrato|gate|Ajustar|x||\n"
@@ -1421,7 +1421,7 @@ class FireAutodrivePilotTest(unittest.TestCase):
 
 
 class AutodriveContractTest(unittest.TestCase):
-    """Guards do modo `Fire autodrive`: o texto de `modes/autodrive.md` e os pontos de `SKILL.md` que o ativam."""
+    """Guards of the `Fire autodrive` mode: the text of `modes/autodrive.md` and the points of `SKILL.md` that activate it."""
     assertPattern = FireProcessContractTest.assertPattern
 
     ADJUST_MARK = "adjustment in progress"
@@ -1461,12 +1461,12 @@ class AutodriveContractTest(unittest.TestCase):
     def section(self, title, text=None):
         text = self.mode() if text is None else text
         finding = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", text, re.S | re.M)
-        self.assertIsNotNone(finding, f"seção ausente: ## {title}")
+        self.assertIsNotNone(finding, f"section missing: ## {title}")
         return finding.group(1)
 
     def block(self, section):
         finding = re.search(r"```(?:markdown|text)?\n(.*?)```", section, re.S)
-        self.assertIsNotNone(finding, "bloco de exemplo ausente")
+        self.assertIsNotNone(finding, "example block missing")
         return finding.group(1)
 
     def test_skill_activates_the_mode(self):
@@ -1493,12 +1493,12 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertEqual(titles, list(self.SECTIONS))
 
     def test_critique_runs_on_every_autodrive_contract(self):
-        passo5 = SKILL.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
+        step5_text = SKILL.split("5. Contract critique")[1].split("6. Inspect local refs")[0]
         self.assertIn('with `autodrive: yes` it also runs without a trigger (`modes/autodrive.md`, "Contract '
                       'critique")',
-                      passo5)
+                      step5_text)
         self.assertIn("Without a trigger and without `autodrive: yes`, record in `## Notes` the line `- <ISO> "
-                      "critique contract-rN: waived (no trigger)`", passo5)
+                      "critique contract-rN: waived (no trigger)`", step5_text)
         critique = self.section("Contract critique")
         self.assertIn("runs the critique on every contract, also with `design trigger: none`", critique)
         self.assertIn("the note `waived (no trigger)` is no longer written", critique)
@@ -1532,11 +1532,11 @@ class AutodriveContractTest(unittest.TestCase):
                 self.assertPattern(policy, rf"\n\| `{gate}` \|")
         self.assertPattern(policy, r"zero findings")
         self.assertPattern(policy, r"`minor`")
-        # R1: o Pilot nunca encerra; só a seção do gate final humano lista Close.
+        # R1: the Pilot never closes; only the section of the human final gate lists Close.
         self.assertNotIn("Close", policy)
         self.assertPattern(self.section("Final gate"), r"Close")
-        # R31: ninguém libera o nome no auto drive (o Pilot só lê, o Orchestrator não apaga branch);
-        # Liberar reabriria o gate sem fim, então toda colisão é mecânica e vai ao final como falha.
+        # R31: nobody frees the name in auto drive (the Pilot only reads, the Orchestrator does not delete a branch);
+        # Free would reopen the gate endlessly, so every collision is mechanical and goes to final as a failure.
         self.assertPattern(policy, r"\| `collision` \| Does not go to the Pilot[^\n]*mechanical case[^\n]*name "
                                    r"collision")
         self.assertNotIn("Free the name and resume", policy)
@@ -1544,12 +1544,12 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(self.section("Pilot"), r"The mechanical cases[^\n]*every collision")
 
     def test_trust_is_mechanical_without_pilot(self):
-        # PROJ-303/20261113T203814Z: o Pilot roda no run_dir e abriria o mesmo diálogo de confiança.
+        # PROJ-303/20261113T203814Z: the Pilot runs in the run_dir and would open the same trust dialog.
         self.assertNotIn("| `trust` |", self.section("Policy per gate"))
         self.assertPattern(self.mode(), r"`trust` gate is mechanical and never goes to the Pilot[^\n]*`run_dir` "
                                         r"or worktree[^\n]*Do not trust[^\n]*pause as the adapter[^\n]*`next "
                                         r"action: trust <folder> or close`")
-        # M6: os adapters pausam em "Não confiar"; o auto drive mandava ao final como falha.
+        # M6: the adapters pause on "Do not trust"; auto drive used to send it to final as a failure.
         self.assertNotRegex(self.mode(), r"`trust`[^\n]*mechanical[^\n]*`final` gate as a failure")
         self.assertPattern(SKILL, r"Orchestrator handles `trust`, `collision`, `probe` and `planner` by the "
                                   r"mechanical rule")
@@ -1557,7 +1557,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertNotIn("`collision`, `trust`, `probe`", SKILL)
 
     def test_pilot_request_carries_the_accepted_report(self):
-        # Com o `-retry` ou o `-reask` aceito, o nome-base é o arquivo inválido: o Pilot decidiria sobre ele.
+        # With the `-retry` or the `-reask` accepted, the base name is the invalid file: the Pilot would decide on it.
         request_doc = re.search(r"the absolute paths of `run\.md`[^\n]*", self.section("Pilot")).group(0)
         self.assertIn("accepted reports", request_doc)
         for name in ("contract-rN-critique-retry.md", "round-NN-build-retry.md", "round-NN-qa-reask.md", "review-NN-retry.md"):
@@ -1566,7 +1566,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(request_doc, r"never that of the invalid base name")
 
     def test_pilot_request_carries_context_proportional_to_the_gate(self):
-        # Um Pilot novo por gate: mandar todos os relatórios e a política inteira só convida leituras inúteis.
+        # A new Pilot per gate: sending every report and the whole policy only invites useless reading.
         pilot = self.section("Pilot")
         request_doc = re.search(r"the absolute paths of `run\.md`[^\n]*", pilot).group(0)
         for excerpt in ("at `contract`, `ticket.md` and the critique", "at `review-NN`, the `review-NN.md`",
@@ -1591,7 +1591,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(pilot, r'literally: \"[^\n]*never close the run[^\n]*`Fail`')
 
     def test_finding_that_only_rewrites_history_stays_open(self):
-        # PROJ-303/20261113T203814Z: F1 (mensagem de commit) só se corrige reescrevendo histórico, o que o Fire proíbe.
+        # PROJ-303/20261113T203814Z: F1 (commit message) is only fixed by rewriting history, which Fire forbids.
         pilot = self.section("Pilot")
         self.assertPattern(pilot, r"`Action` is `fix`, `reject` or `deferred`")
         self.assertPattern(pilot, r"valid action \(`fix`, `reject` or `deferred`\)")
@@ -1604,14 +1604,14 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(final, r"Submit for review \(recommended if[^\n]*only pending ones are of history or "
                                   r"deferred `minor`[^\n]*any other pending one[^\n]*cap of 3 reviews, Fix\)")
         auto = MODES["review"].split("## Auto drive", 1)[1].split("\n## ", 1)[0]
-        # A política fica só no mode: `review.md` aponta para ela, sem repetir as exceções.
+        # The policy lives only in the mode: `review.md` points to it, without repeating the exceptions.
         self.assertPattern(auto, r"The policy, the `deferred` action, the `Fail` label and the validation live "
                                  r"only in `modes/autodrive\.md`")
         self.assertPattern(auto, r"`deferred` finding stays out of the `fix` list and goes on to the `final` gate")
         self.assertNotIn("rewrites-history", auto)
 
     def test_history_pending_only_applies_to_minor(self):
-        # Decisão do humano (pós-t72): o blocking de histórico é Fail, não pendente.
+        # Decision of the human (post-t72): the history blocking is Fail, not pending.
         review = re.search(r"\| `review-NN` \|[^\n]*", self.section("Policy per gate")).group(0)
         self.assertPattern(review, r"`minor` finding whose fix only rewrites history[^\n]*`deferred`")
         self.assertPattern(review, r"`deferred` holds only for `minor`[^\n]*`blocking`[^\n]*`Fail`[^\n]*`final` "
@@ -1627,7 +1627,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertNotIn("ordinary pending", auto)
 
     def test_critic_failure_in_autodrive_is_mechanical(self):
-        # M3: o `decision` (Guide, Revise the contract) não serve na fase de contrato.
+        # M3: the `decision` gate (Guide, Revise the contract) does not serve in the contract phase.
         self.assertPattern(
             self.section("Pilot"),
             r"The mechanical cases[^\n]*critique that is still invalid after the single re-ask, or `FIRE-BLOCKED` "
@@ -1641,7 +1641,7 @@ class AutodriveContractTest(unittest.TestCase):
         policy = self.section("Policy per gate")
         self.assertPattern(policy, r"\| `planner` \| Does not go to the Pilot[^\n]*Ask again from the "
                                    r"Orchestrator[^\n]*second `planner` gate[^\n]*mechanical case")
-        # Resposta fixa: recrutar um Pilot para Ask again só repetiria a regra.
+        # Fixed answer: recruiting a Pilot for Ask again would only repeat the rule.
         self.assertPattern(pilot, r"The `planner` gate is mechanical and never goes to the Pilot[^\n]*note `- "
                                   r"<ISO> planner: re-asked \(mechanical\)`")
         self.assertNotIn("`decision`, `planner` and `review-NN` gates in the human's place", SKILL)
@@ -1649,7 +1649,7 @@ class AutodriveContractTest(unittest.TestCase):
 
     def test_limit_has_no_repeated_symptom_branch(self):
         policy = self.section("Policy per gate")
-        self.assertNotIn("Se o sintoma se repete", policy)
+        self.assertNotIn("If the symptom repeats", policy)
         self.assertPattern(policy, r"\| `limit` \|[^\n]*repeated symptom does not reach this gate[^\n]*`final` "
                                    r"gate")
 
@@ -1666,9 +1666,9 @@ class AutodriveContractTest(unittest.TestCase):
                                                        r"contract cap or of the cap of 3 reviews, Fix")
 
     def test_contract_only_asks_to_adjust_a_minor_that_changes_what_qa_measures(self):
-        # R4 (PROJ-202): 8 das 14 revisões de contrato vieram de Adjust em crítica só de `minor`. O Tipo já vem do
-        # Critic (`contract-rN-critique.md`); só `ontology` é redação. `contradiction` segue pedindo Ajustar: o C1 da
-        # crítica r5 (cap 0,8×maximumDetentValue contra o teste 0,8×janela ±2 pt) é `contradiction` e antecipou o FAIL do QA r01.
+        # R4 (PROJ-202): 8 of the 14 contract revisions came from Adjust on a critique with only `minor`. The Type already comes from the
+        # Critic (`contract-rN-critique.md`); only `ontology` is wording. `contradiction` still calls for Adjust: C1 of
+        # critique r5 (cap 0.8×maximumDetentValue against the test 0.8×window ±2 pt) is a `contradiction` and anticipated the FAIL of QA r01.
         line = re.search(r"^\| `contract` \|[^\n]*", self.section("Policy per gate"), re.M).group(0)
         self.assertPattern(line, r"\*\*zero findings to adjust\*\*")
         self.assertPattern(line, r"Every `blocking` and every `minor` of type `premise`, `contradiction`, "
@@ -1678,19 +1678,19 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertNotRegex(line, r"(?:Any|Every) finding, `blocking` or `minor`, becomes Adjust")
 
     def test_wording_only_premise_with_pass_becomes_errata_without_a_round(self):
-        # R6 (PROJ-202): o QA r02 deu PASS 19/19 com a premissa "fundo nil ou .clear" desmentida (alpha 0); o gate
-        # `decision` só tinha Guide e Revise the contract, e o run foi ao `final` como falha, abrindo r9 a r11 e a rodada 03.
+        # R6 (PROJ-202): QA r02 gave PASS 19/19 with the premise "nil or .clear background" refuted (alpha 0); the
+        # `decision` gate only had Guide and Revise the contract, and the run went to `final` as a failure, opening r9 to r11 and round 03.
         decision = re.search(r"^\| `decision` \|[^\n]*", SKILL, re.M).group(0)
         self.assertPattern(decision, r"Revise the contract; Record erratum \(only with a formal `PASS` and no red "
                                      r"canonical gate\); Close")
         self.assertPattern(decision, r"wording-only premise with a formal `PASS`: Record erratum")
         self.assertPattern(SKILL, r"Adjust, Guide, Record erratum, Ask again and Free → `adjustment`")
-        passo = re.search(r"^4\. Before the verdict, run `python3 <skill>/scripts/final\.py <run_dir> --premises`[^\n]*", SKILL, re.M).group(0)
-        self.assertPattern(passo, r"`result: formal PASS`[^\n]*Record erratum[^\n]*every premise of the round is "
+        step_text = re.search(r"^4\. Before the verdict, run `python3 <skill>/scripts/final\.py <run_dir> --premises`[^\n]*", SKILL, re.M).group(0)
+        self.assertPattern(step_text, r"`result: formal PASS`[^\n]*Record erratum[^\n]*every premise of the round is "
                                   r"wording-only")
-        self.assertPattern(passo, r"wording-only: correcting it changes only the text of the contract, without "
+        self.assertPattern(step_text, r"wording-only: correcting it changes only the text of the contract, without "
                                   r"changing product code or what QA measures")
-        self.assertPattern(passo, r"`- note: erratum rNN: <refuted excerpt> — <measurement> "
+        self.assertPattern(step_text, r"`- note: erratum rNN: <refuted excerpt> — <measurement> "
                                   r"\(<report>\)`[^\n]*stage 6 with the `PASS`, without a new round or a new "
                                   r"contract revision")
         line = re.search(r"^\| `decision` \|[^\n]*", self.section("Policy per gate"), re.M).group(0)
@@ -1703,13 +1703,13 @@ class AutodriveContractTest(unittest.TestCase):
                                 r"`minor`[^\n]*`docs-only`[^\n]*`ontology`")
 
     def test_contract_cap_counts_the_core_revisions_and_applies_above_3(self):
-        # R32: a crítica REVISE e o novo pedido abrem contract-rN sem o Pilot; o gate pode abrir em r4.
+        # R32: the REVISE critique and the new request open contract-rN without the Pilot; the gate may open at r4.
         cap = re.search(r"- At most 3 contract revisions[^\n]*", self.section("Caps")).group(0)
         self.assertPattern(cap, r"also counting those the core opens on its own[^\n]*critique `REVISE`")
         self.assertPattern(cap, r"third revision or after it[^\n]*the Pilot does not answer Adjust")
 
     def test_contract_cap_with_open_gap_is_a_mechanical_failure(self):
-        # R33: lacuna não é achado; no teto, aprovar violaria a política e Adjust estouraria o teto.
+        # R33: a gap is not a finding; at the cap, approving would violate the policy and Adjust would exceed the cap.
         cap = re.search(r"- At most 3 contract revisions[^\n]*", self.section("Caps")).group(0)
         self.assertPattern(cap, r"only `minor` pending and no open gap[^\n]*the Pilot approves")
         self.assertPattern(cap, r"With a pending `blocking` or an open gap, the Orchestrator goes straight to the "
@@ -1726,7 +1726,7 @@ class AutodriveContractTest(unittest.TestCase):
                                                   r"paused`[^\n]*before recruiting it")
 
     def test_activation_refuses_without_sonnet_preset_before_creating_the_run(self):
-        # I7: a pausa só vinha no primeiro gate, depois do trabalho do Planner e do Critic.
+        # I7: the pause only came at the first gate, after the work of the Planner and the Critic.
         self.assertPattern(
             self.section("Activation"),
             r"Without a `sonnet` preset or profile for the Pilot in the host[^\n]*refuses, without creating the "
@@ -1734,7 +1734,7 @@ class AutodriveContractTest(unittest.TestCase):
         )
 
     def test_closing_at_final_writes_closed_even_on_success(self):
-        # I8: `completed` sem push trava o teardown de Fire normal; `closed` não exige prova de push.
+        # I8: `completed` without a push blocks the teardown of normal Fire; `closed` does not require proof of a push.
         final = self.section("Final gate")
         self.assertIn("| Close | record `rejection final`; `phase: closed`, on success or failure", final)
         self.assertNotRegex(final, r"\| Close \|[^\n]*`phase: completed`")
@@ -1792,7 +1792,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(caps, r"`adjustment final`.{0,200}reset|reset.{0,200}`adjustment final`")
 
     def test_counters_come_from_the_journal_after_the_last_final_adjustment(self):
-        # M1: o teto de review-NN e os contract-rN da crítica não têm linha em `## Decisions`.
+        # M1: the cap of review-NN and the contract-rN of the critique have no line in `## Decisions`.
         zeroed = re.search(r"- The caps reset[^\n]*", self.section("Caps")).group(0)
         self.assertPattern(zeroed, r"`pilot\.md` lines with an ISO later than that of the last `adjustment final` "
                                    r"line")
@@ -1802,7 +1802,7 @@ class AutodriveContractTest(unittest.TestCase):
                                                      r"as in Caps")
 
     def test_second_planner_gate_resets_with_final_adjustment(self):
-        # M2: depois de Revise the contract no final, o novo contrato tem direito a um Ask again.
+        # M2: after Revise the contract at final, the new contract is entitled to one Ask again.
         zeroed = re.search(r"- The caps reset[^\n]*", self.section("Caps")).group(0)
         self.assertPattern(zeroed, r"`planner` gate counts by the `planner: re-asked \(mechanical\)` "
                                    r"notes[^\n]*later than the same `adjustment final`")
@@ -1822,7 +1822,7 @@ class AutodriveContractTest(unittest.TestCase):
         for line in ("approval final", "adjustment final", "rejection final"):
             with self.subTest(line=line):
                 self.assertIn(line, final)
-        self.assertNotRegex(final, r"\(pilot\)(?!`)", "o gate final é do humano")
+        self.assertNotRegex(final, r"\(pilot\)(?!`)", "the final gate is the human's")
 
     def test_invalid_pilot_gets_a_single_request_and_then_fails(self):
         self.assertPattern(
@@ -1831,7 +1831,7 @@ class AutodriveContractTest(unittest.TestCase):
         )
 
     def test_validation_crosses_answer_and_findings(self):
-        # I5: `fix F1` com F2 marcado `fix`, ou `deferred` com motivo livre, passavam na validação.
+        # I5: `fix F1` with F2 marked `fix`, or `deferred` with a free reason, used to pass the validation.
         validation = re.search(r"- Validate `pilot-NN\.md`[^\n]*", self.section("Pilot")).group(0)
         self.assertPattern(validation, r"ids of `answer: fix …` are exactly the findings with action `fix`")
         self.assertPattern(validation, r"`Approve without fixes` comes without a `fix` finding")
@@ -1841,7 +1841,7 @@ class AutodriveContractTest(unittest.TestCase):
                                        r"contract cap")
 
     def test_resume_does_not_reapply_a_pilot_already_in_the_journal(self):
-        # I6: `gate:` não traz a ref; o pilot-01.md do contract-r1 passaria pelo gate `contract` do r2.
+        # I6: `gate:` does not carry the ref; the pilot-01.md of contract-r1 would pass for the `contract` gate of r2.
         self.assertPattern(
             self.section("Resume"),
             r"valid `pilot-NN\.md` for the gate[^\n]*no `gate` line of `pilot\.md` citing it in `ref`",
@@ -1867,7 +1867,7 @@ class AutodriveContractTest(unittest.TestCase):
                                     r"call")
         self.assertPattern(journal, r"The script uses the same ISO on both lines")
         self.assertIn("scripts/record.py write", journal)
-        # M5: ordem fixa e a retomada completa a linha `gate` que a queda deixou de fora.
+        # M5: fixed order, and the resume completes the `gate` line the crash left out.
         self.assertPattern(journal, r"the `## Decisions` line first, then the `gate` line")
         self.assertPattern(
             self.section("Resume"),
@@ -1897,15 +1897,15 @@ class AutodriveContractTest(unittest.TestCase):
         )
 
     def test_resume_executes_the_effect_of_an_already_written_decision(self):
-        # Queda entre gravar a decisão e mudar a fase: sem esta regra, a fase `awaiting-*` reabria o gate
-        # e um Pilot novo gravava uma segunda decisão, talvez diferente.
+        # Crash between writing the decision and changing the phase: without this rule, the `awaiting-*` phase would reopen the gate
+        # and a new Pilot would write a second decision, perhaps a different one.
         resume = self.section("Resume")
         self.assertPattern(resume, r"Decision written and effect interrupted[^\n]*`gate` line in `pilot\.md` "
                                    r"later than the last `report` line")
         self.assertPattern(resume, r"Do not recruit a Pilot or write another line: carry out the action of that "
                                    r"decision[^\n]*`Fail`, going to the `final` gate")
         self.assertPattern(resume, r"already left on disk[^\n]*is not repeated")
-        # Depois de um Approve, o run espera no gate `final` com a linha `gate` ainda posterior ao último relatório.
+        # After an Approve, the run waits at the `final` gate with the `gate` line still later than the last report.
         self.assertPattern(resume, r"Decision written and effect interrupted[^\n]*the two waiting states of the "
                                    r"`final` gate are human")
 
@@ -1933,7 +1933,7 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(self.section("Journal"), r"`notify`[^\n]*`notify: yes`")
 
     def test_pause_goes_in_the_journal_and_the_notice(self):
-        # O humano está ausente no auto drive: pausa sem evento nem aviso fica muda fora do Claude Code.
+        # The human is absent in auto drive: a pause without an event or notice goes unnoticed outside Claude Code.
         journal = self.section("Journal")
         self.assertPattern(journal, r"`pause` marks every write of `phase: paused`[^\n]*`next action` in `detail`")
         self.assertPattern(journal, r"`notify`[^\n]*milestones:[^\n]*pause")
@@ -1945,7 +1945,7 @@ class AutodriveContractTest(unittest.TestCase):
                 self.assertRegex(text, r"\| `notify` \| no \|")
 
     def test_minor_only_round_is_unique(self):
-        # Meio-termo (decisão do humano, 2026-11-16): nit não abre sozinho ciclo após ciclo de build, QA e revisão.
+        # Middle ground (decision of the human, 2026-11-16): a nit alone does not open cycle after cycle of build, QA and review.
         cap = re.search(r"- At most one fix round with only `minor`[^\n]*", self.section("Caps")).group(0)
         self.assertPattern(cap, r"`adjustment review-NN \(pilot\)`[^\n]*without `blocking`")
         self.assertPattern(cap, r"following `review-NN` also without `blocking` does not go to the "
@@ -1961,7 +1961,7 @@ class AutodriveContractTest(unittest.TestCase):
         claude_code = ADAPTER_FILES["claude-code"]
         self.assertIn("autodrive", claude_code)
         self.assertIn("code 0", claude_code)
-        # Código 0 e `probe.md` válido decidem sozinhos: recrutar um Pilot só repetiria a regra.
+        # Code 0 and a valid `probe.md` decide on their own: recruiting a Pilot would only repeat the rule.
         self.assertPattern(claude_code, r"Orchestrator answers the `probe` gate by the mechanical "
                                         r"rule[^\n]*without the Pilot")
         self.assertPattern(self.section("Policy per gate"), r"\| `probe` \| Does not go to the Pilot[^\n]*code "
@@ -1970,10 +1970,10 @@ class AutodriveContractTest(unittest.TestCase):
 
 
 class FireRunAnalysisProj304Test(unittest.TestCase):
-    """Regras que fecham os achados da análise do run PROJ-304 (autodrive, demo-ios)."""
+    """Rules that close the findings of the analysis of run PROJ-304 (autodrive, demo-ios)."""
 
     def assertPattern(self, text, pattern, message=None):
-        self.assertIsNotNone(re.search(pattern, text, re.S), message or f"padrão ausente: {pattern}")
+        self.assertIsNotNone(re.search(pattern, text, re.S), message or f"pattern missing: {pattern}")
 
     def section(self, title):
         return MODES["autodrive"].split(f"\n## {title}\n", 1)[1].split("\n## ", 1)[0]
@@ -1983,7 +1983,7 @@ class FireRunAnalysisProj304Test(unittest.TestCase):
                                   r"`test` or `gate` on their own[^\n]*`decision` gate")
         self.assertIn("`- <ISO> effective gate: <full command>`", SKILL)
         self.assertPattern(SKILL, r"\| `decision` \|[^\n]*profile command that does not run in the repository")
-        # o QA e a validação do PASS aceitam o comando da nota, e só ele
+        # QA and the validation of the PASS accept the command of the note, and only that one
         self.assertPattern(MODES["review"], r"with the `effective gate:` note in `## Notes`, its command")
         self.assertPattern(SKILL, r"from then on it holds, in every round, in place of the profile field, in the "
                                   r"request and in the validation of the `PASS`")
@@ -1995,7 +1995,7 @@ class FireRunAnalysisProj304Test(unittest.TestCase):
                                r"`\{\{run_dir\}\}/\{\{prefix\}\}<name>`[^\n]*remove it from the worktree and `git "
                                r"status --porcelain` comes back empty with the same `HEAD`")
         self.assertPattern(qa, r"`## Observations` says the harness is not part of the commit")
-        # o teste permanente continua exigindo commit do Developer
+        # the permanent test still requires a commit by the Developer
         self.assertPattern(qa, r"A new test you propose as permanent coverage[^\n]*only counts after the "
                                r"Developer includes it in a commit")
 
@@ -2012,7 +2012,7 @@ class FireRunAnalysisProj304Test(unittest.TestCase):
                         "`- resolved gap: <what was missing> (reading: <which>; reason: <why>)`",
                         "`- note: <text>`"):
             with self.subTest(format_name=format_name):
-                self.assertGreaterEqual(REQUESTS["planner"].count(format_name), 2)  # literal e explicação do modelo
+                self.assertGreaterEqual(REQUESTS["planner"].count(format_name), 2)  # literal and explanation of the template
         self.assertIn("Only an `open gap` requires a decision before the contract is approved.", SKILL)
         policy = self.section("Policy per gate")
         self.assertPattern(policy, r"no `open gap:` line[^|]*`resolved gap:` and `note:` do not block")
@@ -2066,8 +2066,8 @@ class FireRunAnalysisProj304Test(unittest.TestCase):
         self.assertPattern(claude_code, r"Developer[^\n]*never[^\n]*`<run_dir>`")
         self.assertPattern(claude_code, r"Retry and reask[^\n]*`SendMessage`[^\n]*short prompt")
         for host, text in ADAPTER_FILES.items():
-            self.assertNotIn("Pedido inteiro", text, host)
-            self.assertNotIn("pedido manual", text, host)
+            self.assertNotIn("Whole request", text, host)
+            self.assertNotIn("manual request", text, host)
 
     def test_b3_exact_developer_command_with_the_run_resource(self):
         self.assertPattern(REQUESTS["developer"], r"In `## Checks`, write the exact command of each check, copied "
@@ -2091,7 +2091,7 @@ class FireRunAnalysisProj304Test(unittest.TestCase):
 
 
 class AutodriveFindingsProj305Test(unittest.TestCase):
-    """Guards das correções da análise do autodrive do PROJ-305."""
+    """Guards of the fixes from the analysis of the PROJ-305 autodrive."""
 
     def test_final_gate_comes_from_a_script_and_repeats_what_decides_in_the_question(self):
         final = MODES["autodrive"].split("## Final gate", 1)[1].split("\n## ", 1)[0]
@@ -2108,7 +2108,7 @@ class AutodriveFindingsProj305Test(unittest.TestCase):
         self.assertIn("only after receiving the guidance", answer)
         resume = mode.split("## Resume", 1)[1]
         self.assertIn("`next action: guide the final adjustment`: take up the guidance question", resume)
-        # Queda entre a decisão final e o efeito: aplica o efeito pela linha já gravada, sem nova pergunta.
+        # Crash between the final decision and the effect: applies the effect by the line already written, without a new question.
         self.assertIn("A final answer already recorded in `final | end` after the last opening closes that "
                       "gate's question", resume)
         self.assertIn("If the effect already left a new contract or round on disk, go on from there", resume)
@@ -2167,7 +2167,7 @@ class FireStepWrapperAdapterTest(unittest.TestCase):
                        "wait.py --name <name> <output> && python3 <skill>/scripts/rounds.py qa <run_dir>"):
             self.assertIn(excerpt, cc)
         self.assertNotIn("&& python3 <skill>/scripts/step.py build", cc)
-        # a frase que test_isolation fixa continua
+        # the phrase test_isolation pins stays
         self.assertIn("run without changing or rewriting it `python3 <skill>/scripts/wait.py --name <name> "
                       "<output>`", cc)
 
@@ -2220,19 +2220,19 @@ class FireAssembledRequestTest(unittest.TestCase):
         self.assertIn("request.py assemble <run_dir> Pilot --gate <gate>", MODES["autodrive"])
 
     def test_reader_literals_in_the_docs_and_templates_are_the_same(self):
-        # R3 do PROJ-202: o modelo é o que o worker lê; a doc diz o que ele leva, e os dois não podem divergir
+        # R3 of PROJ-202: the template is what the worker reads; the doc says what it carries, and the two may not diverge
         literal = re.compile(r'literally:? "([^"]+)"')
         pilot = MODES["autodrive"].split("\n## Pilot\n", 1)[1].split("\n## ", 1)[0]
-        passo3 = MODES["review"].split("\n3. ", 1)[1].split("\n4. ", 1)[0]
+        step3_text = MODES["review"].split("\n3. ", 1)[1].split("\n4. ", 1)[0]
         fix = MODES["review"].split("## Fix review", 1)[1].split("\n## ", 1)[0]
-        passo5 = re.search(r"^   - With `isolated_context: yes`, write `phase: critique`[^\n]*", SKILL, re.M).group(0)
-        for template, excerpt, how_many in (("pilot", pilot, 1), ("reviewer", passo3, 6), ("reviewer", fix, 1),
-                                        ("critic", passo5, 1)):
+        step5_text = re.search(r"^   - With `isolated_context: yes`, write `phase: critique`[^\n]*", SKILL, re.M).group(0)
+        for template, excerpt, how_many in (("pilot", pilot, 1), ("reviewer", step3_text, 6), ("reviewer", fix, 1),
+                                        ("critic", step5_text, 1)):
             findings = literal.findall(excerpt)
             self.assertEqual(len(findings), how_many, template)
-            for frase in findings:
-                with self.subTest(template=template, frase=frase[:50]):
-                    self.assertIn(frase.replace("review-MM", "review-{{mm}}"), REQUESTS[template])
+            for phrase in findings:
+                with self.subTest(template=template, phrase=phrase[:50]):
+                    self.assertIn(phrase.replace("review-MM", "review-{{mm}}"), REQUESTS[template])
 
     def test_skill_no_longer_has_the_worker_literals(self):
         for literal in ("Work only in `directory:`: enter it", "Record each requirement once",
@@ -2252,7 +2252,7 @@ class FireAssembledRequestTest(unittest.TestCase):
 
 
 class FireOpenSheetTest(unittest.TestCase):
-    """Alvo 12: o Orchestrator usa a ficha do `step.py open` em vez de explorar a skill e o ambiente."""
+    """Target 12: the Orchestrator uses the sheet of `step.py open` instead of exploring the skill and the environment."""
 
     def test_skill_does_not_order_reading_roots_by_shell(self):
         self.assertNotIn("printf 'FIRE_OUT=", SKILL)
@@ -2267,12 +2267,12 @@ class FireOpenSheetTest(unittest.TestCase):
         self.assertIn("`permission:` line of `step.py open`", text)
         self.assertIn("printenv CLAUDE_PID", text)
 
-    def test_roots_without_open_by_shell(self):  # retomada, teardown e correção não rodam o abrir
+    def test_roots_without_open_by_shell(self):  # resume, teardown and correction do not run open
         self.assertRegex(SKILL, r"Without `open`[^\n]*shell[^\n]*empty")
 
     def test_repository_checked_by_the_sheet(self):
         self.assertIn("by the `repository:` and `origin:` lines of `open`, without another command", SKILL)
 
     def test_size(self):
-        self.assertLessEqual(len(SKILL.encode()), 73600)  # +100: ponteiro do QA proporcional para modes/review.md; +100: ponteiros do aceite visual para modes/visual-ticket.md; +600: Record erratum no gate `decision` (R6 do PROJ-202)
+        self.assertLessEqual(len(SKILL.encode()), 73600)  # +100: pointer of the proportional QA to modes/review.md; +100: pointers of the visual acceptance to modes/visual-ticket.md; +600: Record erratum at the `decision` gate (R6 of PROJ-202)
         self.assertLessEqual(len(ADAPTER_FILES["claude-code"].encode()), 10248)

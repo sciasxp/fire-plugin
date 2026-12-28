@@ -1,4 +1,4 @@
-"""Contabilidade da rodada do Fire (`scripts/rounds.py`): `antes`, `build` e `qa`."""
+"""Accounting of the Fire round (`scripts/rounds.py`): `before`, `build` and `qa`."""
 from __future__ import annotations
 
 import contextlib
@@ -29,8 +29,8 @@ TESTS_TEXT = "import XCTest\nfunc testUm() {}\nfunc testDois() {}\n"
 GATE = f"make verify SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}'"
 NOT_CHECKED = "not checked: -"
 LOG_GATE = "evidence/r01-gate-orchestrator.txt"
-QA_COMMAND = "make test-file ARQ=ATests → 0; 3 testes"  # o que o QA roda; o gate é do Orchestrator
-QA_COMMANDS = f"- {QA_COMMAND}\n- conferi {LOG_GATE} → 0\n"  # e o log do gate, que o relatório cita
+QA_COMMAND = "make test-file ARQ=ATests → 0; 3 tests"  # what QA runs; the gate is the Orchestrator's
+QA_COMMANDS = f"- {QA_COMMAND}\n- checked {LOG_GATE} → 0\n"  # and the gate log, which the report cites
 
 
 class Base(unittest.TestCase):
@@ -43,13 +43,13 @@ class Base(unittest.TestCase):
         project_name.write_text(before)
 
     def full_queue(self) -> str:
-        """Fila de builds que desiste sem rodar o comando."""
+        """Build queue that gives up without running the command."""
         queue = self.run_dir.parent / "fila-cheia"
         queue.write_text("#!/bin/sh\necho 'fila-cheia: sem vaga no prazo; nada rodou' >&2\nexit 75\n")
         queue.chmod(0o755)
         return str(queue)
 
-    ONTOLOGY = False  # com True, a ontologia está disponível na base (sem a nota `unavailable at base`)
+    ONTOLOGY = False  # with True, the ontology is available at the base (without the note `unavailable at base`)
 
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -96,7 +96,7 @@ class Base(unittest.TestCase):
 
     def write_contract(self, files=("Sources/", "DemoAppTests/"), knowledge="-", ontology="-"):
         (self.run_dir / "contract-r1.md").write_text(
-            "# Contract PROJ-1 r1\n## Intent\nx\n## Expectations\n- E1: abre\n- E2: ordena\n## Out of scope\n-\n"
+            "# Contract PROJ-1 r1\n## Intent\nx\n## Expectations\n- E1: opens\n- E2: sorts\n## Out of scope\n-\n"
             f"## Ontology\n{ontology}\n## Knowledge\n{knowledge}\n## Files\n"
             + "".join(f"- {a}\n" for a in files) + "## Decisions and gaps\n- design trigger: none\n")
 
@@ -116,7 +116,7 @@ class Base(unittest.TestCase):
         return self.git(self.wt, "rev-parse", "HEAD")
 
 
-class AntesTest(Base):
+class BeforeTest(Base):
     def test_writes_tests_and_checkout_and_does_not_overwrite(self):
         code, lines = self.run_script("before")
         self.assertEqual((code, lines), (0, ["ok", NOT_CHECKED]))
@@ -133,16 +133,16 @@ class AntesTest(Base):
         self.assertEqual((self.run_dir / "checkout-before-r01.txt").read_text(), before)
 
     def test_one_existing_file_prevents_writing_the_other(self):
-        (self.run_dir / "checkout-before-r01.txt").write_text("velho\n")
+        (self.run_dir / "checkout-before-r01.txt").write_text("old\n")
         code, lines = self.run_script("before")
         self.assertEqual(code, 1)
         self.assertEqual(lines[0], f"checkout-before-r01.txt: already exists in {self.run_dir}; not overwritten")
         self.assertFalse((self.run_dir / "tests-before-r01.txt").exists())
 
     def test_main_checkout_status_goes_in_the_file(self):
-        self.write_file(self.repo, "solto.txt", "x")
+        self.write_file(self.repo, "loose.txt", "x")
         self.assertEqual(self.run_script("before")[0], 0)
-        self.assertEqual(rounds.read_snapshot(self.run_dir / "checkout-before-r01.txt")["status"], "?? solto.txt")
+        self.assertEqual(rounds.read_snapshot(self.run_dir / "checkout-before-r01.txt")["status"], "?? loose.txt")
 
     def test_test_list_uses_extended_regex(self):
         (self.run_dir / "project.md").write_text(
@@ -168,7 +168,7 @@ class AntesTest(Base):
         self.assertEqual(rounds.main(["before"]), 2)
         self.assertEqual(rounds.main(["before", str(self.run_dir), "extra"]), 2)
         self.assertEqual(rounds.main(["before", str(self.run_dir), "--report", "x.md"]), 2)
-        self.assertEqual(rounds.main(["depois", str(self.run_dir)]), 2)
+        self.assertEqual(rounds.main(["after", str(self.run_dir)]), 2)
         (self.run_dir / "project.md").unlink()
         self.assertEqual(self.run_script("before")[0], 2)
         (self.run_dir / "run.md").unlink()
@@ -218,13 +218,13 @@ class SensitiveTest(Base):
 
 
 class BuildBase(Base):
-    red_test: str | None = None  # SHA do commit só de teste que `delivery` grava antes do código
+    red_test: str | None = None  # SHA of the test-only commit that `delivery` makes before the code
 
     def report(self, commit: str, name: str = "round-01-build.md", where: Path | None = None,
                   red: list[str] | None = None, **changes_map) -> Path:
         if red is None:
-            red = [f"make test → 2; commit: {self.red_test}; testTres falhou"] if self.red_test else \
-                ["red: waived — sem teste viável"]
+            red = [f"make test → 2; commit: {self.red_test}; testTres failed"] if self.red_test else \
+                ["red: waived — no viable test"]
         fields = {"run": RUN_ID, "round": "01", "contract": "contract-r1.md", "commit": commit}
         fields.update(changes_map)
         header = "".join(f"- {k}: {v}\n" for k, v in fields.items() if v is not None)
@@ -232,7 +232,7 @@ class BuildBase(Base):
         target.write_text(
             f"# Build round 01\n{header}## Plan\nx\n## Red\n" + "".join(f"- {l}\n" for l in red) +
             "## Checks\n"
-            f"- make test SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 3 testes\n"
+            f"- make test SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 3 tests\n"
             "## Obstacles\n-\n")
         return target
 
@@ -243,13 +243,13 @@ class BuildBase(Base):
         return commit
 
     def tdd(self, code: dict[str, str]) -> str:
-        """Commit só de teste (o vermelho, guardado em `teste_vermelho`) e depois o de `codigo`; devolve o de código."""
+        """Test-only commit (the red one, kept in `red_test`) and then the code one; returns the code one."""
         path = self.wt / "DemoAppTests/ATests.swift"
         self.red_test = super().make_commit({"DemoAppTests/ATests.swift": path.read_text() + "func testNovo() {}\n"})
         return super().make_commit(code)
 
     def make_commit(self, files: dict[str, str] | None = None) -> str:
-        """Sem `arquivos`, a entrega padrão: primeiro o commit só de teste (o vermelho), depois o de código."""
+        """Without files, the default delivery: first the test-only commit (the red one), then the code one."""
         if files is not None:
             return super().make_commit(files)
         self.red_test = super().make_commit({"DemoAppTests/ATests.swift": TESTS_TEXT + "func testTres() {}\n"})
@@ -340,13 +340,13 @@ class BuildTest(BuildBase):
 
     def test_dirty_worktree(self):
         self.delivery()
-        self.write_file(self.wt, "lixo.txt", "x")
+        self.write_file(self.wt, "junk.txt", "x")
         code, lines = self.run_script("build")
         self.assertEqual((code, self.problems(lines)),
-                         (1, ["git status --porcelain of the worktree is not empty: ?? lixo.txt"]))
+                         (1, ["git status --porcelain of the worktree is not empty: ?? junk.txt"]))
 
     def round_2_after_the_fix(self, request_doc: bool) -> str:
-        """Rodada 01 aceita, commit fora de `## Files` e rodada 02 entregue; devolve o resultado do build dela."""
+        """Round 01 accepted, commit outside `## Files` and round 02 delivered; returns the result of its build."""
         self.delivery()
         self.assertEqual(self.run_script("build")[0], 0)
         if request_doc:
@@ -389,7 +389,7 @@ class BuildTest(BuildBase):
                          (1, [f"diff {self.base[:12]}..HEAD outside ## Files: Package.swift, Sourcesx/B.swift"]))
 
     def test_comment_after_the_path_in_files_does_not_fail(self):
-        self.write_contract(files=("`Sources/` (só o A.swift)", "DemoAppTests/ — testes novos"))
+        self.write_contract(files=("`Sources/` (only A.swift)", "DemoAppTests/ — new tests"))
         self.assertEqual(self.run_script("before")[0], 0)
         commit = self.make_commit({"Sources/A.swift": "let a = 2\n", "Package.swift": "x\n",
                                 "DemoAppTests/ATests.swift": TESTS_TEXT + "func testTres() {}\n"})
@@ -411,7 +411,7 @@ class BuildTest(BuildBase):
     def test_changed_main_checkout(self):
         for label, change in (("main checkout HEAD", lambda: self.git(self.repo, "commit", "-q", "--allow-empty", "-m", "y")),
                              ("local main", lambda: self.git(self.repo, "update-ref", "refs/heads/main", self.wt_head())),
-                             ("main checkout git status --porcelain", lambda: self.write_file(self.repo, "novo.txt", "x"))):
+                             ("main checkout git status --porcelain", lambda: self.write_file(self.repo, "new.txt", "x"))):
             with self.subTest(label):
                 self.setUp()
                 self.delivery()
@@ -426,7 +426,7 @@ class BuildTest(BuildBase):
         return self.git(self.wt, "rev-parse", "HEAD")
 
     def test_deleted_test_goes_to_the_orchestrator_with_names_and_counts(self):
-        """Decidir se o contrato muda o comportamento do teste é julgamento: a queda não é problema duro."""
+        """Deciding whether the contract changes the behavior of the test is a judgment: the drop is not a hard problem."""
         self.assertEqual(self.run_script("before")[0], 0)
         commit = self.make_commit({"DemoAppTests/ATests.swift": "import XCTest\nfunc testUm() {}\n"})
         self.report(commit)
@@ -449,14 +449,14 @@ class BuildTest(BuildBase):
     def write_checks(self, commit: str, *lines: str):
         (self.inputs_dir / "round-01-build.md").write_text(
             f"# Build round 01\n- run: {RUN_ID}\n- round: 01\n- contract: contract-r1.md\n- commit: {commit}\n"
-            f"## Red\n- make test → 2; commit: {self.red_test}; testTres falhou\n"
+            f"## Red\n- make test → 2; commit: {self.red_test}; testTres failed\n"
             "## Checks\n" + "".join(f"- {l}\n" for l in lines))
 
     def test_profile_check_without_the_run_destination(self):
         commit = self.delivery()
         self.write_checks(
-            commit, "make test SIM_DESTINATION='platform=iOS Simulator,name=fire-x' → 0; 3 testes",
-            f"cd {self.wt} && make verify → 0; 3 testes")
+            commit, "make test SIM_DESTINATION='platform=iOS Simulator,name=fire-x' → 0; 3 tests",
+            f"cd {self.wt} && make verify → 0; 3 tests")
         code, lines = self.run_script("build")
         self.assertEqual(code, 1)
         destination = f"({RUN_ID} or the UDID recorded in environment.md)"
@@ -465,30 +465,30 @@ class BuildTest(BuildBase):
             f"Checks: 'cd {self.wt} && make verify' without this run's destination {destination}"])
 
     def test_gate_not_run_in_prose_does_not_fail_and_goes_to_the_orchestrator(self):
-        """`make verify não rodado: …` abria retry por falta de destino."""
+        """`make verify not run: …` used to open a retry for lack of a destination."""
         commit = self.delivery()
         self.write_checks(
-            commit, f"make test SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 3 testes",
-            "make verify não rodado: make test é o mesmo alvo (verify: test); o gate fica com o Orchestrator.")
+            commit, f"make test SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 3 tests",
+            "make verify not run: make test is the same target (verify: test); the gate stays with the Orchestrator.")
         code, lines = self.run_script("build")
         self.assertEqual((code, lines[0]), (0, "ok"))
         self.assertTrue(lines[-1].startswith("not checked: `## Checks` commands without a destination check"))
-        self.assertIn("`make verify não rodado:", lines[-1])
+        self.assertIn("`make verify not run:", lines[-1])
 
     def test_make_of_another_target_is_not_a_profile_command_and_goes_to_the_orchestrator(self):
-        """Caso real PROJ-309 r04: `make docs-sync` aceito no fluxo real não pode abrir retry."""
+        """Real case PROJ-309 r04: a `make docs-sync` accepted in the real flow cannot open a retry."""
         commit = self.delivery()
         self.write_checks(
-            commit, "make docs-sync → 0; diff de _docs/INDEX.md com 1 inserção",
+            commit, "make docs-sync → 0; diff of _docs/INDEX.md with 1 insertion",
             "make -s docs-sync → 0",
-            f"make verify SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 1872 testes",
-            "xcodebuild test -destination 'name=outro' → 0",
-            "git status --porcelain → vazio")
+            f"make verify SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}' → 0; 1872 tests",
+            "xcodebuild test -destination 'name=other' → 0",
+            "git status --porcelain → empty")
         code, lines = self.run_script("build")
         self.assertEqual((code, lines[0]), (0, "ok"))
         self.assertEqual(lines[-1], (
             "not checked: `## Checks` commands without a destination check (see whether they use a resource of another "
-            "run): `make docs-sync`, `make -s docs-sync`, `xcodebuild test -destination 'name=outro'`, "
+            "run): `make docs-sync`, `make -s docs-sync`, `xcodebuild test -destination 'name=other'`, "
             "`git status --porcelain`"))
 
     def test_resource_field_value_of_the_environment_counts_as_destination(self):
@@ -497,10 +497,10 @@ class BuildTest(BuildBase):
             f"# Environment PROJ-1 {RUN_ID}\n- run: {RUN_ID}\n- worktree: {self.wt}\n"
             f"- deriveddata: WorkspacePath=/x/y.xcodeproj\n- simulator: {UDID} sim-fixo {RUNTIME}\n- teardown: pending\n")
         self.write_checks(
-            commit, f"make test SIM_DESTINATION='platform=iOS Simulator,id={UDID}' → 0; 3 testes",
-            f"make test SIM_DESTINATION='platform=iOS Simulator,id={OTHER_UDID}' → 0; 3 testes",
-            f"make test SIM_DESTINATION='platform=iOS Simulator,OS={RUNTIME},name=sim-fixo' → 0; 3 testes",
-            "make test SIM_DESTINATION='platform=iOS Simulator,name=x' PROJECT=/x/y.xcodeproj → 0; 3 testes")
+            commit, f"make test SIM_DESTINATION='platform=iOS Simulator,id={UDID}' → 0; 3 tests",
+            f"make test SIM_DESTINATION='platform=iOS Simulator,id={OTHER_UDID}' → 0; 3 tests",
+            f"make test SIM_DESTINATION='platform=iOS Simulator,OS={RUNTIME},name=sim-fixo' → 0; 3 tests",
+            "make test SIM_DESTINATION='platform=iOS Simulator,name=x' PROJECT=/x/y.xcodeproj → 0; 3 tests")
         code, lines = self.run_script("build")
         self.assertEqual(code, 1)
         problems = self.problems(lines)
@@ -536,7 +536,7 @@ class BuildTest(BuildBase):
 
 
 class RedTest(BuildBase):
-    """`## Red`: a rodada que altera código precisa do commit só de teste antes do código."""
+    """`## Red`: a round that changes code needs the test-only commit before the code."""
 
     TEST_FILE = {"DemoAppTests/ATests.swift": TESTS_TEXT + "func testTres() {}\n"}
     CODE = {"Sources/A.swift": "let a = 2\n"}
@@ -552,8 +552,8 @@ class RedTest(BuildBase):
         return code, lines[:-1] if lines[-1:] and lines[-1].startswith("not checked:") else lines
 
     def test_test_before_the_code_with_nonzero_exit(self):
-        teste, _ = self.deliver(self.TEST_FILE, self.CODE, red=[])
-        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 65; commit: {teste}; testTres"])
+        test_target, _ = self.deliver(self.TEST_FILE, self.CODE, red=[])
+        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 65; commit: {test_target}; testTres"])
         self.assertEqual(self.build(), (0, ["ok"]))
 
     def test_missing_section_fails_with_code_in_the_round(self):
@@ -563,8 +563,8 @@ class RedTest(BuildBase):
         self.assertTrue(lines[0].startswith("## Red missing or empty"))
 
     def test_exit_zero_is_not_red(self):
-        teste, _ = self.deliver(self.TEST_FILE, self.CODE, red=[])
-        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 0; commit: {teste}; testTres"])
+        test_target, _ = self.deliver(self.TEST_FILE, self.CODE, red=[])
+        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 0; commit: {test_target}; testTres"])
         self.assertEqual(self.build()[1], ["Red: 'make test' exited with 0; red is an exit code other than 0"])
 
     def test_mixed_commit_fails(self):
@@ -578,11 +578,11 @@ class RedTest(BuildBase):
     def test_code_commit_before_the_test_fails(self):
         self.assertEqual(self.run_script("before")[0], 0)
         Base.make_commit(self, self.CODE)
-        teste = Base.make_commit(self, self.TEST_FILE)
-        self.report(teste, red=[f"make test → 65; commit: {teste}; testTres"])
+        test_target = Base.make_commit(self, self.TEST_FILE)
+        self.report(test_target, red=[f"make test → 65; commit: {test_target}; testTres"])
         code, lines = self.build()
         self.assertEqual(code, 1)
-        self.assertTrue(lines[0].startswith(f"Red: commit {teste[:12]} comes after the first code commit"))
+        self.assertTrue(lines[0].startswith(f"Red: commit {test_target[:12]} comes after the first code commit"))
 
     def test_commit_outside_the_round_fails(self):
         self.assertEqual(self.run_script("before")[0], 0)
@@ -593,16 +593,16 @@ class RedTest(BuildBase):
         self.assertEqual(self.build()[1], [f"Red: commit {other[:12]} is not in {self.base[:12]}..HEAD"])
 
     def test_line_outside_the_template_fails(self):
-        self.deliver(self.TEST_FILE, self.CODE, red=["falhou antes, passou depois"])
+        self.deliver(self.TEST_FILE, self.CODE, red=["failed before, passed after"])
         code, lines = self.build()
         self.assertEqual(code, 1)
         self.assertTrue(lines[0].startswith("Red: line outside the template"))
 
     def test_waiver_with_reason_goes_to_the_orchestrator(self):
-        self.deliver(self.CODE, red=["red: waived — refactor sem mudança de comportamento"])
+        self.deliver(self.CODE, red=["red: waived — refactor without a behavior change"])
         code, lines = self.run_script("build")
         self.assertEqual((code, lines[0]), (0, "ok"))
-        self.assertIn("red waived by the Developer: refactor sem mudança de comportamento", lines[-1])
+        self.assertIn("red waived by the Developer: refactor without a behavior change", lines[-1])
 
     def test_test_only_round_does_not_require_the_section(self):
         self.deliver(self.TEST_FILE, red=[])
@@ -610,25 +610,25 @@ class RedTest(BuildBase):
 
     def test_next_round_counts_from_the_head_before_it(self):
         self.deliver(self.TEST_FILE, self.CODE, red=[])
-        teste1 = self.git(self.wt, "rev-list", "--reverse", f"{self.base}..HEAD").split()[0]
-        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 65; commit: {teste1}; testTres"])
+        test1 = self.git(self.wt, "rev-list", "--reverse", f"{self.base}..HEAD").split()[0]
+        self.report(self.git(self.wt, "rev-parse", "HEAD"), red=[f"make test → 65; commit: {test1}; testTres"])
         self.assertEqual(self.build()[0], 0)
         self.write_run_md(round_nn="02")
         self.assertEqual(self.run_script("before")[0], 0)
         Base.make_commit(self, {"Sources/A.swift": "let a = 3\n"})
         self.report(self.git(self.wt, "rev-parse", "HEAD"), "round-02-build.md", round="02",
-                       red=[f"make test → 65; commit: {teste1}; testTres"])
+                       red=[f"make test → 65; commit: {test1}; testTres"])
         code, lines = self.build()
         self.assertEqual(code, 1)
         self.assertIn("is not in", lines[0])
 
 
 class RedVerifyTest(BuildBase):
-    """`red: verify`: o build roda o comando de `## Red` com a worktree no commit só de teste."""
+    """`red: verify`: build runs the command of `## Red` with the worktree at the test-only commit."""
 
     MAKEFILE = ("test:\n\tgrep -q 'let a = 2' ../Sources/A.swift\n"
                 "verde:\n\ttrue\n"
-                "devagar:\n\tsleep 5\n")
+                "slow:\n\tsleep 5\n")
     DESTINATION = f"SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}'"
 
     def setUp(self):
@@ -638,11 +638,11 @@ class RedVerifyTest(BuildBase):
 
     def deliver(self, command: str) -> tuple[str, str]:
         self.assertEqual(self.run_script("before")[0], 0)
-        teste = Base.make_commit(self, {"DemoAppTests/ATests.swift": TESTS_TEXT + "func testTres() {}\n",
+        test_target = Base.make_commit(self, {"DemoAppTests/ATests.swift": TESTS_TEXT + "func testTres() {}\n",
                                      "DemoAppTests/Makefile": self.MAKEFILE})
         code = Base.make_commit(self, {"Sources/A.swift": "let a = 2\n"})
-        self.report(code, red=[f"{command} → 2; commit: {teste}; testTres"])
-        return teste, code
+        self.report(code, red=[f"{command} → 2; commit: {test_target}; testTres"])
+        return test_target, code
 
     def build(self) -> tuple[int, list[str]]:
         code, lines = self.run_script("build")
@@ -654,19 +654,19 @@ class RedVerifyTest(BuildBase):
         self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
 
     def test_test_that_fails_without_the_code_is_accepted_and_writes_evidence(self):
-        teste, code = self.deliver(f"make -C DemoAppTests test {self.DESTINATION}")
+        test_target, code = self.deliver(f"make -C DemoAppTests test {self.DESTINATION}")
         self.assertEqual(self.build(), (0, ["ok"]))
         self.assert_worktree_de_volta(code)
         evidence = (self.run_dir / "round-01-build-red.txt").read_text()
-        self.assertIn(f"- commit: {teste}", evidence)
+        self.assertIn(f"- commit: {test_target}", evidence)
         self.assertIn("- code: 2", evidence)
 
     def test_test_that_passes_without_the_code_fails(self):
-        teste, code = self.deliver(f"make -C DemoAppTests verde {self.DESTINATION}")
+        test_target, code = self.deliver(f"make -C DemoAppTests verde {self.DESTINATION}")
         outcome, lines = self.build()
         self.assertEqual(outcome, 1)
         self.assertEqual(len(lines), 1)
-        self.assertTrue(lines[0].startswith("Red: ") and f"exits with 0 at commit {teste[:12]}" in lines[0])
+        self.assertTrue(lines[0].startswith("Red: ") and f"exits with 0 at commit {test_target[:12]}" in lines[0])
         self.assert_worktree_de_volta(code)
 
     def test_command_other_than_the_target_test_fails_without_running(self):
@@ -678,13 +678,13 @@ class RedVerifyTest(BuildBase):
         self.assert_worktree_de_volta(code)
 
     def test_command_without_the_run_destination_fails(self):
-        self.deliver("make -C DemoAppTests test SIM_DESTINATION='platform=iOS Simulator,name=fire-outro'")
+        self.deliver("make -C DemoAppTests test SIM_DESTINATION='platform=iOS Simulator,name=fire-other'")
         outcome, lines = self.build()
         self.assertEqual(outcome, 1)
         self.assertIn("without this run's destination", lines[0])
 
     def test_timeout_goes_to_the_orchestrator(self):
-        _, code = self.deliver(f"make -C DemoAppTests devagar {self.DESTINATION}")
+        _, code = self.deliver(f"make -C DemoAppTests slow {self.DESTINATION}")
         old, rounds.RED_TIMEOUT = rounds.RED_TIMEOUT, 1
         self.addCleanup(setattr, rounds, "RED_TIMEOUT", old)
         outcome, lines = self.run_script("build")
@@ -721,7 +721,7 @@ class BuildWithOntologyTest(BuildBase):
             "and `fingerprints_in_base: false` waives it"))
 
     def test_availability_comes_from_the_note_and_not_from_the_worktree_makefile(self):
-        """Sem Makefile na worktree, a ausência da nota `unavailable at base` ainda pede o `ontology-diff`."""
+        """Without a Makefile in the worktree, the absence of the note `unavailable at base` still calls for the `ontology-diff`."""
         self.assertFalse((self.wt / "Makefile").exists())
         self.delivery()
         self.assertTrue(self.run_script("build")[1][-1].startswith("not checked: `make -s ontology-diff BASE="))
@@ -776,7 +776,7 @@ class GateCommandTest(Base):
                 self.gate(gate)
                 command = self.matches_one()
                 expected = worktree + ("/x.sh" if gate.startswith("sh") else "")
-                # o próprio sh é o oráculo: o shlex não tira a barra de `\$` dentro de aspas duplas
+                # sh itself is the oracle: shlex does not remove the backslash of `\$` inside double quotes
                 word = subprocess.run(["sh", "-c", f'set -- {command}; printf %s "${index + 1}"'],
                                          capture_output=True, text=True, check=True).stdout
                 self.assertEqual(word, expected, command)
@@ -800,7 +800,7 @@ class GateCommandTest(Base):
             self.assertEqual(self.matches_one(), f"ls {self.wt}")
 
     def test_base_sha_becomes_the_base_sha_of_run_md(self):
-        # em base de épico, o gate do demo-ios compara convenções com a base da execução, não com origin/main
+        # on an epic base, the demo-ios gate compares conventions with the run's base, not with origin/main
         self.gate("make verify SIM_DESTINATION='platform=iOS Simulator,name={SIMULATOR}' DDD_BASE_REF={BASE_SHA}",
                   platform=True)
         self.assertEqual(self.matches_one(), f"{GATE} DDD_BASE_REF={self.base}")
@@ -846,14 +846,14 @@ class QaTest(QaBase):
         self.assertEqual((code, lines, pending), (0, ["ok", "result: formal PASS"], [NOT_CHECKED]))
 
     def test_pass_does_not_depend_on_the_gate(self):
-        """O gate canônico é da revisão: o `PASS` vale sem nota, sem evidência e sem citação do log."""
+        """The canonical gate belongs to the review: the `PASS` holds without a note, without evidence and without citing the log."""
         self.report(commands=f"- {QA_COMMAND}\n")
         self.assertNotIn("gate r01", (self.run_dir / "run.md").read_text())
         self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
 
     def test_pass_with_backticks_and_bold_in_the_cells_and_the_command(self):
         self.report(verdict="`PASS`", table="| `E1` | **PASS** | `evidence/r01-e1.txt` |\n| E2 | PASS | evidence/r01-e2.txt |\n",
-                       commands=f"- `{QA_COMMAND.split(' → ')[0]}` → 0; 42 testes\n- `cat {LOG_GATE}` → 0\n")
+                       commands=f"- `{QA_COMMAND.split(' → ')[0]}` → 0; 42 tests\n- `cat {LOG_GATE}` → 0\n")
         self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
 
     def defect(self, *problems: str, **kw):
@@ -882,8 +882,8 @@ class QaTest(QaBase):
 
     def test_dirty_worktree_after_qa(self):
         self.report()
-        self.write_file(self.wt, "lixo.txt", "x")
-        self.defect("git status --porcelain of the worktree is not empty: ?? lixo.txt")
+        self.write_file(self.wt, "junk.txt", "x")
+        self.defect("git status --porcelain of the worktree is not empty: ?? junk.txt")
 
     def test_expectation_without_row_or_not_pass(self):
         self.report(table="| E1 | PASS | evidence/r01-e1.txt |\n")
@@ -894,56 +894,56 @@ class QaTest(QaBase):
     def test_evidence_from_another_round_or_missing(self):
         self.report(table="| E1 | PASS | evidence/r02-e1.txt |\n| E2 | PASS | evidence/r01-e2.txt |\n")
         self.defect("E1: evidence 'evidence/r02-e1.txt', expected evidence/r01-<file>")
-        self.report(table="| E1 | PASS | evidence/r01-e1.txt |\n| E2 | PASS | evidence/r01-faltou.txt |\n")
-        self.defect(f"E2: missing evidence: {self.run_dir / 'evidence/r01-faltou.txt'}")
+        self.report(table="| E1 | PASS | evidence/r01-e1.txt |\n| E2 | PASS | evidence/r01-missing.txt |\n")
+        self.defect(f"E2: missing evidence: {self.run_dir / 'evidence/r01-missing.txt'}")
         self.report(table="| E1 | PASS | evidence/r01-../../x |\n| E2 | PASS | evidence/r01-e2.txt |\n")
         self.defect("E1: evidence 'evidence/r01-../../x', expected evidence/r01-<file>")
 
     def test_evidence_cell_with_several_files(self):
-        """Caso real PROJ-310 r03: `evidence/r03-e4.txt, evidence/r03-e4-mutations.txt` numa célula só."""
+        """Real case PROJ-310 r03: `evidence/r03-e4.txt, evidence/r03-e4-mutations.txt` in a single cell."""
         (self.run_dir / "evidence" / "r01-e1-mutations.txt").write_text("ok\n")
         (self.run_dir / "evidence" / "r01-verify.log").write_text("ok\n")
         self.report(table="| E1 | PASS | evidence/r01-e1.txt, evidence/r01-e1-mutations.txt |\n"
                               "| E2 | PASS | `evidence/r01-e2.txt` evidence/r01-verify.log |\n")
         self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
-        self.report(table="| E1 | PASS | evidence/r01-e1.txt, evidence/r01-faltou.log |\n"
-                              "| E2 | PASS | evidence/r01-e2.txt, evidence/r02-outra.txt |\n")
-        self.defect(f"E1: missing evidence: {self.run_dir / 'evidence/r01-faltou.log'}",
-                     "E2: evidence 'evidence/r02-outra.txt', expected evidence/r01-<file>")
+        self.report(table="| E1 | PASS | evidence/r01-e1.txt, evidence/r01-missing.log |\n"
+                              "| E2 | PASS | evidence/r01-e2.txt, evidence/r02-other.txt |\n")
+        self.defect(f"E1: missing evidence: {self.run_dir / 'evidence/r01-missing.log'}",
+                     "E2: evidence 'evidence/r02-other.txt', expected evidence/r01-<file>")
 
     def test_zero_tests(self):
-        self.report(commands=f"{QA_COMMANDS}- make test-x → 0; 0 testes executados\n")
-        self.defect("mention of zero tests: '- make test-x → 0; 0 testes executados'")
-        self.report(commands=f"{QA_COMMANDS}- {QA_COMMAND}, 0 testes falharam\n- make y → 0; 10 testes\n")
+        self.report(commands=f"{QA_COMMANDS}- make test-x → 0; 0 tests run\n")
+        self.defect("mention of zero tests: '- make test-x → 0; 0 tests run'")
+        self.report(commands=f"{QA_COMMANDS}- {QA_COMMAND}, 0 tests failed\n- make y → 0; 10 tests\n")
         self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
 
     def test_swift_testing_zero_tests_with_positive_count(self):
-        """O `swift test` imprime o "0 tests" do runner Swift Testing quando o pacote só tem XCTest; o
-        QA comenta a linha e o reask custava ~US$ 0,25 por execução. Com contagem positiva no relatório, não é defeito."""
-        for line in ('- A linha "Test run with 0 tests" do Swift Testing é só o runner; os testes são XCTest.\n',
-                      "- swift-testing: 0 testes (sem suítes)\n"):
+        """`swift test` prints the "0 tests" of the Swift Testing runner when the package only has XCTest; QA
+        comments on the line and the reask used to cost ~US$ 0.25 per run. With a positive count in the report, it is not a defect."""
+        for line in ('- The line "Test run with 0 tests" from Swift Testing is only the runner; the tests are XCTest.\n',
+                      "- swift-testing: 0 tests (no suites)\n"):
             with self.subTest(line=line):
                 self.report(extra=line)
                 self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
 
     def test_swift_testing_zero_tests_without_positive_count(self):
-        """Pacote só com Swift Testing que rodou zero testes: nenhuma contagem positiva, segue defeito."""
-        self.report(commands=f"- make test-file ARQ=ATests → 0\n- conferi {LOG_GATE} → 0\n",
-                       extra="- Swift Testing: 0 testes\n")
-        self.defect("mention of zero tests: '- Swift Testing: 0 testes'")
+        """Package with only Swift Testing that ran zero tests: no positive count, still a defect."""
+        self.report(commands=f"- make test-file ARQ=ATests → 0\n- checked {LOG_GATE} → 0\n",
+                       extra="- Swift Testing: 0 tests\n")
+        self.defect("mention of zero tests: '- Swift Testing: 0 tests'")
 
     def test_swift_testing_zero_tests_with_count_only_outside_commands(self):
-        """A contagem que isenta é a de comando executado (`## Commands`); "o contrato pede 2 testes" não conta."""
-        self.report(commands=f"- make test-file ARQ=ATests → 0\n- conferi {LOG_GATE} → 0\n",
-                       extra="- SwiftTesting: 0 testes\n- o contrato pede 2 testes novos\n")
-        self.defect("mention of zero tests: '- SwiftTesting: 0 testes'")
-        self.report(commands=f"- make test-file ARQ=ATests → 0; 1 teste\n- conferi {LOG_GATE} → 0\n",
-                       extra="- SwiftTesting: 0 testes\n")
+        """The count that exempts is that of a command run (`## Commands`); "the contract asks for 2 tests" does not count."""
+        self.report(commands=f"- make test-file ARQ=ATests → 0\n- checked {LOG_GATE} → 0\n",
+                       extra="- SwiftTesting: 0 tests\n- the contract asks for 2 tests\n")
+        self.defect("mention of zero tests: '- SwiftTesting: 0 tests'")
+        self.report(commands=f"- make test-file ARQ=ATests → 0; 1 test\n- checked {LOG_GATE} → 0\n",
+                       extra="- SwiftTesting: 0 tests\n")
         self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
 
     def test_fail_and_blocked_ask_for_no_reask(self):
         self.report(verdict="FAIL", table="| E1 | FAIL | evidence/r01-e1.txt |\n| E2 | PASS | evidence/r01-e2.txt |\n",
-                       symptom="- E1: testSalvaOffline: não salva sem rede\n- baseline: make verify: erro de link\n")
+                       symptom="- E1: testSalvaOffline: does not save without a network\n- baseline: make verify: link error\n")
         code, lines, pending = self.outcome()
         self.assertEqual((code, lines), (1, ["result: FAIL", "fingerprint: E1: testSalvaOffline",
                                                  "fingerprint: baseline: make verify"]))
@@ -957,12 +957,12 @@ class QaTest(QaBase):
         self.assertEqual(self.outcome()[:2], (1, ["result: FAIL", "fingerprint: -"]))
 
     def test_fail_repeats_fingerprint_of_a_previous_round(self):
-        self.report(verdict="FAIL", symptom="- E1: testA: sintoma velho\n- E2: testB: outro\n")
+        self.report(verdict="FAIL", symptom="- E1: testA: old symptom\n- E2: testB: other\n")
         self.write_run_md(round_nn="02", phase="qa")
         (self.run_dir / "round-01-qa-reask.md").write_text(
             "# QA\n- run: x\n- verdict: FAIL\n## Symptom\n- E1: testA: reask\n")
         self.report(name="round-02-qa.md", verdict="FAIL", round="02",
-                       symptom="- E1: testA: sintoma novo\n- E2: testC: diferente\n")
+                       symptom="- E1: testA: new symptom\n- E2: testC: different\n")
         code, lines, pending = self.outcome()
         self.assertEqual((code, lines), (1, ["result: FAIL",
                                                 "fingerprint: E1: testA; already appeared in the FAIL of round 01",
@@ -979,7 +979,7 @@ class QaTest(QaBase):
         self.report(name="round-01-qa-reask.md")
         self.assertEqual(self.outcome("--report", "round-01-qa-reask.md")[:2],
                          (0, ["ok", "result: formal PASS"]))
-        self.assertEqual(self.run_script("qa", "--report", "round-01-qa-outro.md")[0], 2)
+        self.assertEqual(self.run_script("qa", "--report", "round-01-qa-other.md")[0], 2)
 
     def test_profile_without_gate_or_missing_contract_exit_2(self):
         self.report()
@@ -995,7 +995,7 @@ class QaTest(QaBase):
 
 
 class SubmitTest(Base):
-    """`rounds.py submit`: o handoff só aparece com o gate em 0 e uma revisão, os dois no `HEAD` validado."""
+    """`rounds.py submit`: the handoff only appears with the gate at 0 and a review, both at the validated `HEAD`."""
 
     def setUp(self):
         super().setUp()
@@ -1005,11 +1005,11 @@ class SubmitTest(Base):
 
     def gate(self, code: str = "0", note: str | None = "gate r01", log: str | None = "ok\n",
              commit: str | None = "HEAD", command: str | None = GATE):
-        """O gate do Orchestrator (`modes/review.md`): a nota de `## Notes` e a evidência da rodada, que começa
-        por `commit: <SHA>` e `$ <comando>`; `log=""` grava o arquivo vazio e `log=None` não o grava."""
+        """The Orchestrator's gate (`modes/review.md`): the note in `## Notes` and the round's evidence, which starts
+        with `commit: <SHA>` and `$ <command>`; `log=""` writes the empty file and `log=None` does not write it."""
         file = self.run_dir / "evidence" / "r01-gate-orchestrator.txt"
         file.unlink(missing_ok=True)
-        self.write_run_md(phase="review")  # recomeça `## Notes`, sem a nota do gate anterior
+        self.write_run_md(phase="review")  # restarts `## Notes`, without the note of the previous gate
         run_file = self.run_dir / "run.md"
         run_file.write_text(run_file.read_text().replace(
             "\n## Notes", f"- last validated commit: {self.validated}\n\n## Notes", 1))
@@ -1054,8 +1054,8 @@ class SubmitTest(Base):
                      f"review-01.md is from commit {old_file!r}, worktree HEAD is {new}")
 
     def test_dirty_worktree(self):
-        self.write_file(self.wt, "lixo.txt", "x")
-        self.defect("git status --porcelain of the worktree is not empty: ?? lixo.txt")
+        self.write_file(self.wt, "junk.txt", "x")
+        self.defect("git status --porcelain of the worktree is not empty: ?? junk.txt")
 
     def test_missing_orchestrator_gate(self):
         file = self.run_dir / "evidence" / "r01-gate-orchestrator.txt"
@@ -1070,33 +1070,33 @@ class SubmitTest(Base):
                      f"Orchestrator gate without {file} (missing or empty)")
 
     def test_nonzero_orchestrator_gate_is_not_valid(self):
-        self.gate(code="2")  # a última nota da rodada vale
+        self.gate(code="2")  # the last note of the round counts
         self.defect("Orchestrator gate → code 2, expected 0")
         self.gate(code="0")
         self.assertEqual(self.run_script("submit"), (0, ["ok"]))
 
     def test_gate_note_from_an_old_run_and_from_another_round(self):
-        self.gate(note="gate reexecutado r01")  # a nota da reexecução antiga não vale como a do gate
+        self.gate(note="gate reexecutado r01")  # the note of the old re-execution does not count as the gate's
         self.defect("Orchestrator gate without the note `gate r01: <code>` in ## Notes")
-        self.gate(note="gate r02")  # a nota de outra rodada não vale
+        self.gate(note="gate r02")  # the note of another round does not count
         self.defect("Orchestrator gate without the note `gate r01: <code>` in ## Notes")
-        self.gate(note="effective gate", code=GATE)  # outra nota, não é a do gate
+        self.gate(note="effective gate", code=GATE)  # another note, not the gate's
         self.defect("Orchestrator gate without the note `gate r01: <code>` in ## Notes")
 
     def test_gate_log_test_count_is_left_to_the_reviewer(self):
-        """O log real mistura contadores (xcsift, Swift Testing, bundle vazio): o script não o varre."""
+        """The real log mixes counters (xcsift, Swift Testing, empty bundle): the script does not scan it."""
         self.gate(log="✔ Test run with 0 tests passed after 0.001 seconds.\npassed_tests: 1891\n")
         self.assertEqual(self.run_script("submit"), (0, ["ok"]))
 
     def test_gate_of_another_head(self):
-        """A evidência traz o SHA do HEAD avaliado: gate de outro commit não vale."""
+        """The evidence carries the SHA of the HEAD evaluated: a gate of another commit does not count."""
         self.gate(commit=self.base)
         self.defect(f"Orchestrator gate with commit {self.base!r}, worktree HEAD is {self.commit}")
         self.gate(commit=None)
         self.defect("Orchestrator gate without the line `commit: <SHA>` in the evidence")
 
     def test_gate_with_command_or_destination_of_another_run(self):
-        """Do gate removido do QA: o comando da evidência é o `gate` da execução, com o destino dela."""
+        """From the gate removed from QA: the command of the evidence is the run's `gate`, with its destination."""
         self.gate(command="make verify-lite")
         self.defect("Orchestrator gate with command 'make verify-lite', expected the run's gate")
         self.gate(command=None)
@@ -1109,7 +1109,7 @@ class SubmitTest(Base):
                      f"{GATE.replace(f'name=fire-{RUN_ID}', f'id={UDID}')!r}, expected the run's gate")
 
     def test_gate_destination_may_be_a_resource_field_value(self):
-        """O destino que o `environment.md` registra para a execução (aqui o UDID) vale como o RUN_ID."""
+        """The destination `environment.md` records for the run (here the UDID) counts like the RUN_ID."""
         (self.run_dir / "environment.md").write_text(f"- worktree: {self.wt}\n- simulator: {UDID}\n- teardown: x\n")
         self.gate(command=GATE.replace(f"fire-{RUN_ID}", UDID))
         self.assertEqual(self.run_script("submit"), (0, ["ok"]))
@@ -1125,19 +1125,19 @@ class SubmitTest(Base):
 
 
 class ReducedQaTest(QaBase):
-    """QA reduzido (etapa 5): a rodada 02 só muda teste sobre o commit com `PASS` da rodada 01."""
+    """Reduced QA (stage 5): round 02 only changes tests on top of the commit with the `PASS` of round 01."""
 
     def setUp(self):
         super().setUp()
-        self.report()  # PASS da r01 no commit validado
+        self.report()  # PASS of r01 at the validated commit
         self.previous = self.commit
         self.new = self.make_commit({"DemoAppTests/ATests.swift": TESTS_TEXT + "func testQuatro() {}\n"})
         (self.run_dir / "evidence" / "r02-e1.txt").write_text("ok\n")
-        (self.run_dir / "evidence" / "r02-discriminates.txt").write_text("sem o fundo falha; com o fundo passa\n")
+        (self.run_dir / "evidence" / "r02-discriminates.txt").write_text("without the substance it fails; with the substance it passes\n")
         self.prepare()
 
     def prepare(self, note: str | None = None, contract: str = "contract-r1.md"):
-        """Run na r02 com o gate do Orchestrator (r02) e a nota do QA reduzido."""
+        """Run in r02 with the Orchestrator's gate (r02) and the note of the reduced QA."""
         notes = note if note is not None else f"- 2026-11-14T10:00:00Z reduced qa r02: {self.previous}..{self.new}\n"
         self.write_run_md(round_nn="02", phase="qa")
         text = (self.run_dir / "run.md").read_text().replace("contract-r1.md", contract)
@@ -1218,14 +1218,14 @@ class ReducedQaTest(QaBase):
 
 
 class ProportionalQaTest(QaBase):
-    """QA proporcional (etapa 5, passo 7): a rodada 02 corrige achado menor de review-01 sobre o `PASS` da r01."""
+    """Proportional QA (stage 5, step 7): round 02 fixes a minor finding of review-01 on top of the `PASS` of r01."""
 
     ADJUST = '- 2026-12-08T10:00:00Z adjustment review-01: "fix F1"\n'
-    INHERITANCE = "- E2: o diff só toca Sources/A.swift, fora do fluxo de E2\n"
+    INHERITANCE = "- E2: the diff only touches Sources/A.swift, outside the flow of E2\n"
 
     def setUp(self):
         super().setUp()
-        self.report()  # PASS da r01 no commit validado
+        self.report()  # PASS of r01 at the validated commit
         self.previous = self.commit
         self.new = self.make_commit({"Sources/A.swift": "let a = 3\n"})
         (self.run_dir / "evidence" / "r02-e1.txt").write_text("ok\n")
@@ -1280,17 +1280,17 @@ class ProportionalQaTest(QaBase):
         self.defect("proportional qa: the selection of review-01 includes blocking")
 
     def test_blocking_in_the_singular_does_not_select(self):
-        self.prepare(decision='- 2026-12-08T10:00:00Z adjustment review-01: "fix F1 (não é blocking)"\n')
+        self.prepare(decision='- 2026-12-08T10:00:00Z adjustment review-01: "fix F1 (it is not blocking)"\n')
         self.proportional()
         self.assertEqual(self.run_script("qa"), (0, ["ok", "result: formal PASS", NOT_CHECKED]))
 
     def test_inheritance_with_id_in_backticks(self):
-        self.proportional(inheritance="- `E2`: o diff só toca Sources/A.swift\n")
+        self.proportional(inheritance="- `E2`: the diff only touches Sources/A.swift\n")
         self.assertEqual(self.run_script("qa"), (0, ["ok", "result: formal PASS", NOT_CHECKED]))
 
     def test_selection_by_text_with_blocking_findings(self):
         self.review("| F1 | minor | Sources/A.swift:1 | x | y |\n| F2 | blocking | Sources/A.swift:1 | x | y |\n")
-        self.prepare(decision='- 2026-12-08T10:00:00Z adjustment review-01: "Fix todos os blocking"\n')
+        self.prepare(decision='- 2026-12-08T10:00:00Z adjustment review-01: "Fix all the blocking"\n')
         self.proportional()
         self.defect("proportional qa: the selection of review-01 includes blocking")
 
@@ -1328,7 +1328,7 @@ class ProportionalQaTest(QaBase):
         self.defect("proportional qa: the selection of review-01 reaches no finding")
 
     def test_later_adjustment_from_another_origin(self):
-        self.prepare(decision=self.ADJUST + '- 2026-12-08T11:00:00Z adjustment final (pilot): "corrigir o texto"\n')
+        self.prepare(decision=self.ADJUST + '- 2026-12-08T11:00:00Z adjustment final (pilot): "fix the text"\n')
         self.proportional()
         self.defect("proportional qa: the last adjustment decision is `adjustment final`, not `adjustment review-01`")
 
@@ -1361,45 +1361,45 @@ class ProportionalQaTest(QaBase):
 class ObstaclesTest(Base):
     def report(self, name: str, *lines: str):
         body = "".join(f"- {l}\n" for l in lines) or "-\n"
-        (self.run_dir / name).write_text(f"# Rodada\n- run: {RUN_ID}\n## Obstacles\n{body}## Observations\n- -\n")
+        (self.run_dir / name).write_text(f"# Round\n- run: {RUN_ID}\n## Obstacles\n{body}## Observations\n- -\n")
 
     def obstacles(self, role: str) -> tuple[int, list[str]]:
         return self.run_script("obstacles", role)
 
     def test_round_01_prints_only_hyphen(self):
-        self.report("round-01-build.md", "make x → erro; workaround: y; source: z")
+        self.report("round-01-build.md", "make x → error; workaround: y; source: z")
         self.assertEqual(self.obstacles("Developer"), (0, ["-"]))
         self.assertEqual(self.obstacles("QA"), (0, ["-"]))
 
     def test_round_03_brings_previous_rounds_without_duplicates_most_recent_first(self):
         self.write_run_md(round_nn="03")
-        self.report("round-01-qa.md", "velho → a", "repetido → b", "none", "-")
-        self.report("round-02-qa.md", "novo → c", "repetido → b")
-        self.report("round-03-qa.md", "vigente → d")
-        self.assertEqual(self.obstacles("QA"), (0, ["- novo → c", "- repetido → b", "- velho → a"]))
+        self.report("round-01-qa.md", "old → a", "repeated → b", "none", "-")
+        self.report("round-02-qa.md", "new → c", "repeated → b")
+        self.report("round-03-qa.md", "in force → d")
+        self.assertEqual(self.obstacles("QA"), (0, ["- new → c", "- repeated → b", "- old → a"]))
 
     def test_retry_report_wins(self):
         self.write_run_md(round_nn="02")
         self.report("round-01-qa.md", "original → a")
-        self.report("round-01-qa-reask.md", "refeito → b")
-        self.assertEqual(self.obstacles("QA"), (0, ["- refeito → b"]))
+        self.report("round-01-qa-reask.md", "redone → b")
+        self.assertEqual(self.obstacles("QA"), (0, ["- redone → b"]))
 
     def test_cap_of_ten_lines(self):
         self.write_run_md(round_nn="02")
-        self.report("round-01-qa.md", *[f"passo {i} → erro" for i in range(15)])
+        self.report("round-01-qa.md", *[f"step {i} → error" for i in range(15)])
         code, lines = self.obstacles("QA")
         self.assertEqual((code, len(lines)), (0, 10))
-        self.assertEqual(lines[0], "- passo 0 → erro")
+        self.assertEqual(lines[0], "- step 0 → error")
 
     def test_developer_discards_and_counts_expectations_id_and_run_dir(self):
         self.write_run_md(round_nn="02")
-        self.report("round-01-build.md", "teste da E2 falha → x", f"abre {self.run_dir}/a → y", "make z → w")
+        self.report("round-01-build.md", "test of E2 fails → x", f"opens {self.run_dir}/a → y", "make z → w")
         self.assertEqual(self.obstacles("Developer"), (0, ["- make z → w", "discarded: 2"]))
 
     def test_qa_keeps_line_with_expectations_id(self):
         self.write_run_md(round_nn="02")
-        self.report("round-01-qa.md", "E1 não roda → x")
-        self.assertEqual(self.obstacles("QA"), (0, ["- E1 não roda → x"]))
+        self.report("round-01-qa.md", "E1 does not run → x")
+        self.assertEqual(self.obstacles("QA"), (0, ["- E1 does not run → x"]))
 
     def test_roles_do_not_mix(self):
         self.write_run_md(round_nn="02")
@@ -1410,15 +1410,15 @@ class ObstaclesTest(Base):
 
     def test_line_starting_with_none_is_ignored(self):
         self.write_run_md(round_nn="02")
-        self.report("round-01-qa.md", "None.", "NONE today", "none; all good", "real → erro",
-                       "None of the simulators free → simctl falhou")
+        self.report("round-01-qa.md", "None.", "NONE today", "none; all good", "real → error",
+                       "None of the simulators free → simctl failed")
         self.assertEqual(self.obstacles("QA"),
-                         (0, ["- real → erro", "- None of the simulators free → simctl falhou"]))
+                         (0, ["- real → error", "- None of the simulators free → simctl failed"]))
 
     def test_qa_discards_and_counts_line_the_request_would_refuse(self):
         self.write_run_md(round_nn="02")
-        self.report("round-01-qa.md", "cita contract-r2.md → x", "placeholder {DEVICE} → y", "real → erro")
-        self.assertEqual(self.obstacles("QA"), (0, ["- real → erro", "discarded: 2"]))
+        self.report("round-01-qa.md", "cites contract-r2.md → x", "placeholder {DEVICE} → y", "real → error")
+        self.assertEqual(self.obstacles("QA"), (0, ["- real → error", "discarded: 2"]))
 
     def test_previous_report_not_utf8_exits_2(self):
         self.write_run_md(round_nn="02")
@@ -1433,8 +1433,8 @@ class ObstaclesTest(Base):
 
 
 class QaAppearanceTest(QaBase):
-    """Aceite visual informativo: com a coluna `class` no contrato, o `qa` calcula as medidas da rodada e compara
-    com o veredito do QA, sem mudar o resultado."""
+    """Informative visual acceptance: with the `class` column in the contract, `qa` computes the round's measurements and compares them
+    with QA's verdict, without changing the result."""
 
     TABLE = ("## Context\n| mode | element | property | class | value | source |\n| --- | --- | --- | --- | --- | --- |\n"
               "| all | A | height | fixed | 50 | t |\n\n- variants: -\n")
@@ -1486,7 +1486,7 @@ class QaAppearanceTest(QaBase):
 
 
 class ReviewTest(Base):
-    """`rounds.py review`: todo `Local` do `review-NN.md` cita `caminho:linha` existente no commit validado."""
+    """`rounds.py review`: every `Location` of `review-NN.md` cites a `path:line` that exists at the validated commit."""
 
     def prepare(self, locations: list[str]) -> str:
         commit = self.make_commit()
@@ -1506,11 +1506,11 @@ class ReviewTest(Base):
         self.assertEqual((code, output[0]), (0, "ok"), output)
 
     def test_location_without_line_missing_file_and_line_outside_fail(self):
-        self.prepare(["Sources/A.swift", "Sources/Nao.swift:1", "Sources/A.swift:99"])
+        self.prepare(["Sources/A.swift", "Sources/Missing.swift:1", "Sources/A.swift:99"])
         code, output = self.run_script("review")
         self.assertEqual(code, 1)
         self.assertTrue(any(l.startswith("F1: Location without path:line") for l in output), output)
-        self.assertTrue(any(l.startswith("F2: Sources/Nao.swift does not exist") for l in output), output)
+        self.assertTrue(any(l.startswith("F2: Sources/Missing.swift does not exist") for l in output), output)
         self.assertTrue(any(l.startswith("F3: Sources/A.swift:99 is outside the file") for l in output), output)
 
     def test_retry_reads_the_retry_report_and_refuses_another_name(self):

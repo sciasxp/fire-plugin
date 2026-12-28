@@ -1,12 +1,12 @@
-"""Bot humano do Fire multiharness: somente gate de contrato e decisões."""
+"""Human bot of Fire multiharness: only the contract gate and decisions."""
 from __future__ import annotations
 
 import re
 
 APPROVALS = {"contract": re.compile(r"\s*aprovo[\s.!]*", re.I)}
 
-# Rótulos das opções do catálogo de gates viram a resposta canônica equivalente;
-# texto livre passa intacto para a classificação normal.
+# Option labels of the gate catalog become the equivalent canonical answer;
+# free text goes through intact to the normal classification.
 OPTION_LABELS = {"aprovar": "aprovo", "encerrar": "encerrar"}
 
 

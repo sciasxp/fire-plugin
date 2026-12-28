@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Roda a suíte do Fire em paralelo: um processo por módulo `test_*.py`.
+"""Runs the Fire suite in parallel: one process per `test_*.py` module.
 
-Uso, a partir de qualquer pasta: python3 tests/parallel.py [-j N] [--dir PASTA]
+Usage, from any folder: python3 tests/parallel.py [-j N] [--dir FOLDER]
 
-Cada unidade roda `python3 -m unittest discover -s <pasta> -p <módulo>.py` na raiz do repositório. A saída de
-cada processo fica guardada: só aparece no fim, inteira, para as unidades que falharam. O resumo traz módulo, testes,
-tempo, resultado e o total. Sai com 0 se todas as unidades passaram com ao menos um teste e com 1 se alguma falhou.
+Each unit runs `python3 -m unittest discover -s <folder> -p <module>.py` at the repository root. The output of
+each process is kept: it only appears at the end, in full, for the units that failed. The summary carries module, tests,
+time, result and the total. Exits with 0 if every unit passed with at least one test and with 1 if any failed.
 
-Pulados aparecem no resumo e no total, mas não reprovam a unidade (a suíte em série também sai com 0).
+Skipped tests appear in the summary and in the total, but do not fail the unit (the serial suite also exits with 0).
 
-Só stdlib."""
+Stdlib only."""
 from __future__ import annotations
 
 import argparse
@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 TESTS_DIR = Path(__file__).resolve().parent
-# Os mais lentos entram primeiro, para o mais longo não ser o último a começar; o resto roda em ordem alfabética.
+# The slowest go first, so the longest is not the last to start; the rest runs in alphabetical order.
 SLOW = ("test_multiharness", "test_rounds", "test_step", "test_request")
 RAN = re.compile(r"^Ran (\d+) tests? in", re.MULTILINE)
 SKIPPED = re.compile(r"skipped=(\d+)")
@@ -47,8 +47,8 @@ class Unit:
     @property
     def outcome(self) -> str:
         if self.passed:
-            return "OK" + (f" ({self.skipped} pulados)" if self.skipped else "")
-        return "SEM TESTES" if self.code == 0 else f"FALHOU (rc {self.code})"
+            return "OK" + (f" ({self.skipped} skipped)" if self.skipped else "")
+        return "NO TESTS" if self.code == 0 else f"FAILED (rc {self.code})"
 
 
 def plan(folder: Path) -> list[Unit]:
@@ -61,7 +61,7 @@ def plan(folder: Path) -> list[Unit]:
 def execute(unit: Unit, processes: set, lock: threading.Lock, stop: threading.Event) -> Unit:
     start = time.monotonic()
     with lock:
-        if stop.is_set():  # Ctrl-C em curso: o `main` já matou o conjunto e um filho novo não receberia o sinal
+        if stop.is_set():  # Ctrl-C in progress: `main` already killed the group and a new child would not receive the signal
             return unit
         process = subprocess.Popen(unit.command, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                     text=True, errors="replace")
@@ -72,35 +72,35 @@ def execute(unit: Unit, processes: set, lock: threading.Lock, stop: threading.Ev
     found_counts = RAN.findall(unit.output)
     unit.tests = int(found_counts[-1]) if found_counts else 0
     unit.skipped = sum(int(n) for n in SKIPPED.findall(unit.output.rstrip().rsplit("\n", 1)[-1]))
-    print(f"  {unit.outcome:<12} {unit.name} ({unit.tests} testes, {unit.seconds:.1f}s)",
+    print(f"  {unit.outcome:<12} {unit.name} ({unit.tests} tests, {unit.seconds:.1f}s)",
           file=sys.stderr, flush=True)
     return unit
 
 
 def summary(units: list[Unit], clock: float) -> str:
     width = max(len(u.name) for u in units)
-    lines = [f"{'unidade':<{width}}  {'tests':>6}  {'tempo':>8}  resultado"]
+    lines = [f"{'unit':<{width}}  {'tests':>6}  {'time':>8}  result"]
     for u in sorted(units, key=lambda u: u.name):
         lines.append(f"{u.name:<{width}}  {u.tests:>6}  {u.seconds:>7.1f}s  {u.outcome}")
     failures = [u for u in units if not u.passed]
-    lines.append(f"\ntotal: {sum(u.tests for u in units)} testes em {len(units)} processos; "
-                  f"{len(failures)} unidades falharam; {sum(u.skipped for u in units)} testes pulados; "
-                  f"relógio {clock:.1f}s (soma dos processos {sum(u.seconds for u in units):.1f}s)")
+    lines.append(f"\ntotal: {sum(u.tests for u in units)} tests in {len(units)} processes; "
+                  f"{len(failures)} units failed; {sum(u.skipped for u in units)} tests skipped; "
+                  f"clock {clock:.1f}s (sum of the processes {sum(u.seconds for u in units):.1f}s)")
     return "\n".join(lines)
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Roda a suíte do Fire em paralelo, um processo por unidade.")
-    parser.add_argument("-j", type=int, default=8, help="processos simultâneos (padrão 8)")
-    parser.add_argument("--dir", type=Path, default=TESTS_DIR, help="pasta com os test_*.py (padrão: a desta suíte)")
+    parser = argparse.ArgumentParser(description="Runs the Fire suite in parallel, one process per unit.")
+    parser.add_argument("-j", type=int, default=8, help="simultaneous processes (default 8)")
+    parser.add_argument("--dir", type=Path, default=TESTS_DIR, help="folder with the test_*.py files (default: this suite's)")
     args = parser.parse_args(argv)
     if args.j < 1:
-        parser.error("-j precisa ser ao menos 1")
+        parser.error("-j must be at least 1")
     units = plan(args.dir.resolve())
     if not units:
-        print(f"nenhum test_*.py em {args.dir}", file=sys.stderr)
+        print(f"no test_*.py in {args.dir}", file=sys.stderr)
         return 1
-    print(f"{len(units)} unidades, {args.j} em paralelo", file=sys.stderr, flush=True)
+    print(f"{len(units)} units, {args.j} in parallel", file=sys.stderr, flush=True)
     processes: set = set()
     lock = threading.Lock()
     stop = threading.Event()

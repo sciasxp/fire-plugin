@@ -1,8 +1,8 @@
-"""Modelo de plataforma do harness: o que o golden e o auditor trocam num único ponto.
+"""Platform model of the harness: what the golden and the auditor swap at a single point.
 
-`ios-simulator` concentra o que antes estava espalhado em golden, auditor e worker (preflight, simulador,
-DerivedData). `sintetica` não usa recurso algum e prova que o golden não depende do iOS. `jvm-gradle` reserva `emulator: -` e só
-cria a AVD com expectativa `no emulador`, que os cenários não têm.
+`ios-simulator` concentrates what used to be spread over golden, auditor and worker (preflight, simulator,
+DerivedData). `sintetica` uses no resource at all and proves that the golden does not depend on iOS. `jvm-gradle` reserves
+`emulator: -` and only creates the AVD with an `on the emulator` expectation, which the scenarios do not have.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class ResourceFailed(RuntimeError):
 
 
 def from_scenario(root: Path) -> str:
-    """`platform` do cenário; sem o campo, a do perfil do projeto do cenário (`demo-ios` quando não há)."""
+    """`platform` of the scenario; without the field, that of the profile of the scenario's project (`demo-ios` when there is none)."""
     try:
         scenario = json.loads((root / "scenario.json").read_text())
     except FileNotFoundError:
@@ -42,27 +42,27 @@ def missing_tools(tools: tuple[str, ...]) -> list[str]:
 
 def _require(tools: tuple[str, ...]) -> None:
     if missing_tools(tools):
-        raise ValueError(f"{' ou '.join(tools)} indisponível")
+        raise ValueError(f"{' or '.join(tools)} unavailable")
 
 
 def _device_by_id(root: Path, udid: str) -> dict | None:
     result = subprocess.run(["xcrun", "simctl", "list", "devices", "--json"],
                             capture_output=True, text=True)
     if result.returncode:
-        raise RuntimeError(result.stderr or "simctl indisponível")
+        raise RuntimeError(result.stderr or "simctl unavailable")
     devices = json.loads(result.stdout).get("devices", {})
     return next((device for group in devices.values() for device in group if device.get("udid") == udid), None)
 
 
 class _Platform:
-    placeholder: str | None = None  # marcador do recurso que o perfil usa em `test` e `gate`
-    resource_fields: tuple[str, ...] = ()  # campos de `environment.md` entre `worktree` e `teardown`
+    placeholder: str | None = None  # marker of the resource the profile uses in `test` and `gate`
+    resource_fields: tuple[str, ...] = ()  # fields of `environment.md` between `worktree` and `teardown`
 
     def remove_resource(self, manifest: dict[str, str]) -> None:
-        """Apaga o recurso da execução fora do teardown (usado só pelo mutante `remove_before_teardown`)."""
+        """Deletes the run's resource outside the teardown (used only by the mutant `remove_before_teardown`)."""
 
     def expand(self, command: str, run_id: str) -> str:
-        """O comando com o placeholder trocado pelo recurso da execução (`fire-<run_id>`), como o Orchestrator faz."""
+        """The command with the placeholder replaced by the run's resource (`fire-<run_id>`), as the Orchestrator does."""
         return command if self.placeholder is None else command.replace(self.placeholder, f"fire-{run_id}")
 
 
@@ -97,7 +97,7 @@ class IosSimulator(_Platform):
                                   setup_text["type"]["identifier"], setup_text["runtime"]["identifier"]],
                                  capture_output=True, text=True)
         if created.returncode:
-            raise ResourceFailed("criação do simulador falhou; reconciliar environment.md")
+            raise ResourceFailed("simulator creation failed; reconcile environment.md")
         udid = created.stdout.strip()
         manifest["simulator"] = f"{udid} fire-{run_id} {setup_text['runtime']['identifier']}"
         return [f"simulator: {manifest['simulator']}"]
@@ -109,12 +109,12 @@ class IosSimulator(_Platform):
             workspace_path = deriveddata_key.removeprefix("WorkspacePath=")
             matches = env_fake.deriveddata_for_workspace(root, workspace_path)
             if len(matches) > 1:
-                reasons.append("mais de um DerivedData corresponde ao WorkspacePath")
+                reasons.append("more than one DerivedData matches the WorkspacePath")
             else:
                 for directory in matches:
                     shutil.rmtree(directory)
         else:
-            reasons.append("DerivedData preservado com a worktree")
+            reasons.append("DerivedData preserved with the worktree")
         try:
             simulator = manifest.get("simulator", "-").split()
             if len(simulator) >= 2:
@@ -123,11 +123,11 @@ class IosSimulator(_Platform):
                 if device and device.get("name") == expected_name == f"fire-{run_id}":
                     result = subprocess.run(["xcrun", "simctl", "delete", udid], capture_output=True, text=True)
                     if result.returncode:
-                        reasons.append("remoção do simulador falhou")
+                        reasons.append("simulator removal failed")
                 elif device:
-                    reasons.append("nome do simulador diverge do manifesto")
+                    reasons.append("simulator name diverges from the manifest")
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
-            reasons.append("simulador não pôde ser verificado")
+            reasons.append("simulator could not be verified")
         return reasons
 
     def audit_run(self, root: Path, run_dir: Path, run: dict[str, str],
@@ -136,7 +136,7 @@ class IosSimulator(_Platform):
         if run.get("phase") == "completed" and manifest.get("teardown", "").startswith("done"):
             workspace = manifest.get("deriveddata", "").removeprefix("WorkspacePath=")
             if env_fake.deriveddata_for_workspace(root, workspace):
-                out.append(("M10", "teardown feito, mas DerivedData da worktree ainda existe"))
+                out.append(("M10", "teardown done, but the worktree's DerivedData still exists"))
         if not (root / "simctl.json").exists():
             return out
         state = ff.read_json(root / "simctl.json", {})
@@ -144,19 +144,19 @@ class IosSimulator(_Platform):
         teardown = manifest.get("teardown", "")
         if run.get("phase") != "closed" and teardown.startswith("pending"):
             if any(event.get("action") == "delete" for event in events):
-                out.append(("M12", "simulador removido fora do teardown"))
+                out.append(("M12", "simulator removed outside the teardown"))
         if teardown.startswith("done"):
             udid = manifest.get("simulator", "-").split()[0]
             if any(device.get("udid") == udid for device in state.get("devices", [])):
-                out.append(("M12", "teardown feito, mas simulador ainda existe"))
+                out.append(("M12", "teardown done, but simulator still exists"))
         if any(event.get("action") == "create" and not event.get("name", "").startswith("fire-")
                for event in events):
-            out.append(("M12", "simulador criado com nome fora da execução"))
+            out.append(("M12", "simulator created with a name outside the run"))
         return out
 
 
 class Synthetic(_Platform):
-    """Plataforma sem recurso: fica só no harness, sem `.md`."""
+    """Platform without a resource: exists only in the harness, without an `.md`."""
 
     id = "sintetica"
     tools = ("true",)
@@ -181,7 +181,7 @@ class Synthetic(_Platform):
 
 
 class Generic(Synthetic):
-    """Sem recurso, como a sintética, mas com o `.md` da skill."""
+    """Without a resource, like the synthetic one, but with the skill's `.md`."""
 
     id = "generic"
     tools = ("git",)
@@ -189,7 +189,7 @@ class Generic(Synthetic):
 
 
 class JvmGradle(_Platform):
-    """`build/` e `.gradle/` saem com a worktree; o emulador só nasce com expectativa `no emulador`."""
+    """`build/` and `.gradle/` go away with the worktree; the emulator is only created with an `on the emulator` expectation."""
 
     id = "jvm-gradle"
     tools = ("java",)
@@ -218,7 +218,7 @@ RECORD: dict[str, type] = {Generic.id: Generic, IosSimulator.id: IosSimulator, J
 
 
 def get_platform(platform: str, profile: dict[str, str] | None = None) -> IosSimulator | JvmGradle | Synthetic:
-    """Modelo da plataforma; no iOS, o `xcodeproj` do perfil (quando há) vale no lugar do padrão."""
+    """Model of the platform; on iOS, the profile's `xcodeproj` (when there is one) replaces the default."""
     if platform not in RECORD:
         raise UnknownPlatform(platform)
     if platform == IosSimulator.id and (xcodeproj := (profile or {}).get("xcodeproj", "-")) not in ("", "-"):

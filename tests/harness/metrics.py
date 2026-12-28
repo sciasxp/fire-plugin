@@ -1,4 +1,4 @@
-"""Métricas observáveis para cenários do protocolo multiharness."""
+"""Observable metrics for scenarios of the multiharness protocol."""
 from __future__ import annotations
 
 import json
@@ -14,7 +14,7 @@ def compute(results: list[dict]) -> dict:
     phases: Counter = Counter()
     findings = 0
     for result in results:
-        phases[result.get("final_phase") or "(sem fase)"] += 1
+        phases[result.get("final_phase") or "(no phase)"] += 1
         findings += len(result.get("findings", []))
         sandbox = result.get("sandbox")
         if not sandbox:
@@ -66,8 +66,8 @@ def compare(current: dict, baseline: dict) -> dict:
 
 
 def render(metrics: dict) -> str:
-    lines = [f"- cenários: {metrics['scenarios']}", f"- achados: {metrics['findings']}",
-             f"- fases: {json.dumps(metrics['phases'], ensure_ascii=False, sort_keys=True)}", "",
-             "| Métrica | Contagem |", "|---|---:|"]
+    lines = [f"- scenarios: {metrics['scenarios']}", f"- findings: {metrics['findings']}",
+             f"- phases: {json.dumps(metrics['phases'], ensure_ascii=False, sort_keys=True)}", "",
+             "| Metric | Count |", "|---|---:|"]
     lines.extend(f"| {name} | {metrics['counts'][name]} |" for name in COUNTS)
     return "\n".join(lines) + "\n"

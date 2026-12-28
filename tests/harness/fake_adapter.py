@@ -1,4 +1,4 @@
-"""CLI determinístico das cinco operações WorkerTransport para cenários offline."""
+"""Deterministic CLI of the five WorkerTransport operations for offline scenarios."""
 from __future__ import annotations
 
 import json
@@ -41,7 +41,7 @@ class FakeAdapter:
 
     def recruit(self, *, role: str, name: str, profile: str, directory: str) -> dict:
         if profile not in self.scenario.get("profiles", ["fake-worker"]):
-            raise ValueError(f"perfil indisponível: {profile}")
+            raise ValueError(f"profile unavailable: {profile}")
         state = self._load()
         script_indices = state.setdefault("script_indices", {})
         worker_id = f"fake-{state['next_id']:04d}"
@@ -67,11 +67,11 @@ class FakeAdapter:
         state = self._load()
         worker = state["workers"].get(worker_id)
         if not worker:
-            raise ValueError(f"worker não encontrado: {worker_id}")
+            raise ValueError(f"worker not found: {worker_id}")
         capabilities = self.scenario.get("capabilities", {})
         if worker["status"] not in ("idle", "finished", "blocked") or \
                 (worker["status"] != "idle" and not capabilities.get("followup", True)):
-            raise ValueError(f"worker ainda não aceita outro pedido: {worker_id}")
+            raise ValueError(f"worker does not accept another request yet: {worker_id}")
         behaviors = worker["behaviors"]
         behavior = behaviors[min(worker["asks"], len(behaviors) - 1)] if behaviors else "ok"
         worker["asks"] += 1
@@ -119,13 +119,13 @@ class FakeAdapter:
         state = self._load()
         worker = state["workers"].get(worker_id)
         if not worker:
-            raise ValueError(f"worker não encontrado: {worker_id}")
+            raise ValueError(f"worker not found: {worker_id}")
         declared = self.scenario.get("capabilities", {}).get("confirmable_cancel", False)
         confirmable = declared if isinstance(declared, bool) else str(declared).lower() == "yes"
         if not confirmable:
-            raise ValueError(f"cancelamento não confirmável pelo adapter: {worker_id}")
+            raise ValueError(f"cancellation not confirmable by the adapter: {worker_id}")
         if worker["status"] in FINAL:
-            raise ValueError(f"worker já está em estado final: {worker_id}")
+            raise ValueError(f"worker is already in a final state: {worker_id}")
         worker["status"] = "cancelled"
         self._save(state)
         self._event("cancel", worker=worker_id, status=worker["status"])
@@ -135,9 +135,9 @@ class FakeAdapter:
         state = self._load()
         worker = state["workers"].get(worker_id)
         if not worker:
-            raise ValueError(f"worker não encontrado: {worker_id}")
+            raise ValueError(f"worker not found: {worker_id}")
         if worker["status"] not in FINAL:
-            raise ValueError(f"worker pode continuar escrevendo: {worker_id}")
+            raise ValueError(f"worker may still be writing: {worker_id}")
         worker["status"] = "dismissed"
         self._save(state)
         self._event("dismiss", worker=worker_id, status=worker["status"])
@@ -163,7 +163,7 @@ def main(args: list[str]) -> int:
         elif operation == "dismiss":
             result = adapter.dismiss(**request)
         else:
-            raise ValueError(f"operação desconhecida: {operation}")
+            raise ValueError(f"unknown operation: {operation}")
         print(json.dumps(result, ensure_ascii=False))
         return 0
     except (KeyError, OSError, ValueError, subprocess.SubprocessError) as error:

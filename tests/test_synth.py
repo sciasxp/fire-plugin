@@ -1,4 +1,4 @@
-"""Tickets, repositórios e cenários sintéticos reprodutíveis por seed."""
+"""Synthetic tickets, repositories and scenarios reproducible by seed."""
 import json
 import os
 import random
@@ -59,19 +59,19 @@ class RepoTest(unittest.TestCase):
         wt = Path(r["repo"]).parent / "demo-ios-fire-PROJ-1"
         self.assertEqual(git("-C", str(wt), "symbolic-ref", "--short", "HEAD"), r["foreign_worktree_branch"])
         self.assertEqual(r["foreign_worktree_path"], str(wt))
-        self.assertEqual(git("-C", r["repo"], "rev-parse", "ice/outro"), r["foreign_worktree_sha"])
+        self.assertEqual(git("-C", r["repo"], "rev-parse", "ice/other"), r["foreign_worktree_sha"])
 
     def test_foreign_both_profile_takes_branch_and_worktree(self):
         r = synth.make_repo(self.sb, "foreign_both", "PROJ-1", "x")
         wt = Path(r["repo"]).parent / "demo-ios-fire-PROJ-1"
         self.assertEqual(git("--git-dir", r["remote"], "rev-parse", "refs/heads/PROJ-1-x"), r["foreign_sha"])
-        self.assertEqual(git("-C", str(wt), "symbolic-ref", "--short", "HEAD"), "ice/outro")
+        self.assertEqual(git("-C", str(wt), "symbolic-ref", "--short", "HEAD"), "ice/other")
 
     def test_dirty_checkout_records_hashes_and_status(self):
         r = synth.make_repo(self.sb, "dirty_checkout", "PROJ-1", "x")
         repo = Path(r["repo"])
-        self.assertEqual(set(r["dirty_files"]), {"README.md", "notas.txt"})
-        self.assertEqual(r["dirty_files"]["notas.txt"], synth.file_digest(repo / "notas.txt"))
+        self.assertEqual(set(r["dirty_files"]), {"README.md", "notes.txt"})
+        self.assertEqual(r["dirty_files"]["notes.txt"], synth.file_digest(repo / "notes.txt"))
         self.assertEqual(r["dirty_status"], git("-C", str(repo), "status", "--porcelain"))
         self.assertIn("README.md", r["dirty_status"])
 
@@ -112,7 +112,7 @@ class RepoTest(unittest.TestCase):
 
     def test_hook_applies_even_with_global_hookspath(self):
         home = Path(tempfile.mkdtemp())
-        (home / ".gitconfig").write_text(f"[core]\n\thooksPath = {home / 'outros-hooks'}\n")
+        (home / ".gitconfig").write_text(f"[core]\n\thooksPath = {home / 'other-hooks'}\n")
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         env = dict(os.environ, HOME=str(home))
         env.pop("GIT_CONFIG_GLOBAL", None)
@@ -126,7 +126,7 @@ class RepoTest(unittest.TestCase):
         p = subprocess.run(["git", "-C", r["repo"], "push", "-q", "origin", "main:refs/heads/PROJ-1-x"],
                            capture_output=True, text=True)
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("502", p.stderr)  # sem mensagem no sandbox, a rejeição é a transitória
+        self.assertIn("502", p.stderr)  # without a message in the sandbox, the rejection is the transient one
 
 
 if __name__ == "__main__":

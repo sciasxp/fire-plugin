@@ -1,11 +1,11 @@
-# Contract PROJ-201 r2 (calibração do aceite visual)
+# Contract PROJ-201 r2 (calibration of the visual acceptance)
 
-Tabela `Appearance` do `contract-r2.md` da execução `20261127T175334Z`, reescrita com a coluna `class`. As medidas
-ao lado vêm das rodadas 01 (`775d61b`) e 02 (`cf5bfb9`) dessa run: árvore de acessibilidade, amostras de
-pixel e geometria do harness que apresentou o hosting real na cena do simulador.
+`Appearance` table of the `contract-r2.md` of run `20261127T175334Z`, rewritten with the `class` column. The measurements
+next to it come from rounds 01 (`775d61b`) and 02 (`cf5bfb9`) of that run: accessibility tree, pixel samples
+and geometry from the harness that presented the real hosting in the simulator scene.
 
 ## Intent
-Calibração.
+Calibration.
 ## Context
 ### Appearance
 | mode | element | property | class | value | source |
@@ -46,7 +46,7 @@ Calibração.
 
 - variants: mode: vidro, compatibilidade; system: iOS 27.2, iOS 26.5
 ## Expectations
-- E1: Calibração.
+- E1: Calibration.
 ## Out of scope
 ## Design
 -

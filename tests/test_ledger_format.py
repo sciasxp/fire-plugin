@@ -1,4 +1,4 @@
-"""Ledger com append seguro."""
+"""Ledger with safe append."""
 import sys
 import tempfile
 import threading
@@ -18,13 +18,13 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(len(ledger.read(p)), 400)
 
     def test_read_of_missing_file_is_empty(self):
-        self.assertEqual(ledger.read(Path("/nao/existe.jsonl")), [])
+        self.assertEqual(ledger.read(Path("/does/not/exist.jsonl")), [])
     def test_read_discards_truncated_last_line(self):
         p = Path(tempfile.mkdtemp()) / "ledger.jsonl"
         ledger.record_to(p, "a")
         ledger.record_to(p, "b")
         with open(p, "a", encoding="utf-8") as fh:
-            fh.write('{"t": 1.0, "kind": "c", "x": "meia')
+            fh.write('{"t": 1.0, "kind": "c", "x": "half')
         self.assertEqual([e["kind"] for e in ledger.read(p)], ["a", "b"])
 
 

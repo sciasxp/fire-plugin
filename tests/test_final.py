@@ -1,4 +1,4 @@
-"""Resumo do gate `final` a partir dos artefatos da execução (`scripts/final.py`)."""
+"""Summary of the `final` gate from the run's artifacts (`scripts/final.py`)."""
 from __future__ import annotations
 
 import subprocess
@@ -79,7 +79,7 @@ class FinalTest(unittest.TestCase):
         self.review("01", "| F1 | minor | a | x | y |\n| F2 | minor | b | x | y |")
         self.pilot("pilot-01.md", "review-01",
                     "| F1 | minor | deferred | docs-only |\n| F2 | minor | deferred | rewrites-history |")
-        self.journal("| 2026-11-23T18:59:14Z | final | stage-start | - | pronto | - |\n")
+        self.journal("| 2026-11-23T18:59:14Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
         self.assertIn("deferred `minor`: F1 of review-01 (minor): deferred (docs-only)", output)
         self.assertIn("open history items: F2 of review-01 (minor): deferred (rewrites-history)", output)
@@ -89,33 +89,33 @@ class FinalTest(unittest.TestCase):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-23T17:53:50Z approval contract-r2 [contract] (pilot): "Approve"\n'
-                       '- 2026-11-23T19:00:35Z adjustment final: "Fix os testes"\n')
+                       '- 2026-11-23T19:00:35Z adjustment final: "Fix the tests"\n')
         self.pilot("pilot-05.md", "contract",
                     "| **A1** | `minor` | deferred | cap |\n| A2 | minor | reject | outside |")
         self.pilot("pilot-06.md", "contract", "| A3 | minor | deferred | cap |")
         self.journal("| 2026-11-23T17:53:50Z | contract | gate | Approve | cap | pilot-05.md |\n"
-                    "| 2026-11-23T20:15:01Z | final | stage-start | - | pronto | - |\n")
+                    "| 2026-11-23T20:15:01Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
         self.assertIn("open `minor`: A1 of contract-r2 (minor): deferred (cap)", output)
-        self.assertNotIn("A2 de", output)
-        self.assertNotIn("A3 de", output)
+        self.assertNotIn("A2 of", output)
+        self.assertNotIn("A3 of", output)
         self.assertIn("recommended: Fix", output)
 
     def test_open_cap_with_explanation_in_the_pilot_format(self):
-        # PROJ-202/20261128T123450Z, pilot-14.md (aprova o contract-r11 no teto): o motivo vem como
-        # `teto: <explicação>`; a 4ª abertura do gate
-        # `final` saiu com "`minor` pendentes: none" e "recommended: Submit for review".
-        c1 = ("cap: busca de Pendências com lista em branco depois de rolar até o fim no vidro do iOS 27.2 (E13, R8); "
-              "lista, busca e LazyVStack não mudam no diff, vai ao gate final como menor adiado")
-        c2 = ("cap: redação de Dynamic Type em `## Out of scope` contra o invariante de Acessibilidade do AGENTS.md; "
-              "só redação, vai ao gate final como menor adiado")
+        # PROJ-202/20261128T123450Z, pilot-14.md (approves contract-r11 at the cap): the reason comes as
+        # `cap: <explanation>`; the 4th opening of the
+        # `final` gate came out with "`minor` pending: none" and "recommended: Submit for review".
+        c1 = ("cap: Pendências search with a blank list after scrolling to the end on iOS 27.2 glass (E13, R8); "
+              "list, search and LazyVStack do not change in the diff, goes to the final gate as a deferred minor")
+        c2 = ("cap: Dynamic Type wording in `## Out of scope` against the Accessibility invariant of AGENTS.md; "
+              "wording only, goes to the final gate as a deferred minor")
         run = self.run_dir / "run.md"
         run.write_text(run.read_text().replace("contract-r2.md", "contract-r11.md") + '\n## Decisions\n'
                        '- 2026-11-29T00:13:10Z approval contract-r11 [contract] (pilot): "Approve"\n')
         (self.run_dir / "contract-r11.md").write_text("x")
         self.pilot("pilot-14.md", "contract", f"| C1 | minor | deferred | {c1} |\n| C2 | minor | deferred | {c2} |")
         self.journal("| 2026-11-29T00:13:10Z | contract | gate | Approve | cap | pilot-14.md |\n"
-                    "| 2026-11-29T03:24:00Z | final | stage-start | - | pronto | - |\n")
+                    "| 2026-11-29T03:24:00Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
         self.assertIn(f"open `minor`: C1 of contract-r11 (minor): deferred ({c1}); "
                       f"C2 of contract-r11 (minor): deferred ({c2})", output)
@@ -125,23 +125,23 @@ class FinalTest(unittest.TestCase):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-23T17:53:50Z approval contract-r2 [contract] (pilot): "Approve"\n')
-        self.pilot("pilot-05.md", "contract", "| A1 | minor | deferred | cap (3ª revisão) |\n"
-                                                "| A2 | minor | deferred | tetos baixos |")
+        self.pilot("pilot-05.md", "contract", "| A1 | minor | deferred | cap (3rd revision) |\n"
+                                                "| A2 | minor | deferred | low caps |")
         self.journal("| 2026-11-23T17:53:50Z | contract | gate | Approve | cap | pilot-05.md |\n")
         output = final.assemble_request(self.run_dir)
-        self.assertIn("open `minor`: A1 of contract-r2 (minor): deferred (cap (3ª revisão))\n", output)
+        self.assertIn("open `minor`: A1 of contract-r2 (minor): deferred (cap (3rd revision))\n", output)
 
     def test_open_contract_docs_only_goes_to_deferred_and_not_to_open(self):
-        # R4 (PROJ-202): o `minor` de ontologia do gate `contract` é `deferred` com o motivo `docs-only`
-        # e, como no `review-NN`, vai ao gate `final` como `minor` adiado, sem tirar a recomendação de Submit for review.
+        # R4 (PROJ-202): the ontology `minor` of the `contract` gate is `deferred` with the reason `docs-only`
+        # and, as in `review-NN`, goes to the `final` gate as a deferred `minor`, without losing the Submit for review recommendation.
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-29T10:00:00Z approval contract-r2 [contract] (pilot): "Approve"\n')
-        self.pilot("pilot-03.md", "contract", "| C1 | minor | deferred | docs-only: regra sem linha em ## Ontology |")
-        self.journal("| 2026-11-29T10:00:00Z | contract | gate | Approve | 1 menor documental | pilot-03.md |\n"
-                    "| 2026-11-29T11:00:00Z | final | stage-start | - | pronto | - |\n")
+        self.pilot("pilot-03.md", "contract", "| C1 | minor | deferred | docs-only: rule without a line in ## Ontology |")
+        self.journal("| 2026-11-29T10:00:00Z | contract | gate | Approve | 1 documentary minor | pilot-03.md |\n"
+                    "| 2026-11-29T11:00:00Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
-        self.assertIn("deferred `minor`: C1 of contract-r2 (minor): deferred (docs-only: regra sem linha em ## Ontology)",
+        self.assertIn("deferred `minor`: C1 of contract-r2 (minor): deferred (docs-only: rule without a line in ## Ontology)",
                       output)
         self.assertIn("open `minor`: none", output)
         self.assertIn("recommended: Submit for review", output)
@@ -151,29 +151,29 @@ class FinalTest(unittest.TestCase):
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-29T10:00:00Z approval contract-r2 [contract] (pilot): "Approve"\n')
         self.pilot("pilot-03.md", "contract",
-                    "| C1 | minor | deferred | cap: mecanismo de altura não dito |\n"
-                    "| C2 | minor | deferred | docs-only: regra sem linha em ## Ontology |\n"
+                    "| C1 | minor | deferred | cap: height mechanism not stated |\n"
+                    "| C2 | minor | deferred | docs-only: rule without a line in ## Ontology |\n"
                     "| C3 | minor | reject | outside |")
         self.journal("| 2026-11-29T10:00:00Z | contract | gate | Approve | cap | pilot-03.md |\n"
-                    "| 2026-11-29T11:00:00Z | final | stage-start | - | pronto | - |\n")
+                    "| 2026-11-29T11:00:00Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
-        self.assertIn("open `minor`: C1 of contract-r2 (minor): deferred (cap: mecanismo de altura não dito)\n",
+        self.assertIn("open `minor`: C1 of contract-r2 (minor): deferred (cap: height mechanism not stated)\n",
                       output)
-        self.assertIn("deferred `minor`: C2 of contract-r2 (minor): deferred (docs-only: regra sem linha em ## Ontology)\n",
+        self.assertIn("deferred `minor`: C2 of contract-r2 (minor): deferred (docs-only: rule without a line in ## Ontology)\n",
                       output)
-        self.assertNotIn("C3 de", output)
+        self.assertNotIn("C3 of", output)
         self.assertIn("recommended: Fix", output)
 
     def test_open_docs_only_and_history_with_explanation(self):
         self.review("01", "| F1 | minor | a | x | y |\n| F2 | minor | b | x | y |")
         self.pilot("pilot-01.md", "review-01",
-                    "| F1 | minor | deferred | docs-only: nome do teste |\n"
-                    "| F2 | minor | deferred | rewrites-history (corpo do commit documental) |")
-        self.journal("| 2026-11-23T18:59:14Z | final | stage-start | - | pronto | - |\n")
+                    "| F1 | minor | deferred | docs-only: name of the test |\n"
+                    "| F2 | minor | deferred | rewrites-history (body of the documentary commit) |")
+        self.journal("| 2026-11-23T18:59:14Z | final | stage-start | - | ready | - |\n")
         output = final.assemble_request(self.run_dir)
-        self.assertIn("deferred `minor`: F1 of review-01 (minor): deferred (docs-only: nome do teste)\n", output)
-        self.assertIn("open history items: F2 of review-01 (minor): deferred (rewrites-history (corpo do "
-                      "commit documental))", output)
+        self.assertIn("deferred `minor`: F1 of review-01 (minor): deferred (docs-only: name of the test)\n", output)
+        self.assertIn("open history items: F2 of review-01 (minor): deferred (rewrites-history (body of the "
+                      "documentary commit))", output)
         self.assertIn("recommended: Submit for review", output)
 
     def test_contract_revisions_in_numeric_order(self):
@@ -189,15 +189,15 @@ class FinalTest(unittest.TestCase):
             ("minor deferred", "deferred", "Submit for review"),
         ):
             with self.subTest(decision=decision):
-                self.journal(f"| 2026-11-23T18:59:14Z | final | stage-start | {decision} | pronto | - |\n")
+                self.journal(f"| 2026-11-23T18:59:14Z | final | stage-start | {decision} | ready | - |\n")
                 output = final.assemble_request(self.run_dir)
                 self.assertIn(f"{group_name} `minor`: F1 of review-03 (minor): no Pilot (cap)", output)
                 self.assertIn(f"recommended: {recommended}", output)
 
     def test_failure_recommendation_depends_on_the_open_gate_reason(self):
-        fail = "| 2026-11-23T17:25:47Z | final | failure | - | cap com blocking | contract-r2-critique.md |\n"
+        fail = "| 2026-11-23T17:25:47Z | final | failure | - | cap with blocking | contract-r2-critique.md |\n"
         self.journal(fail)
-        self.assertIn("result: failure (cap com blocking)", final.assemble_request(self.run_dir))
+        self.assertIn("result: failure (cap with blocking)", final.assemble_request(self.run_dir))
         self.assertIn("recommended: none", final.assemble_request(self.run_dir))
         answer = subprocess.run(
             [sys.executable, str(SCRIPT), str(self.run_dir), "--recommended-on-failure", "Revise the contract"],
@@ -208,7 +208,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("recommended: none", final.assemble_request(self.run_dir, "Revise the contract"))
 
     def test_finding_absent_in_the_next_review_becomes_fixed(self):
-        # PROJ-306/20261119T134013Z: pendente documental e teto corrigidos por `adjustment final`.
+        # PROJ-306/20261119T134013Z: documentary pending item and cap fixed by `adjustment final`.
         self.review("01", "| F1 | minor | t.swift:659 | x | y |\n| F2 | minor | r.swift:9 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | deferred | docs-only |\n| F2 | minor | reject | outside |")
         self.review("02", "| F1 | minor | v.swift:3 | x | y |")
@@ -216,12 +216,12 @@ class FinalTest(unittest.TestCase):
         output = final.assemble_request(self.run_dir)
         self.assertIn("fixed findings: F1 of review-01 (minor): deferred (docs-only); absent in review-02", output)
         self.assertIn("rejected findings: F2 of review-01 (minor): reject (outside)", output)
-        # O achado que a revisão seguinte repete (mesmo Id e Local) aparece uma vez, pela aparição mais recente.
+        # A finding the next review repeats (same Id and Location) appears once, by its most recent appearance.
         self.assertIn("deferred `minor`: F1 of review-03 (minor): no Pilot (cap)", output)
         self.assertNotIn("F1 of review-02", output)
 
     def test_fix_review_only_proves_the_fixed_finding(self):
-        # A revisão de correção julga só os achados selecionados: a ausência de um não selecionado não prova nada.
+        # The fix review judges only the selected findings: the absence of one not selected proves nothing.
         self.review("01", "| F1 | minor | a.swift:1 | x | y |\n| F2 | minor | b.swift:2 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |\n| F2 | minor | deferred | docs-only |")
         self.review("02", "")
@@ -237,7 +237,7 @@ class FinalTest(unittest.TestCase):
         file.write_text(file.read_text().replace("- commit: abc\n", f"- commit: abc\n- scope: fix review-{base}\n"))
 
     def test_full_review_after_a_fix_review_proves_the_unselected_finding(self):
-        # review-01, review-02 de correção, review-03 completa que não repete F2: F2 foi corrigido (regressão PROJ-306).
+        # review-01, fix review-02, full review-03 that does not repeat F2: F2 was fixed (PROJ-306 regression).
         self.review("01", "| F1 | minor | a.swift:1 | x | y |\n| F2 | minor | b.swift:2 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |\n| F2 | minor | deferred | docs-only |")
         self.review("02", "")
@@ -259,7 +259,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("deferred `minor`: F1 of review-02 (minor): no Pilot (cap)", output)
 
     def test_chained_fixes_prove_the_finding_by_its_last_appearance(self):
-        # review-02 de correção repete F1; nova correção; review-03 de correção de 02 não o repete: F1 foi corrigido.
+        # fix review-02 repeats F1; new fix; review-03, a fix review of 02, does not repeat it: F1 was fixed.
         self.review("01", "| F1 | blocking | a.swift:1 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | blocking | fix | m |")
         self.review("02", "| F1 | blocking | a.swift:1 | x | y |")
@@ -280,37 +280,37 @@ class FinalTest(unittest.TestCase):
         self.assertIn("fixed findings: none", output)
 
     def test_review_retry_beats_the_base_name(self):
-        self.review("01", "| F9 | minor | a | x | y |", verdict="INVÁLIDO")
+        self.review("01", "| F9 | minor | a | x | y |", verdict="INVALID")
         self.review("01", "| F1 | minor | a | x | y |", name="review-01-retry.md")
         output = final.assemble_request(self.run_dir)
         self.assertIn("review-01: APPROVE; 1 finding(s)", output)
         self.assertNotIn("F9", output)
 
     def test_qa_observations_of_the_last_round(self):
-        (self.run_dir / "round-01-qa.md").write_text("# QA\n\n## Observations\n- antiga\n")
-        (self.run_dir / "round-02-qa.md").write_text("# QA\n\n## Observations\n- teste fora do plano\n- segunda\n")
+        (self.run_dir / "round-01-qa.md").write_text("# QA\n\n## Observations\n- old\n")
+        (self.run_dir / "round-02-qa.md").write_text("# QA\n\n## Observations\n- test outside the plan\n- second\n")
         output = final.assemble_request(self.run_dir)
         self.assertIn("QA observations (round-02-qa.md):", output)
-        self.assertIn("  - teste fora do plano", output)
-        self.assertNotIn("antiga", output)
+        self.assertIn("  - test outside the plan", output)
+        self.assertNotIn("old", output)
 
     def test_refuted_premises_of_every_round_in_the_summary(self):
         (self.run_dir / "round-01-build.md").write_text(
-            "# Build\n## Limitations\n- refuted premise: R6 flag impede vidro — sheet flutua no 27.2\n")
+            "# Build\n## Limitations\n- refuted premise: R6 flag prevents glass — sheet floats on 27.2\n")
         (self.run_dir / "round-01-qa.md").write_text("# QA\n\n## Observations\n- refuted premise: R6 — r01-e11.txt\n")
         (self.run_dir / "round-02-qa.md").write_text(
-            "# QA\n\n## Observations\n- refuted premise: <só quando houver; trecho> — <medição>\n")
+            "# QA\n\n## Observations\n- refuted premise: <only when there is one; excerpt> — <measurement>\n")
         output = final.assemble_request(self.run_dir)
-        self.assertIn("- refuted premises:\n  - round-01-build.md: refuted premise: R6 flag impede vidro", output)
+        self.assertIn("- refuted premises:\n  - round-01-build.md: refuted premise: R6 flag prevents glass", output)
         self.assertIn("  - round-01-qa.md: refuted premise: R6 — r01-e11.txt", output)
-        self.assertNotIn("só quando houver", output)
+        self.assertNotIn("only when there is one", output)
 
     def test_premises_prints_only_the_lines_and_none_without_them(self):
         outcome = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premises"],
                                    capture_output=True, text=True)
         self.assertEqual((outcome.returncode, outcome.stdout), (0, "none\n"))
         (self.run_dir / "round-02-qa-reask.md").write_text("# QA\n## Observations\n- refuted premise: X — Y\n")
-        (self.run_dir / "round-02-qa.md").write_text("# QA\n## Observations\n- refuted premise: velha — Z\n")
+        (self.run_dir / "round-02-qa.md").write_text("# QA\n## Observations\n- refuted premise: old — Z\n")
         outcome = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premises"],
                                    capture_output=True, text=True)
         self.assertEqual(outcome.stdout, "round-02-qa-reask.md: refuted premise: X — Y\n")

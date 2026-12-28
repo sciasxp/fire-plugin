@@ -1,4 +1,4 @@
-"""Sandbox isolado para execuções do protocolo fire/2."""
+"""Isolated sandbox for runs of the fire/2 protocol."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,7 @@ def prepare(scenario: dict, root: Path) -> Path:
     ticket_spec = scenario["ticket"]
     ticket = synth.make_ticket(ticket_spec["key"], ticket_spec.get("profile", "clear"),
                                random.Random(scenario.get("seed", 1)), ticket_spec.get("issuetype", "Story"))
-    # só o cenário que nomeia `project` monta o repositório do perfil; os demais seguem no `demo-ios` de sempre
+    # only a scenario that names `project` assembles the profile's repository; the others stay on the usual `demo-ios`
     profile = projects.load(scenario["project"]) if "project" in scenario else None
     repo = synth.make_repo(root, scenario.get("repo", {}).get("profile", "clean"),
                            ticket["key"], ticket["slug"], project_profile=profile)
@@ -65,13 +65,13 @@ def env(root: Path) -> dict[str, str]:
     state = json.loads((root / "env.json").read_text())
     scenario = json.loads((root / "scenario.json").read_text())
     host_env = state.get("host", {})
-    # vazio, não ausente: o chamador mescla sobre `os.environ`, e `${ANDROID_HOME:?}` recusa o vazio como o ausente
+    # empty, not missing: the caller merges over `os.environ`, and `${ANDROID_HOME:?}` refuses empty just like missing
     android_home = ""
     if not scenario.get("environment", {}).get("sem_android_home"):
         android_home = str(root / "android-sdk")
         (root / "android-sdk").mkdir(exist_ok=True)
     return {
-        "USER": state["username"],  # mesmo usuário do stub `id`/`whoami`
+        "USER": state["username"],  # same user as the `id`/`whoami` stub
         "LOGNAME": state["username"],
         "GIT_CONFIG_GLOBAL": str(root / "gitconfig"),
         "GIT_CONFIG_NOSYSTEM": "1",
@@ -82,7 +82,7 @@ def env(root: Path) -> dict[str, str]:
         "HOME": str(root / "home"),
         "ANDROID_HOME": android_home,
         "PATH": f"{root / 'bin'}:{os.environ.get('PATH', '')}",
-        # Só os sinais definidos pelo cenário participam da seleção do host.
+        # Only the signals defined by the scenario take part in the host selection.
         **{key: "" for keys in env_fake.DEFAULT_HOST_SIGNALS.values() for key in keys},
         **host_env,
         "FIRE_FAKE_MISSING_TOOLS": ",".join(scenario.get("environment", {}).get("missing_tools", [])),

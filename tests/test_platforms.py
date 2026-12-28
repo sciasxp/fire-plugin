@@ -1,4 +1,4 @@
-"""Plataformas que a skill entrega em `platforms/` e o validador do formato."""
+"""Platforms the skill ships in `platforms/` and the validator of the format."""
 from __future__ import annotations
 
 import json
@@ -21,7 +21,7 @@ IOS = PLATFORMS / "ios-simulator.md"
 
 
 def _valid_platform(**overwritten: str | None) -> dict[str, str]:
-    """Plataforma `nova` com os seis campos e as quatro seções; `chave=None` remove a chave."""
+    """Platform `nova` with the six fields and the four sections; `key=None` removes the key."""
     data = {
         "platform": "fire-platform/1",
         "id": "nova",
@@ -29,10 +29,10 @@ def _valid_platform(**overwritten: str | None) -> dict[str, str]:
         "probe": "xcrun simctl list devices",
         "placeholder": "{SIMULATOR}",
         "profile_fields": "xcodeproj",
-        "## Preflight": "Confirme as ferramentas.",
-        "## Resources": "Reserve o que a execução usa.",
-        "## Teardown": "Remova só o que a execução criou.",
-        "## Hosts": "- `claude-code`: ajuste do host.",
+        "## Preflight": "Confirm the tools.",
+        "## Resources": "Reserve what the run uses.",
+        "## Teardown": "Remove only what the run created.",
+        "## Hosts": "- `claude-code`: host adjustment.",
     }
     data.update(overwritten)
     return {key: value for key, value in data.items() if value is not None}
@@ -40,7 +40,7 @@ def _valid_platform(**overwritten: str | None) -> dict[str, str]:
 
 class PlatformsTest(unittest.TestCase):
     def assertErrorCites(self, errors: list[str], excerpt: str):
-        self.assertTrue(any(excerpt in error for error in errors), f"nenhum erro cita {excerpt!r}: {errors}")
+        self.assertTrue(any(excerpt in error for error in errors), f"no error cites {excerpt!r}: {errors}")
 
     def test_versioned_platforms_are_valid(self):
         files = [p for p in PLATFORMS.glob("*.md") if p.name != "README.md"]
@@ -65,15 +65,15 @@ class PlatformsTest(unittest.TestCase):
             self.assertIn(excerpt, data["## Teardown"])
 
     def test_visual_validation_is_a_known_optional_section(self):
-        for content in (None, "Prove a tela por harness de teste."):
+        for content in (None, "Prove the screen through a test harness."):
             with self.subTest(content=content):
                 data = _valid_platform(**{"## Visual validation": content})
                 self.assertEqual(project.validate_platform(data, "nova"), [])
-        errors = project.validate_platform(_valid_platform(**{"## Validacao": "x"}), "nova")
-        self.assertErrorCites(errors, "## Validacao: unknown field or section")
+        errors = project.validate_platform(_valid_platform(**{"## Validation": "x"}), "nova")
+        self.assertErrorCites(errors, "## Validation: unknown field or section")
 
     def test_new_tests_is_a_known_optional_section(self):
-        for content in (None, "Inclua o plano do gate em Arquivos."):
+        for content in (None, "Include the gate's plan in Files."):
             with self.subTest(content=content):
                 data = _valid_platform(**{"## New tests": content})
                 self.assertEqual(project.validate_platform(data, "nova"), [])
@@ -164,19 +164,19 @@ class PlatformsTest(unittest.TestCase):
 
     def test_jvm_gradle_preflight_names_the_missing_tool(self):
         with mock.patch.dict(os.environ, {"FIRE_FAKE_MISSING_TOOLS": "java"}):
-            with self.assertRaisesRegex(ValueError, "^java indisponível$"):
+            with self.assertRaisesRegex(ValueError, "^java unavailable$"):
                 platforms.get_platform("jvm-gradle").preflight()
 
     def test_valid_passes(self):
         self.assertEqual(project.validate_platform(_valid_platform(), "nova"), [])
 
     def test_wrong_schema_fails(self):
-        errors = project.validate_platform(_valid_platform(platform="fire-plataforma/2"), "nova")
+        errors = project.validate_platform(_valid_platform(platform="fire-platform/2"), "nova")
         self.assertEqual(len(errors), 1, errors)
         self.assertTrue(errors[0].startswith("platform:"), errors)
 
     def test_id_other_than_the_file_fails(self):
-        errors = project.validate_platform(_valid_platform(id="outra"), "nova")
+        errors = project.validate_platform(_valid_platform(id="other"), "nova")
         self.assertErrorCites(errors, "id:")
 
     def test_malformed_id_fails(self):
@@ -228,7 +228,7 @@ class PlatformsTest(unittest.TestCase):
                 self.assertEqual(project.validate_platform(_valid_platform(placeholder=value), "nova"), [])
 
     def test_invalid_placeholder_fails(self):
-        for value in ("SIMULADOR", "{WORKTREE}", "{simulador}", "{A} {B}", ""):
+        for value in ("SIMULADOR", "{WORKTREE}", "{simulator}", "{A} {B}", ""):
             with self.subTest(placeholder=value):
                 errors = project.validate_platform(_valid_platform(placeholder=value), "nova")
                 self.assertEqual(len(errors), 1, errors)
@@ -237,12 +237,12 @@ class PlatformsTest(unittest.TestCase):
     def test_valid_profile_fields_pass(self):
         self.assertEqual(project.PLATFORM_PROFILE_FIELDS, ("xcodeproj",))
         for value in ("-", "xcodeproj"):
-            with self.subTest(campos_do_perfil=value):
+            with self.subTest(profile_fields=value):
                 self.assertEqual(project.validate_platform(_valid_platform(profile_fields=value), "nova"), [])
 
     def test_unknown_profile_fields_fail(self):
         for value in ("test", "xcodeproj;test", "xcodeproj; xcodeproj", "-;xcodeproj", ""):
-            with self.subTest(campos_do_perfil=value):
+            with self.subTest(profile_fields=value):
                 errors = project.validate_platform(_valid_platform(profile_fields=value), "nova")
                 self.assertEqual(len(errors), 1, errors)
                 self.assertTrue(errors[0].startswith("profile_fields:"), errors)
@@ -263,21 +263,21 @@ class PlatformsTest(unittest.TestCase):
     def test_unknown_key_fails(self):
         errors = project.validate_platform(_valid_platform(stack="3. x"), "nova")
         self.assertIn("stack: unknown field or section", errors)
-        errors = project.validate_platform(_valid_platform(**{"## Outra": "x"}), "nova")
-        self.assertIn("## Outra: unknown field or section", errors)
+        errors = project.validate_platform(_valid_platform(**{"## Other": "x"}), "nova")
+        self.assertIn("## Other: unknown field or section", errors)
 
     def test_from_scenario_without_field_is_ios_simulator(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             self.assertEqual(platforms.from_scenario(root), "ios-simulator")
-            (root / "scenario.json").write_text(json.dumps({"id": "legado"}))
+            (root / "scenario.json").write_text(json.dumps({"id": "legacy"}))
             self.assertEqual(platforms.from_scenario(root), "ios-simulator")
             (root / "scenario.json").write_text(json.dumps({"id": "nova", "platform": "sintetica"}))
             self.assertEqual(platforms.from_scenario(root), "sintetica")
 
     def test_get_unknown_platform_raises(self):
         with self.assertRaises(platforms.UnknownPlatform):
-            platforms.get_platform("inexistente")
+            platforms.get_platform("nonexistent")
 
     def test_resource_and_removal_fields_per_platform(self):
         self.assertEqual(platforms.get_platform("ios-simulator").resource_fields, ("deriveddata", "simulator"))
@@ -305,10 +305,10 @@ class PlatformsTest(unittest.TestCase):
     def test_read_json_returns_the_fallback_without_file_or_with_invalid_json(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            self.assertEqual(ff.read_json(root / "ausente.json", {"a": 1}), {"a": 1})
-            self.assertIsNone(ff.read_json(root / "ausente.json"))
-            (root / "ruim.json").write_text("{")
-            self.assertEqual(ff.read_json(root / "ruim.json", []), [])
+            self.assertEqual(ff.read_json(root / "missing.json", {"a": 1}), {"a": 1})
+            self.assertIsNone(ff.read_json(root / "missing.json"))
+            (root / "bad.json").write_text("{")
+            self.assertEqual(ff.read_json(root / "bad.json", []), [])
             (root / "ok.json").write_text('{"b": 2}')
             self.assertEqual(ff.read_json(root / "ok.json", {}), {"b": 2})
 
@@ -319,13 +319,13 @@ class PlatformsTest(unittest.TestCase):
 
     def test_synthetic_preflight_names_the_probe_tool(self):
         with mock.patch.dict(os.environ, {"FIRE_FAKE_MISSING_TOOLS": "true"}):
-            with self.assertRaisesRegex(ValueError, "^true indisponível$"):
+            with self.assertRaisesRegex(ValueError, "^true unavailable$"):
                 platforms.get_platform("sintetica").preflight()
 
     def test_harness_template_matches_the_platform_file(self):
         for file in (p for p in PLATFORMS.glob("*.md") if p.name != "README.md"):
             data = project.load(file)
-            template = platforms.get_platform(file.stem)  # toda plataforma versionada tem modelo no harness
+            template = platforms.get_platform(file.stem)  # every versioned platform has a model in the harness
             self.assertEqual(template.probe, tuple(data["probe"].split()))
             self.assertEqual(template.tools, tuple(data["tools"].split(";")))
             self.assertEqual(template.placeholder, None if data["placeholder"] == "-" else data["placeholder"])

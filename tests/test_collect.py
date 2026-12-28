@@ -1,4 +1,4 @@
-"""`collect.py`: cada origem vira `ticket.md` no formato que o `request.py` lê; falha não deixa pasta."""
+"""`collect.py`: each source becomes `ticket.md` in the format `request.py` reads; a failure leaves no folder."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ import collect  # noqa: E402
 import assemble  # noqa: E402
 
 RUN_ID = "20261223T120000Z"
-ISSUE = {"number": 7, "title": "Corrige o prazo", "body": "Texto\n![tela](https://x.test/a.png)", "url": "https://github.com/o/r/issues/7",
+ISSUE = {"number": 7, "title": "Corrige o prazo", "body": "Text\n![screen](https://x.test/a.png)", "url": "https://github.com/o/r/issues/7",
          "labels": [{"name": "type: bug"}],
          "comments": [{"author": {"login": "ana"}, "createdAt": "2026-12-01T00:00:00Z", "body": "Reproduzi."}]}
 
@@ -30,11 +30,11 @@ class CollectTest(unittest.TestCase):
         self.bin.mkdir()
 
     def fake(self, name: str, answers: dict[str, object], code: int = 0) -> None:
-        """Executável `name` que responde pelo último argumento e guarda os argumentos recebidos."""
+        """Executable `name` that answers by the last argument and keeps the arguments received."""
         (self.tmp / f"{name}.json").write_text(json.dumps(answers))
         target = self.bin / name
         target.write_text(f"#!{sys.executable}\nimport json,sys\nopen({str(self.tmp / 'args')!r},'a').write(json.dumps(sys.argv[1:])+'\\n')\n"
-                        f"if {code}: sys.exit('sem acesso')\n"
+                        f"if {code}: sys.exit('no access')\n"
                         f"r=json.load(open({str(self.tmp / (name + '.json'))!r}))\nprint(json.dumps(r.get(sys.argv[-1], r.get('*'))))\n")
         target.chmod(0o755)
 
@@ -50,7 +50,7 @@ class CollectTest(unittest.TestCase):
     def ticket(self, fields: dict[str, str]) -> str:
         self.assertTrue((Path(fields["run_dir"]) / "evidence").is_dir())
         text = (Path(fields["run_dir"]) / "ticket.md").read_text()
-        # o pedido do Planner lê a chave e o título daqui
+        # the Planner's request reads the key and the title from here
         self.assertEqual(assemble.TICKET_TITLE.search(text).groups(), (fields["ticket"], fields["title"]))
         return text
 
@@ -64,7 +64,7 @@ class CollectTest(unittest.TestCase):
         self.assertIn("## Description\nAo tocar em salvar.\n", text)
 
     def test_file_with_key_in_the_title(self):
-        file = self.tmp / "tarefa.md"
+        file = self.tmp / "task.md"
         file.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
         fields = self.fields(self.collect_task("file", str(file)))
         self.assertEqual((fields["ticket"], fields["key"], fields["title"]), ("PROJ-12", "yes", "Novo filtro"))
@@ -84,19 +84,19 @@ class CollectTest(unittest.TestCase):
         base = "projects/g%2Fsub%2Fr/issues/3"
         self.fake("glab", {base: {"iid": 3, "title": "Debug lento", "description": None, "labels": ["debug"],
                                    "web_url": "https://gl.test/g/sub/r/-/issues/3"},
-                            f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "mudou"},
+                            f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "changed"},
                                                                     {"author": {"username": "bia"}, "created_at": "d", "body": "ok"}]})
         fields = self.fields(self.collect_task("gitlab", "https://gl.test/g/sub/r/-/issues/3"))
-        self.assertEqual((fields["ticket"], fields["type"]), ("GL-3", "-"))  # `debug` não é a palavra bug
+        self.assertEqual((fields["ticket"], fields["type"]), ("GL-3", "-"))  # `debug` is not the word bug
         text = self.ticket(fields)
         self.assertIn("### bia at d\nok", text)
-        self.assertNotIn("mudou", text)
+        self.assertNotIn("changed", text)
         self.assertIn('"--hostname", "gl.test"', (self.tmp / "args").read_text())
 
     def test_failure_exits_2_with_reason_and_no_folder(self):
         self.fake("gh", {}, code=1)
-        cases = {"origem falhou": ("github", "7"), "ref que vira opção": ("github", "7 --web"),
-                 "texto vazio": ("text",), "arquivo ausente": ("file", str(self.tmp / "nao-existe"))}
+        cases = {"source failed": ("github", "7"), "ref that becomes an option": ("github", "7 --web"),
+                 "empty text": ("text",), "file missing": ("file", str(self.tmp / "does-not-exist"))}
         for name, args in cases.items():
             with self.subTest(name):
                 result = self.collect_task(*args)
@@ -109,11 +109,11 @@ class CollectTest(unittest.TestCase):
         self.assertIn("not in the expected format", self.collect_task("github", "7").stdout)
 
     def test_repeated_run_id_does_not_overwrite(self):
-        self.fields(self.collect_task("text", entry="Tarefa\num"))
-        result = self.collect_task("text", entry="Tarefa\ndois")
+        self.fields(self.collect_task("text", entry="Task\num"))
+        result = self.collect_task("text", entry="Task\ntwo")
         self.assertEqual(result.returncode, 2)
         self.assertIn("already exists", result.stdout)
-        self.assertIn("um", (self.out / "tarefa" / RUN_ID / "ticket.md").read_text())
+        self.assertIn("um", (self.out / "task" / RUN_ID / "ticket.md").read_text())
 
     def test_wrong_usage_exits_1(self):
         for args in (("text", "x"), ("github",), ("jira", "PROJ-1")):
@@ -122,7 +122,7 @@ class CollectTest(unittest.TestCase):
 
     def test_slug(self):
         self.assertEqual(collect.slug("日本"), "ticket")
-        self.assertLessEqual(len(collect.slug("palavra " * 20)), 40)
+        self.assertLessEqual(len(collect.slug("word " * 20)), 40)
         self.assertFalse(collect.slug("a" * 39 + " b").endswith("-"))
 
 

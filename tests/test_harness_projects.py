@@ -1,4 +1,4 @@
-"""Fixtures do harness por perfil de projeto: carga do perfil real, plataforma derivada dele, repo sintético e sandbox."""
+"""Harness fixtures per project profile: loading of the real profile, platform derived from it, synthetic repo and sandbox."""
 from __future__ import annotations
 
 import json
@@ -51,7 +51,7 @@ class ProjectsTest(unittest.TestCase):
 
     def test_load_missing_profile_fails_loudly(self):
         with self.assertRaises(FileNotFoundError):
-            projects.load("nao-existe")
+            projects.load("does-not-exist")
 
     def test_from_run_returns_the_frozen_copy_or_none(self):
         run_dir = root_with_scenario(self, None)
@@ -106,7 +106,7 @@ class RepoByProfileTest(unittest.TestCase):
         self.assertTrue(git("-C", str(repo), "ls-files", "-s", "gradlew").startswith("100755"))
         self.assertEqual(subprocess.run(["git", "-C", str(repo), "check-ignore", "-q", "local.properties"]).returncode, 0)
         example = repo / "app" / "src" / "test" / "java" / "fixture" / "ExemploTest.kt"
-        self.assertIn("fun exemplo()", example.read_text())
+        self.assertIn("fun example()", example.read_text())
         self.assertEqual((repo / "settings.gradle").read_text(), "")
         self.assertEqual(git("--git-dir", info["remote"], "rev-parse", "refs/heads/develop"), info["develop_sha"])
         self.assertNotEqual(info["develop_sha"], info["main_sha"])
@@ -172,7 +172,7 @@ class SandboxByProjectTest(unittest.TestCase):
 
     def test_missing_profile_fails_loudly(self):
         with self.assertRaises(FileNotFoundError):
-            self.prepare(project="nao-existe")
+            self.prepare(project="does-not-exist")
 
     def test_env_points_android_home_to_the_sandbox_directory(self):
         sb = self.prepare()
@@ -184,7 +184,7 @@ class SandboxByProjectTest(unittest.TestCase):
         sb = self.prepare(project="demo-android", environment={"sem_android_home": True})
         self.assertEqual(sandbox_v1.env(sb)["ANDROID_HOME"], "")
         self.assertFalse((sb / "android-sdk").exists())
-        merged = {**os.environ, "ANDROID_HOME": "/do/usuario", **sandbox_v1.env(sb)}
+        merged = {**os.environ, "ANDROID_HOME": "/of/the/user", **sandbox_v1.env(sb)}
         outcome = subprocess.run(["sh", "-c", 'echo "${ANDROID_HOME:?}"'], env=merged, capture_output=True)
         self.assertNotEqual(outcome.returncode, 0)
 

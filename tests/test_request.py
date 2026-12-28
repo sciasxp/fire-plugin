@@ -1,4 +1,4 @@
-"""Conferência do pedido ao Developer e ao QA contra o `run.md` (`scripts/request.py`)."""
+"""Check of the request to the Developer and to QA against `run.md` (`scripts/request.py`)."""
 from __future__ import annotations
 
 import os
@@ -51,20 +51,20 @@ class RequestTest(unittest.TestCase):
         output = changes_map.pop("output", self.inputs_dir / "round-01-build.md")
         fields = {"role": "Developer", "run": RUN_ID, "phase": "build", "round": "01",
                   "contract": "contract-r1.md", "directory": str(self.worktree), "output": str(output),
-                  "criteria": f"relatório gravado; depois responda FIRE-DONE {output} or FIRE-BLOCKED {output}"}
+                  "criteria": f"report written; then answer FIRE-DONE {output} or FIRE-BLOCKED {output}"}
         fields.update(changes_map)
         header = "\n".join(f"{k}: {v}" for k, v in fields.items() if v is not None)
-        return (f"{header}\n\nImplemente o ticket. {request.WORK_ONLY}\n\n"
+        return (f"{header}\n\nImplement the ticket. {request.WORK_ONLY}\n\n"
                 f"{request.AUTHORIZATION['Developer']}\n\n# Build round 01\n- contract: contract-r1.md\n")
 
     def qa(self, **changes_map) -> str:
         output = changes_map.pop("output", self.run_dir / "round-01-qa.md")
         fields = {"role": "QA", "run": RUN_ID, "phase": "qa", "round": "01",
                   "contract": "contract-r1.md", "directory": str(self.worktree), "output": str(output),
-                  "commit": self.head, "criteria": f"depois responda FIRE-DONE {output}"}
+                  "commit": self.head, "criteria": f"then answer FIRE-DONE {output}"}
         fields.update(changes_map)
         header = "\n".join(f"{k}: {v}" for k, v in fields.items())
-        return (f"{header}\n\nValide. Contrato: {self.run_dir}/contract-r1.md. {request.WORK_ONLY}\n\n"
+        return (f"{header}\n\nValidate. Contract: {self.run_dir}/contract-r1.md. {request.WORK_ONLY}\n\n"
                 f"{request.AUTHORIZATION['QA']}\nGate: ./gradlew assembleDebug\n")
 
     def test_consistent_developer_request_passes(self):
@@ -83,8 +83,8 @@ class RequestTest(unittest.TestCase):
         run.write_text(run.read_text().replace("- round: 01", "- round: 02"))
         name = "build" if role == "Developer" else "qa"
         (self.run_dir / f"round-01-{name}.md").write_text(
-            "# R\n## Obstacles\n- make test-ui não aceita RESULT_BUNDLE → erro; workaround: x\n")
-        return "make test-ui não aceita RESULT_BUNDLE → erro; workaround: x"
+            "# R\n## Obstacles\n- make test-ui does not accept RESULT_BUNDLE → error; workaround: x\n")
+        return "make test-ui does not accept RESULT_BUNDLE → error; workaround: x"
 
     def test_request_without_the_previous_obstacle_is_reported_and_with_it_passes(self):
         line = self.round_02_with_obstacle("Developer")
@@ -92,7 +92,7 @@ class RequestTest(unittest.TestCase):
         without = self.developer(round="02", output=output, criteria=f"FIRE-DONE {output}")
         problems = request.check(self.run_dir, without)
         self.assertEqual(problems, [f"missing obstacle from a previous round: {line}"])
-        self.assertEqual(request.check(self.run_dir, without + f"\nTropeços: {line}\n"), [])
+        self.assertEqual(request.check(self.run_dir, without + f"\nObstacles: {line}\n"), [])
 
     def test_retry_does_not_require_the_obstacle(self):
         self.round_02_with_obstacle("Developer")
@@ -108,8 +108,8 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.check(self.run_dir, reask), [])
 
     def test_line_the_request_would_refuse_does_not_block_and_is_counted(self):
-        refused_ones = ["cita contract-r2.md → x", "placeholder {DEVICE} → y",
-                     "pasta .fire-inputs-20260101T000000Z → z", "None today."]
+        refused_ones = ["cites contract-r2.md → x", "placeholder {DEVICE} → y",
+                     "folder .fire-inputs-20260101T000000Z → z", "None today."]
         for role in ("Developer", "QA"):
             name = "build" if role == "Developer" else "qa"
             run = self.run_dir / "run.md"
@@ -149,11 +149,11 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.check(self.run_dir, without + line), [])
 
     def test_round_01_requires_no_obstacle(self):
-        (self.run_dir / "round-01-build.md").write_text("# R\n## Obstacles\n- algo → erro\n")
+        (self.run_dir / "round-01-build.md").write_text("# R\n## Obstacles\n- something → error\n")
         self.assertEqual(request.check(self.run_dir, self.developer()), [])
 
     def test_copy_from_another_run_is_refused(self):
-        """O defeito da requalificação PROJ-301: pedido copiado da execução anterior."""
+        """The defect of the PROJ-301 requalification: request copied from the previous run."""
         old_file = self.developer(contract="contract-r2.md").replace(RUN_ID, OLD)
         problems = "\n".join(request.check(self.run_dir, old_file))
         for excerpt in ("run:", "contract: 'contract-r2.md'", "output:",
@@ -182,15 +182,15 @@ class RequestTest(unittest.TestCase):
         self.assertIn("commit: only the request to QA and Reviewer carries a commit", problems)
 
     def test_developer_receives_no_run_dir_or_placeholder(self):
-        text = self.developer() + f"\nVeja {self.run_dir}/ticket.md e rode make SIMULATOR_DEVICE={{SIMULATOR}} ${{HOME}}\n"
+        text = self.developer() + f"\nSee {self.run_dir}/ticket.md and run make SIMULATOR_DEVICE={{SIMULATOR}} ${{HOME}}\n"
         self.assertEqual(request.check(self.run_dir, text),
                          ["the request to the Developer cites the run_dir", "unreplaced placeholder: {SIMULATOR}"])
 
     def test_developer_receives_no_expectations_id(self):
         (self.run_dir / "contract-r1.md").write_text(
-            "# Contract PROJ-1 r1\n## Intent\nCódigo de erro E42 do produto.\n"
-            "## Expectations\n- E1: abre\n- E18: ordena\n## Files\n- a.swift\n")
-        text = self.developer() + "\nA ordem da E18 não muda; o erro E42 continua. Veja E1.\n"
+            "# Contract PROJ-1 r1\n## Intent\nProduct error code E42.\n"
+            "## Expectations\n- E1: opens\n- E18: sorts\n## Files\n- a.swift\n")
+        text = self.developer() + "\nThe order of E18 does not change; error E42 stays. See E1.\n"
         self.assertEqual(request.check(self.run_dir, text),
                          ["the request to the Developer cites an Expectations ID: E1, E18"])
         self.assertEqual(request.check(self.run_dir, self.developer()), [])
@@ -202,12 +202,12 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(len(request.check(self.run_dir, text)), 1)
 
     def test_request_file_outside_requests_is_refused(self):
-        """Developer e QA: o arquivo é `<run_dir>/requests/<papel em minúsculas>-rNN.md`, com `-retry`/`-reask`."""
+        """Developer and QA: the file is `<run_dir>/requests/<role in lowercase>-rNN.md`, with `-retry`/`-reask`."""
         requests = self.run_dir / "requests"
         expected = requests / "developer-r01.md"
         output = self.inputs_dir / "round-01-build.md"
         self.assertEqual(request.check(self.run_dir, self.developer(), expected), [])
-        for wrong in (self.run_dir / "pedido.txt", requests / "Developer-r01.md", requests / "developer-r02.md",
+        for wrong in (self.run_dir / "request.txt", requests / "Developer-r01.md", requests / "developer-r02.md",
                        requests / "qa-r01.md", requests / "developer-r01-reask.md",
                        requests / "developer-r01-retry.md",
                        self.run_dir / "requests" / "x" / ".." / ".." / "p.md"):
@@ -219,7 +219,7 @@ class RequestTest(unittest.TestCase):
             self.assertEqual(len(request.check(self.run_dir, self.qa(), wrong)), 1)
 
     def test_file_suffix_follows_the_output(self):
-        """`-retry`/`-reask` no arquivo se e somente se a `output:` é o relatório refeito."""
+        """`-retry`/`-reask` in the file if and only if the `output:` is the redone report."""
         requests = self.run_dir / "requests"
         retry = self.developer(output=self.inputs_dir / "round-01-build-retry.md")
         self.assertEqual(request.check(self.run_dir, retry, requests / "developer-r01-retry.md"), [])
@@ -239,14 +239,14 @@ class RequestTest(unittest.TestCase):
         file = requests / "developer-r01.md"
         for text, code, output in ((self.developer(), 0, f"ok\nsend: {self.inputs_dir / 'request-developer-r01.md'}\n"),
                                      (self.developer(phase="qa"), 1, "phase: 'qa', run.md has phase 'build'\n"),
-                                     (self.developer(role="Explorador"), 2, "")):
+                                     (self.developer(role="Explorer"), 2, "")):
             file.write_text(text)
             result = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), str(file)],
                                    capture_output=True, text=True)
             self.assertEqual((result.returncode, result.stdout), (code, output), result.stderr)
 
     def test_cli_shows_the_path_to_send_and_copies_the_developer_one_to_inputs(self):
-        """Saída 0 imprime `send: <caminho>`: o Developer recebe a cópia em `<insumos>`, nunca o `run_dir`."""
+        """Exit 0 prints `send: <path>`: the Developer receives the copy in `<inputs>`, never the `run_dir`."""
         requests = self.run_dir / "requests"
         requests.mkdir()
         for name, text, copied in (
@@ -266,7 +266,7 @@ class RequestTest(unittest.TestCase):
         result = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), str(file)],
                                capture_output=True, text=True)
         self.assertEqual((result.returncode, result.stdout), (0, f"ok\nsend: {file.resolve()}\n"), result.stderr)
-        self.assertFalse((self.inputs_dir / "pedido-qa-r01.md").exists())
+        self.assertFalse((self.inputs_dir / "request-qa-r01.md").exists())
 
     def test_cli_refused_request_does_not_copy(self):
         requests = self.run_dir / "requests"
@@ -280,8 +280,8 @@ class RequestTest(unittest.TestCase):
         self.assertFalse((self.inputs_dir / "request-developer-r01.md").exists())
 
     def test_cli_refuses_file_outside_requests_and_other_roles_stay_out_of_scope(self):
-        outside = self.run_dir.parent / "pedido.txt"
-        for text, code in ((self.developer(), 1), (self.developer(role="Explorador"), 2)):
+        outside = self.run_dir.parent / "request.txt"
+        for text, code in ((self.developer(), 1), (self.developer(role="Explorer"), 2)):
             outside.write_text(text)
             result = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), str(outside)],
                                    capture_output=True, text=True)
@@ -294,8 +294,8 @@ class RequestTest(unittest.TestCase):
         new = request.complete_output(literal)
         self.assertIn(f"criteria: report written; then answer FIRE-DONE {output} or FIRE-BLOCKED {output}\n", new)
         self.assertEqual(request.check(self.run_dir, new), [])
-        body = request.complete_output(literal + "\nCite <output> no relatório.\n")
-        self.assertTrue(body.endswith("\nCite <output> no relatório.\n"))
+        body = request.complete_output(literal + "\nCite <output> in the report.\n")
+        self.assertTrue(body.endswith("\nCite <output> in the report.\n"))
         self.assertNotIn("FIRE-DONE <output>", body)
         for equal in (self.developer(output=None, criteria="FIRE-DONE <output>").replace("output: None\n", ""), self.developer()):
             with self.subTest(equal.splitlines()[-1]):
@@ -305,11 +305,11 @@ class RequestTest(unittest.TestCase):
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
-        file.write_text(self.developer(criteria="depois responda FIRE-DONE <output>"))
+        file.write_text(self.developer(criteria="then answer FIRE-DONE <output>"))
         result = self.run_script(file)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = file.read_text()
-        self.assertIn(f"criteria: depois responda FIRE-DONE {self.inputs_dir / 'round-01-build.md'}\n", text)
+        self.assertIn(f"criteria: then answer FIRE-DONE {self.inputs_dir / 'round-01-build.md'}\n", text)
         self.assertNotIn("<output>", text)
         self.assertEqual((self.inputs_dir / "request-developer-r01.md").read_text(), text)
         self.assertEqual(self.run_script(file).returncode, 0)
@@ -318,12 +318,12 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(len(notes), 1)
 
     def test_cli_refused_does_not_rewrite_and_completes_after_the_fix(self):
-        """Recusado por outro campo, o arquivo fica com `<output>`, que vale a `output:` corrigida na volta seguinte."""
+        """Refused because of another field, the file keeps `<output>`, which takes the corrected `output:` on the next try."""
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
         wrong = self.inputs_dir / "round-02-build.md"
-        original = self.developer(output=wrong, criteria="depois responda FIRE-DONE <output>")
+        original = self.developer(output=wrong, criteria="then answer FIRE-DONE <output>")
         file.write_text(original)
         self.assertEqual(self.run_script(file).returncode, 1)
         self.assertEqual(file.read_text(), original)
@@ -336,7 +336,7 @@ class RequestTest(unittest.TestCase):
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
-        original = self.developer(criteria="depois responda FIRE-DONE /outro/round-01-build.md")
+        original = self.developer(criteria="then answer FIRE-DONE /other/round-01-build.md")
         file.write_text(original)
         result = self.run_script(file)
         self.assertEqual(result.returncode, 1)
@@ -371,7 +371,7 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(request.check(self.run_dir, new), [])
 
     def test_complete_literals_with_paraphrase_adds_the_literal(self):
-        paraphrase = self.developer().replace(request.WORK_ONLY, "Trabalhe só no diretório da worktree.")
+        paraphrase = self.developer().replace(request.WORK_ONLY, "Work only in the worktree directory.")
         new = request.complete_literals(self.run_dir, paraphrase)
         self.assertIn(request.WORK_ONLY, new)
         self.assertEqual(request.check(self.run_dir, new), [])
@@ -380,7 +380,7 @@ class RequestTest(unittest.TestCase):
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
-        file.write_text(self.without_literals(self.developer(criteria="depois responda FIRE-DONE <output>")))
+        file.write_text(self.without_literals(self.developer(criteria="then answer FIRE-DONE <output>")))
         result = self.run_script(file)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = file.read_text()
@@ -405,11 +405,11 @@ class RequestTest(unittest.TestCase):
         self.assertEqual(file.read_text(), original)
 
     def test_cli_rewritten_tells_what_was_added(self):
-        """Hosts que enviam o texto do pedido precisam saber que o arquivo mudou."""
+        """Hosts that send the text of the request need to know that the file changed."""
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
-        file.write_text(self.without_literals(self.developer(criteria="depois responda FIRE-DONE <output>")))
+        file.write_text(self.without_literals(self.developer(criteria="then answer FIRE-DONE <output>")))
         copied = self.inputs_dir / "request-developer-r01.md"
         result = self.run_script(file)
         self.assertEqual(result.stdout, "rewritten with <output> in criteria, Work only in paragraph, "
@@ -454,7 +454,7 @@ class RequestTest(unittest.TestCase):
         requests = self.run_dir / "requests"
         requests.mkdir()
         file = requests / "developer-r01.md"
-        for text, code in ((self.developer(phase="qa"), 1), (self.developer(role="Explorador"), 2)):
+        for text, code in ((self.developer(phase="qa"), 1), (self.developer(role="Explorer"), 2)):
             file.write_text(text)
             self.assertEqual(self.run_script(file).returncode, code)
         self.assertNotIn("request.py 0", (self.run_dir / "run.md").read_text())
@@ -473,7 +473,7 @@ def enable_ontology(run_dir: Path) -> None:
 
 
 class AssembleTest(unittest.TestCase):
-    """`request.py assemble`: o pedido inteiro sai do modelo e dos arquivos da execução."""
+    """`request.py assemble`: the whole request comes from the template and the run files."""
     write_run_md = RequestTest.write_run_md
 
     def setUp(self):
@@ -495,7 +495,7 @@ class AssembleTest(unittest.TestCase):
 
     def write_contract(self, name="contract-r1.md", files="- Sources/A.swift", knowledge="-", ontology="-"):
         (self.run_dir / name).write_text(
-            f"# Contract PROJ-1 r1\n## Intent\nPrazo.\n## Expectations\n- E1: mostra o prazo\n"
+            f"# Contract PROJ-1 r1\n## Intent\nDeadline.\n## Expectations\n- E1: shows the deadline\n"
             f"## Ontology\n{ontology}\n## Knowledge\n{knowledge}\n## Files\n{files}\n"
             f"## Decisions and gaps\n- design trigger: none\n")
 
@@ -550,19 +550,19 @@ class AssembleTest(unittest.TestCase):
     def test_assemble_obstacles_in_round_02(self):
         self.write_run(round_nn="02")
         (self.run_dir / "round-01-build.md").write_text(
-            f"# Build round 01\n- run: {RUN_ID}\n## Obstacles\n- make x → erro; workaround: y; source: -\n")
+            f"# Build round 01\n- run: {RUN_ID}\n## Obstacles\n- make x → error; workaround: y; source: -\n")
         result = self.assemble_request()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("developer-r02.md")
         self.assertIn("Obstacles already recorded in this run", text)
-        self.assertIn("- make x → erro; workaround: y; source: -", text)
+        self.assertIn("- make x → error; workaround: y; source: -", text)
 
     def test_assemble_note_goes_in_with_title(self):
-        self.assertEqual(self.assemble_request(note="Corrija o fuso.\n").returncode, 0)
-        self.assertIn("Orchestrator's notes for this request:\n\nCorrija o fuso.", self.request_doc())
+        self.assertEqual(self.assemble_request(note="Fix the time zone.\n").returncode, 0)
+        self.assertIn("Orchestrator's notes for this request:\n\nFix the time zone.", self.request_doc())
 
     def test_assemble_note_with_run_dir_is_refused_and_the_file_stays(self):
-        result = self.assemble_request(note=f"Veja {self.run_dir}/round-01-qa.md\n")
+        result = self.assemble_request(note=f"See {self.run_dir}/round-01-qa.md\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("the request to the Developer cites the run_dir", result.stdout)
         self.assertTrue((self.run_dir / "requests" / "developer-r01.md").is_file())
@@ -587,10 +587,10 @@ class AssembleTest(unittest.TestCase):
         self.assertIn("make t X=1", self.request_doc())
 
     def test_assemble_host_without_literals_exits_2(self):
-        self.write_run(host="outro")
+        self.write_run(host="other")
         result = self.assemble_request()
         self.assertEqual(result.returncode, 2)
-        self.assertIn("host without literals: outro", result.stderr)
+        self.assertIn("host without literals: other", result.stderr)
 
     def prepare_qa(self, build_note=True):
         self.write_run(phase="qa", notes="- 2026-11-13T19:30:00Z build r01: rounds.py 0\n" if build_note else "")
@@ -598,7 +598,7 @@ class AssembleTest(unittest.TestCase):
     def gate_evidence(self, round_nn="01"):
         evidences = self.run_dir / "evidence"
         evidences.mkdir(exist_ok=True)
-        (evidences / f"r{round_nn}-gate-orchestrator.txt").write_text(f"commit: {self.head}\n$ make verify\nerro: lint\n")
+        (evidences / f"r{round_nn}-gate-orchestrator.txt").write_text(f"commit: {self.head}\n$ make verify\nerror: lint\n")
         (evidences / f"r{round_nn}-gate-xcresult-1.json").write_text("{}")
 
     def prepare_fix(self, code="2"):
@@ -613,14 +613,14 @@ class AssembleTest(unittest.TestCase):
         self.assertIn(f"send: {self.inputs_dir / 'request-developer-r01-gate-1.md'}", result.stdout)
         text = self.request_doc("developer-r01-gate-1.md")
         log = self.inputs_dir / "gate-r01-fix-1.log"
-        self.assertIn("erro: lint", log.read_text())
+        self.assertIn("error: lint", log.read_text())
         for excerpt in (str(log), f"output: {self.inputs_dir / 'gate-r01-fix-1.md'}\n", "phase: review\n",
                        "do not run the whole gate", "Do not turn off a rule, test or check to pass",
                        "FIRE-BLOCKED", str(self.inputs_dir / "implementation.md"), f"id={UDID}", request.WORK_ONLY,
                        request.AUTHORIZATION["Developer"], "The shell of your commands is zsh"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
-        for outside in (str(self.run_dir), "{{", "# Build round", "Change only these paths", "de até 5"):
+        for outside in (str(self.run_dir), "{{", "# Build round", "Change only these paths", "of at most 5"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
 
@@ -628,7 +628,7 @@ class AssembleTest(unittest.TestCase):
         self.prepare_fix()
         self.inputs_dir.mkdir(parents=True, exist_ok=True)
         self.assertEqual(self.assemble_request("Developer", "--variant", "gate").returncode, 0)
-        self.assertEqual(self.assemble_request("Developer", "--variant", "gate").returncode, 0)  # retomada: a mesma tentativa
+        self.assertEqual(self.assemble_request("Developer", "--variant", "gate").returncode, 0)  # resume: the same attempt
         self.assertFalse((self.run_dir / "requests" / "developer-r01-gate-2.md").exists())
         (self.inputs_dir / "gate-r01-fix-1.md").write_text("- commit: x\n")
         self.assertEqual(self.assemble_request("Developer", "--variant", "gate").returncode, 0)
@@ -686,21 +686,21 @@ class AssembleTest(unittest.TestCase):
 
     def test_assemble_reask_without_verdict_outside_the_criteria(self):
         self.prepare_qa()
-        result = self.assemble_request("QA", "--variant", "reask", note="defect: a tabela não cita o arquivo de evidência\n")
+        result = self.assemble_request("QA", "--variant", "reask", note="defect: the table does not cite the evidence file\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("qa-r01-reask.md")
         self.assertIn(f"output: {self.run_dir / 'round-01-qa-reask.md'}", text)
-        self.assertIn("defect: a tabela não cita o arquivo de evidência", text)
+        self.assertIn("defect: the table does not cite the evidence file", text)
         outside = [line for line in text.splitlines() if not line.startswith("criteria:")]
-        self.assertEqual([l for l in outside if re.search(r"PASS|FAIL|BLOCKED|veredito", l)], [])
+        self.assertEqual([l for l in outside if re.search(r"PASS|FAIL|BLOCKED|verdict", l)], [])
         self.assertNotIn("# QA round", text)
 
     def test_assemble_reduced_developer_retry(self):
-        result = self.assemble_request("Developer", "--variant", "retry", note="commit ausente no relatório\n")
+        result = self.assemble_request("Developer", "--variant", "retry", note="commit missing in the report\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("developer-r01-retry.md")
         self.assertIn(request.WORK_ONLY, text)
-        self.assertIn("commit ausente no relatório", text)
+        self.assertIn("commit missing in the report", text)
         self.assertNotIn("Write the least code", text)
         self.assertNotIn("# Build round", text)
 
@@ -717,7 +717,7 @@ class AssembleTest(unittest.TestCase):
     def prepare_planner(self, kind="Bug", contract="contract-r1.md", extra=""):
         self.write_run(phase="contract", round_nn="00", contract=contract, extra=extra)
         (self.run_dir / "ticket.md").write_text(f"- source: jira\n- collected: 2026-11-13T19:00:00Z\n- type: {kind}\n"
-                                                "# PROJ-1 Prazo\n## Description\nx\n")
+                                                "# PROJ-1 Deadline\n## Description\nx\n")
 
     def test_assemble_planner_literals_and_optionals_off(self):
         self.prepare_planner()
@@ -740,32 +740,32 @@ class AssembleTest(unittest.TestCase):
 
     def test_assemble_planner_revision_cites_the_previous_one(self):
         self.prepare_planner(contract="contract-r2.md")
-        self.in_profile("- knowledge_command: busca-licoes --limite 5")
-        result = self.assemble_request("Planner", note="O humano pediu prazo em dias úteis.\n")
+        self.in_profile("- knowledge_command: search-lessons --limit 5")
+        result = self.assemble_request("Planner", note="The human asked for a deadline in business days.\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("planner-r2.md")
         self.assertIn(str(self.run_dir / "contract-r1.md"), text)
         self.assertIn("Keep from the previous contract the `- known risk:` lines", text)
-        self.assertNotIn("busca-licoes", text)  # só a r1 consulta o acervo
-        result = self.assemble_request("Planner", note="Compare com contract-r3.md\n")
+        self.assertNotIn("search-lessons", text)  # only r1 consults the collection
+        result = self.assemble_request("Planner", note="Compare with contract-r3.md\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("cited contract is not the one in force: contract-r3.md", result.stdout)
 
     def test_assemble_planner_cites_the_oldest_revision(self):
         self.prepare_planner(contract="contract-r3.md")
-        result = self.assemble_request("Planner", note="Volte ao texto de contract-r1.md\n")
+        result = self.assemble_request("Planner", note="Go back to the text of contract-r1.md\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        result = self.assemble_request("Planner", note="Compare com contract-r4.md\n")
+        result = self.assemble_request("Planner", note="Compare with contract-r4.md\n")
         self.assertEqual(result.returncode, 1)
         self.assertIn("cited contract is not the one in force: contract-r4.md", result.stdout)
 
     def test_write_atomic_replaces_with_os_replace(self):
         target = self.run_dir / "requests" / "x.md"
         target.parent.mkdir(exist_ok=True)
-        target.write_text("velho")
+        target.write_text("old")
         with mock.patch("os.replace", wraps=os.replace) as changes_map:
-            request.write_atomic(target, "novo".encode())
-        self.assertEqual(target.read_text(), "novo")
+            request.write_atomic(target, "new".encode())
+        self.assertEqual(target.read_text(), "new")
         self.assertEqual(Path(changes_map.call_args[0][1]), target)
         self.assertEqual([p.name for p in target.parent.iterdir()], ["x.md"])
 
@@ -787,7 +787,7 @@ class AssembleTest(unittest.TestCase):
         self.assertIn(f"FIRE-DONE {self.run_dir}/probe.md", text)
 
     def test_assemble_probe_before_the_first_round(self):
-        # A etapa 3 recruta a sonda com `round: 00`; a rodada só avança depois dela.
+        # Stage 3 recruits the probe with `round: 00`; the round only advances after it.
         run = self.run_dir / "run.md"
         run.write_text(run.read_text().replace("- round: 01", "- round: 00"))
         result = self.assemble_request("Probe")
@@ -798,11 +798,11 @@ class AssembleTest(unittest.TestCase):
         import assemble
         cab = "## Decisions\n"
         self.assertEqual(assemble.round_limit(cab), 5)
-        um = cab + '- 2026-10-16T12:30:00Z limit contract-r1 [limit]: "aumentar para 10"\n'
+        um = cab + '- 2026-10-16T12:30:00Z limit contract-r1 [limit]: "raise to 10"\n'
         self.assertEqual(assemble.round_limit(um), 10)
         without_number = cab + '- 2026-10-16T12:30:00Z limit contract-r1 [limit] (pilot): "Raise"\n'
         self.assertEqual(assemble.round_limit(without_number), 10)
-        two = um + '- 2026-10-16T13:30:00Z limit contract-r1 [limit]: "limite de 12"\n'
+        two = um + '- 2026-10-16T13:30:00Z limit contract-r1 [limit]: "limit of 12"\n'
         self.assertEqual(assemble.round_limit(two), 12)
 
     def test_assemble_developer_refuses_round_00(self):
@@ -823,11 +823,11 @@ class AssembleTest(unittest.TestCase):
 
     def test_assemble_reduced_planner_retry(self):
         self.prepare_planner(contract="contract-r2.md")
-        result = self.assemble_request("Planner", "--variant", "retry", note="falta a linha - design trigger:\n")
+        result = self.assemble_request("Planner", "--variant", "retry", note="the line - design trigger: is missing\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("planner-r2-retry.md")
         self.assertIn(f"output: {self.run_dir / 'contract-r2.md'}", text)
-        self.assertIn("falta a linha - design trigger:", text)
+        self.assertIn("the line - design trigger: is missing", text)
         self.assertNotIn(request.WORK_ONLY, text)
 
     def test_assemble_wrong_variant_for_the_role_exits_2(self):
@@ -841,10 +841,10 @@ class AssembleTest(unittest.TestCase):
     def test_assemble_knowledge_query_with_backtick_and_dollar_title_is_single_quoted(self):
         self.prepare_planner()
         (self.run_dir / "ticket.md").write_text("- source: jira\n- type: Bug\n# PROJ-1 Crash em `X` com $HOME\n")
-        self.in_profile("- knowledge_command: busca-licoes --limite 5", "- knowledge: docs/adr;docs/lições boas")
+        self.in_profile("- knowledge_command: search-lessons --limit 5", "- knowledge: docs/adr;docs/lições boas")
         self.assertEqual(self.assemble_request("Planner").returncode, 0)
         text = self.request_doc("planner-r1.md")
-        self.assertIn("`busca-licoes --limite 5 'PROJ-1 Crash em `X` com $HOME'`", text)
+        self.assertIn("`search-lessons --limit 5 'PROJ-1 Crash em `X` com $HOME'`", text)
         self.assertIn("-- docs/adr 'docs/lições boas'`", text)
 
     def in_profile(self, *lines):
@@ -873,7 +873,7 @@ T0, T1, T2, T3 = ("2026-11-13T19:10:00Z", "2026-11-13T19:20:00Z", "2026-11-13T19
 
 
 class AssembleReadersTest(unittest.TestCase):
-    """`request.py assemble` para Critic, Reviewer e Pilot (R3 do PROJ-202): o Orchestrator deixa de montá-los à mão."""
+    """`request.py assemble` for Critic, Reviewer and Pilot (R3 of PROJ-202): the Orchestrator stops assembling them by hand."""
     write_run_md = RequestTest.write_run_md
     write_run = AssembleTest.write_run
     assemble_request = AssembleTest.assemble_request
@@ -883,17 +883,17 @@ class AssembleReadersTest(unittest.TestCase):
 
     def setUp(self):
         AssembleTest.setUp(self)
-        (self.run_dir / "ticket.md").write_text("- source: jira\n# PROJ-1 Prazo\n")
+        (self.run_dir / "ticket.md").write_text("- source: jira\n# PROJ-1 Deadline\n")
 
     def write_contract(self, n=3, gaps=""):
         (self.run_dir / f"contract-r{n}.md").write_text(
-            f"# Contract PROJ-1 r{n}\n## Intent\nPrazo.\n## Expectations\n- E1: mostra o prazo\n## Files\n- A.swift\n"
+            f"# Contract PROJ-1 r{n}\n## Intent\nDeadline.\n## Expectations\n- E1: shows the deadline\n## Files\n- A.swift\n"
             f"## Decisions and gaps\n- design trigger: none\n{gaps}- note: x\n")
 
     def prepare_pilot(self, phase="awaiting-contract", round_nn="00", contract="contract-r3.md", extra="",
                         notes="", decisions=""):
         self.write_run(phase=phase, round_nn=round_nn, contract=contract, extra="- autodrive: yes\n" + extra,
-                             notes=f"- {T2} planner: re-asked (mechanical)\n- {T0} planner: pedido de novo "
+                             notes=f"- {T2} planner: re-asked (mechanical)\n- {T0} planner: re-asked "
                                    f"(mechanical)\n{notes}\n## Decisions\n- {T1} adjustment final: \"Revise the contract\"\n"
                                    f"{decisions}")
         (self.run_dir / "pilot.md").write_text(
@@ -909,9 +909,9 @@ class AssembleReadersTest(unittest.TestCase):
 
     def test_assemble_pilot_contract_carries_gaps_counters_and_literals(self):
         self.prepare_pilot()
-        self.write_contract(gaps="- resolved gap: D1, cor do check (reading: verde; reason: humano)\n"
-                                     "- resolved gap: teto de altura (reading: 0,8; reason: base)\n"
-                                     "- open gap: ícone do filtro sem fonte\n")
+        self.write_contract(gaps="- resolved gap: D1, color of the check (reading: green; reason: human)\n"
+                                     "- resolved gap: height cap (reading: 0.8; reason: base)\n"
+                                     "- open gap: filter icon without a source\n")
         for name in ("contract-r3-critique.md", "contract-r3-critique-retry.md"):
             (self.run_dir / name).write_text("# Critique contract-r3\n")
         result = self.assemble_request("Pilot", "--gate", "contract")
@@ -928,8 +928,8 @@ class AssembleReadersTest(unittest.TestCase):
                        "Approve; Adjust", "Fail", policy, line, cap, answer,
                        f"since the last `adjustment final` ({T1})", "contract revisions: 2 (contract-r2, contract-r3)",
                        "`planner` gates: 1", "with the file of each):\nnone", "3 in all",
-                       "- 10: resolved gap: D1, cor do check\n", "- 11: resolved gap: teto de altura\n",
-                       "- 12: open gap: ícone do filtro sem fonte\n", "Template of `pilot-NN.md`", "## Findings\n"):
+                       "- 10: resolved gap: D1, color of the check\n", "- 11: resolved gap: height cap\n",
+                       "- 12: open gap: filter icon without a source\n", "Template of `pilot-NN.md`", "## Findings\n"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         for outside in (str(self.run_dir / "contract-r3-critique.md"), "Close;", "At most 3 code reviews",
@@ -940,7 +940,7 @@ class AssembleReadersTest(unittest.TestCase):
 
     def test_assemble_pilot_review_has_fixed_catalog_and_code_caps(self):
         self.prepare_pilot(phase="awaiting-decision", round_nn="02",
-                             extra="- next action: decidir achados de review-02\n")
+                             extra="- next action: decide the findings of review-02\n")
         self.write_contract()
         (self.run_dir / "review-02.md").write_text("# Review 02\n")
         with (self.run_dir / "pilot.md").open("a") as journal:
@@ -966,12 +966,12 @@ class AssembleReadersTest(unittest.TestCase):
         self.write_contract()
         (self.run_dir / "round-02-build.md").write_text("# Build\n## Limitations\n-\n")
         (self.run_dir / "round-02-qa.md").write_text(
-            "# QA\n- verdict: PASS\n## Observations\n- refuted premise: R2 diz fundo nil; mede alpha 0\n")
+            "# QA\n- verdict: PASS\n## Observations\n- refuted premise: R2 says nil background; measures alpha 0\n")
         result = self.assemble_request("Pilot", "--gate", "decision")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("pilot-03.md")
         for excerpt in ("Guide (detail in the free answer); Revise the contract; Fail",
-                       "round-02-qa.md: refuted premise: R2 diz fundo nil; mede alpha 0",
+                       "round-02-qa.md: refuted premise: R2 says nil background; measures alpha 0",
                        str(self.run_dir / "round-02-qa.md"), "- The skill's rule of two failed attempts"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
@@ -1019,11 +1019,11 @@ class AssembleReadersTest(unittest.TestCase):
     def test_assemble_pilot_retry_to_the_same_worker_uses_the_next_file(self):
         self.prepare_pilot()
         self.write_contract()
-        result = self.assemble_request("Pilot", "--gate", "contract", "--variant", "retry", note="## Gaps cobre 1 de 3\n")
+        result = self.assemble_request("Pilot", "--gate", "contract", "--variant", "retry", note="## Gaps covers 1 of 3\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("pilot-03.md")
         self.assertIn(f"output: {self.run_dir / 'pilot-03.md'}", text)
-        self.assertIn("## Gaps cobre 1 de 3", text)
+        self.assertIn("## Gaps covers 1 of 3", text)
         self.assertNotIn("Policy", text)
 
     def test_assemble_critic_carries_literal_base_and_skill_template(self):
@@ -1043,11 +1043,11 @@ class AssembleReadersTest(unittest.TestCase):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertNotIn("{{", text)
-        result = self.assemble_request("Critic", "--variant", "retry", note="falta ## Understanding\n")
+        result = self.assemble_request("Critic", "--variant", "retry", note="## Understanding is missing\n")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         retry = self.request_doc("critic-r2-retry.md")
         self.assertIn(f"output: {self.run_dir / 'contract-r2-critique-retry.md'}", retry)
-        self.assertIn("falta ## Understanding", retry)
+        self.assertIn("## Understanding is missing", retry)
 
     def test_assemble_pilot_refuses_a_contract_with_a_sensitive_path(self):
         self.prepare_pilot()
@@ -1058,13 +1058,13 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("the contract changes a sensitive path (A.swift): the contract gate belongs to the human", result.stdout)
         self.assertFalse((self.run_dir / "requests" / "pilot-03.md").exists())
-        # só o gate do contrato muda de dono
+        # only the contract gate changes owner
         self.prepare_pilot(phase="awaiting-decision", round_nn="02")
         (self.run_dir / "round-02-qa.md").write_text("# QA\n- verdict: FAIL\n")
         result = self.assemble_request("Pilot", "--gate", "decision")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
-    def prepare_reviewer(self, nn="01", scope="completa", decisions="", authorization=True, notes=None):
+    def prepare_reviewer(self, nn="01", scope="full", decisions="", authorization=True, notes=None):
         extra = (f"- last validated commit: {self.head}\n- next action: await Reviewer review-{nn} ({scope})\n"
                  "- autodrive: yes\n")
         self.write_run(phase="review", round_nn="02", contract="contract-r3.md", extra=extra,
@@ -1119,7 +1119,7 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertNotIn("c" * 40, text)
 
     def make_commit(self, files):
-        """Grava (ou apaga, com `None`) cada arquivo na worktree, faz o commit e devolve o SHA."""
+        """Writes (or deletes, with `None`) each file in the worktree, commits and returns the SHA."""
         for name, text in files.items():
             path = self.worktree / name
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -1146,10 +1146,10 @@ class AssembleReadersTest(unittest.TestCase):
         for outside in ("NovoTests", "IntactoTests", "`A.swift`", "{{"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
-        # Na revisão de correção, o intervalo parte do commit da revisão anterior
+        # In the fix review, the range starts at the commit of the previous review
         (self.run_dir / "review-01.md").write_text(
             f"# Review 01\n- commit: {meio}\n- verdict: REQUEST-CHANGES\n\n| Id | Severity | Location | Finding | Suggestion |\n"
-            "|---|---|---|---|---|\n| F1 | minor | A.swift:1 | erro | troca |\n")
+            "|---|---|---|---|---|\n| F1 | minor | A.swift:1 | error | swap |\n")
         self.prepare_reviewer(nn="02", scope="fix review-01",
                               decisions=f"- {T1} adjustment review-01 (pilot): \"fix F1\"\n")
         result = self.assemble_request("Reviewer")
@@ -1199,13 +1199,13 @@ class AssembleReadersTest(unittest.TestCase):
 
     def test_assemble_fix_reviewer_carries_only_the_selected_findings(self):
         table = ("| Id | Severity | Location | Finding | Suggestion |\n|---|---|---|---|---|\n"
-                  "| F1 | blocking | A.swift:1 | erro um | troca um |\n| F2 | minor | A.swift:2 | erro dois | troca dois |\n"
-                  "| F3 | minor | A.swift:3 | erro três | troca três |\n")
+                  "| F1 | blocking | A.swift:1 | error one | swap one |\n| F2 | minor | A.swift:2 | error two | swap two |\n"
+                  "| F3 | minor | A.swift:3 | error three | swap three |\n")
         previous, self.head = self.head, self.make_commit({"A.swift": "b\n"})
         (self.run_dir / "review-01.md").write_text(f"# Review 01\n- commit: {previous}\n- verdict: REQUEST-CHANGES\n\n{table}")
         fix = re.search(r'literally: \"(This is a fix review[^\"]+)\"', REVISION).group(1)
         for answer, kept, leaving in (("fix F1 F3", ("F1", "F3"), ("F2",)),
-                                      ("Corrigir todos os blocking", ("F1",), ("F2", "F3"))):
+                                      ("Fix all the blocking", ("F1",), ("F2", "F3"))):
             with self.subTest(answer=answer):
                 self.prepare_reviewer(nn="02", scope="fix review-01",
                                       decisions=f"- {T1} adjustment review-01 (pilot): \"{answer}\"\n")
@@ -1249,7 +1249,7 @@ class AssembleReadersTest(unittest.TestCase):
 
 
     def commit_on_base(self, files: dict[str, str]) -> str:
-        """Grava os arquivos na base (o repositório da execução), commita e registra o novo SHA em `run.md`."""
+        """Writes the files at the base (the run's repository), commits and records the new SHA in `run.md`."""
         environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
         for name, text in files.items():
             (self.worktree / name).parent.mkdir(parents=True, exist_ok=True)
@@ -1272,10 +1272,10 @@ class AssembleReadersTest(unittest.TestCase):
     def test_request_cites_the_base_index(self):
         new = '{"indice": "_docs/ddd/state/ontology-index.jsonl", "testes": "AppTests", "dominio": "DomainInvariants"}\n'
         for label, files, index in (
-                ("base com ontologia.json", {"ontologia.json": new}, "_docs/ddd/state/ontology-index.jsonl"),
-                ("indice próprio do produto", {"ontologia.json": '{"indice": "docs/ontologia/indice.jsonl", "testes": "AppTests", "dominio": "Regras"}\n'},
+                ("base with ontologia.json", {"ontologia.json": new}, "_docs/ddd/state/ontology-index.jsonl"),
+                ("the product's own index", {"ontologia.json": '{"indice": "docs/ontologia/indice.jsonl", "testes": "AppTests", "dominio": "Regras"}\n'},
                  "docs/ontologia/indice.jsonl"),
-                ("base só com o marcador antigo", {"flows/_quality/ontology-tools.py": "# motor antigo\n"},
+                ("base with only the old marker", {"flows/_quality/ontology-tools.py": "# old engine\n"},
                  "_docs/ddd/state/ontology-index.jsonl")):
             with self.subTest(label):
                 AssembleTest.setUp(self)
@@ -1289,8 +1289,8 @@ class AssembleReadersTest(unittest.TestCase):
     def test_request_cites_the_base_rules_folder(self):
         product_text = '{"indice": "i.jsonl", "testes": "DemoLegacyTests", "dominio": "DomainInvariants"}\n'
         for label, files, folder in (
-                ("pasta do produto", {"ontologia.json": product_text}, "DemoLegacyTests/DomainInvariants"),
-                ("base sem ontologia.json", {"README.md": "x\n"}, "DemoAppTests/DomainInvariants")):
+                ("product folder", {"ontologia.json": product_text}, "DemoLegacyTests/DomainInvariants"),
+                ("base without ontologia.json", {"README.md": "x\n"}, "DemoAppTests/DomainInvariants")):
             with self.subTest(label):
                 AssembleTest.setUp(self)
                 enable_ontology(self.run_dir)
@@ -1321,9 +1321,9 @@ class AssembleReadersTest(unittest.TestCase):
 
     def test_planner_request_covers_the_base_index_in_the_contract_check(self):
         for label, files, index in (
-                ("indice próprio do produto", {"ontologia.json": '{"indice": "docs/ontologia/indice.jsonl", "testes": "AppTests", "dominio": "Regras"}\n'},
+                ("the product's own index", {"ontologia.json": '{"indice": "docs/ontologia/indice.jsonl", "testes": "AppTests", "dominio": "Regras"}\n'},
                  "docs/ontologia/indice.jsonl"),
-                ("base sem ontologia.json", {}, "_docs/ddd/state/ontology-index.jsonl")):
+                ("base without ontologia.json", {}, "_docs/ddd/state/ontology-index.jsonl")):
             with self.subTest(label):
                 AssembleTest.setUp(self)
                 enable_ontology(self.run_dir)
@@ -1333,9 +1333,9 @@ class AssembleReadersTest(unittest.TestCase):
                 self.assertIn(f"`## Files` covers `{index}` (plus", self.request_doc("planner-r1.md"))
 
     def test_ontology_index_with_broken_ontologia_json_fails_citing_file_and_sha(self):
-        for label, text in (("json ilegível", "{não é json"), ("sem indice", '{"nome": "x"}\n'),
-                              ("indice vazio", '{"indice": ""}\n'), ("indice que não é texto", '{"indice": 3}\n'),
-                              ("json que não é objeto", "[]\n")):
+        for label, text in (("unreadable json", "{not json"), ("without indice", '{"nome": "x"}\n'),
+                              ("empty indice", '{"indice": ""}\n'), ("indice that is not text", '{"indice": 3}\n'),
+                              ("json that is not an object", "[]\n")):
             with self.subTest(label):
                 AssembleTest.setUp(self)
                 enable_ontology(self.run_dir)
@@ -1362,8 +1362,8 @@ class AssembleReadersTest(unittest.TestCase):
         enable_ontology(self.run_dir)
         self.commit_on_base({"ontologia.json": '{"indice": "docs/outro.jsonl"}\n'})
         absent = "0" * 40
-        for label, repo, sha in (("SHA ausente do repositório", str(self.worktree), absent),
-                                  ("repositório inexistente", str(self.worktree / "nao-existe"), self.head)):
+        for label, repo, sha in (("SHA missing from the repository", str(self.worktree), absent),
+                                  ("nonexistent repository", str(self.worktree / "does-not-exist"), self.head)):
             with self.subTest(label):
                 with self.assertRaises(assemble.Missing) as error:
                     assemble.ontology_index(repo, sha)

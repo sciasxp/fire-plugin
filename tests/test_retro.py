@@ -1,4 +1,4 @@
-"""Retrospectiva da execução a partir dos relatórios e dos transcripts dos workers (`scripts/retro.py`)."""
+"""Retrospective of the run from the reports and the workers' transcripts (`scripts/retro.py`)."""
 from __future__ import annotations
 
 import json
@@ -15,7 +15,7 @@ import retro  # noqa: E402
 
 SCRIPT = SCRIPTS / "retro.py"
 RUN_ID = "20261016T120000Z"
-REQUEST = f"role: {{role}}\nrun: {RUN_ID}\nphase: build\nround: 01\n\ntexto"
+REQUEST = f"role: {{role}}\nrun: {RUN_ID}\nphase: build\nround: 01\n\ntext"
 
 
 def claude(path: Path, first: str, events: list[dict]) -> None:
@@ -48,11 +48,11 @@ class RetroTest(unittest.TestCase):
         (self.run_dir / "contract-r1-critique.md").write_text("x")
         (self.run_dir / "round-01-build.md").write_text(
             "# Build round 01\n- commit: abc\n## Plan\n## Obstacles\n"
-            "- make test → 2; porta 8080 ocupada; workaround: usei 8081; source: platforms/ios-simulator.md\n"
+            "- make test → 2; port 8080 busy; workaround: used 8081; source: platforms/ios-simulator.md\n"
             "## Limitations\n")
         (self.run_dir / "round-01-build-retry.md").write_text("# Build\n## Obstacles\n-\n")
         (self.run_dir / "round-01-qa.md").write_text(
-            "# QA round 01\n- verdict: FAIL\n\n## Symptom\n- E3: testSalvaOffline: não salvou\n## Observations\n")
+            "# QA round 01\n- verdict: FAIL\n\n## Symptom\n- E3: testSalvaOffline: did not save\n## Observations\n")
         self.claude_dir = root / "claude"
         self.env = {**os.environ, "FIRE_RETRO_CLAUDE_DIR": str(self.claude_dir)}
         self.old = os.environ.copy()
@@ -64,7 +64,7 @@ class RetroTest(unittest.TestCase):
 
     def test_declared_obstacles_and_failures(self):
         output = self.assemble_request()
-        self.assertIn("- round-01-build: make test → 2; porta 8080 ocupada; workaround: usei 8081; "
+        self.assertIn("- round-01-build: make test → 2; port 8080 busy; workaround: used 8081; "
                       "source: platforms/ios-simulator.md", output)
         self.assertIn("- repeated request: round-01-build-retry.md", output)
         self.assertIn("- FAIL round-01-qa: E3: testSalvaOffline", output)
@@ -90,9 +90,9 @@ class RetroTest(unittest.TestCase):
 
     def test_ignores_session_without_request_from_another_run_or_old(self):
         error = [usage("1", "x"), outcome("1", "zsh: command not found: x")]
-        claude(self.claude_dir / "orq.jsonl", f"Fire para PROJ-1\nrun: {RUN_ID}", error)
-        claude(self.claude_dir / "outra.jsonl", REQUEST.format(role="QA").replace(RUN_ID, "20261016T130000Z"), error)
-        old_file = self.claude_dir / "velho.jsonl"
+        claude(self.claude_dir / "orq.jsonl", f"Fire for PROJ-1\nrun: {RUN_ID}", error)
+        claude(self.claude_dir / "other.jsonl", REQUEST.format(role="QA").replace(RUN_ID, "20261016T130000Z"), error)
+        old_file = self.claude_dir / "old.jsonl"
         claude(old_file, REQUEST.format(role="QA"), error)
         os.utime(old_file, (1000.0, 1000.0))
         self.assertIn("- transcripts: 0", self.assemble_request())
@@ -103,8 +103,8 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- ×1 (QA r01): zsh: command not found: x ← `Bash: x`", self.assemble_request())
 
     def test_request_by_the_file_path(self):
-        # 1ª mensagem que só aponta o arquivo: papel e o caminho do pedido, sem `run:`
-        text = "role: {role}\nLeia o arquivo /x/PROJ-1/{run}/requests/{name} e siga o Pedido escrito nele."
+        # 1st message that only points to the file: role and path of the request, without `run:`
+        text = "role: {role}\nRead the file /x/PROJ-1/{run}/requests/{name} and follow the request written in it."
         claude(self.claude_dir / "a.jsonl", text.format(role="QA", run=RUN_ID, name="qa-r02.md"),
                [usage("1", "x"), outcome("1", "zsh: command not found: x")])
         claude(self.claude_dir / "b.jsonl", text.format(role="Reviewer", run="20250101T000000Z", name="revisor-r01.md"),
@@ -114,8 +114,8 @@ class RetroTest(unittest.TestCase):
         self.assertNotIn("command not found: y", output)
 
     def test_request_by_path_applies_to_reviewer_pilot_and_probe(self):
-        # reviewer-NN, pilot-NN e probe.md não seguem o <papel>-rNN dos demais (request.py)
-        text = "role: {role}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/requests/{name} e siga o Pedido escrito nele."
+        # reviewer-NN, pilot-NN and probe.md do not follow the <role>-rNN of the others (request.py)
+        text = "role: {role}\nRead the file /x/PROJ-1/" + RUN_ID + "/requests/{name} and follow the request written in it."
         for file, role, name in (("r.jsonl", "Reviewer", "reviewer-03.md"), ("p.jsonl", "Pilot", "pilot-02.md"),
                                      ("s.jsonl", "Probe", "probe.md")):
             claude(self.claude_dir / file, text.format(role=role, name=name),
@@ -123,14 +123,14 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- ×3 (Pilot r02, Reviewer r03, Probe): zsh: command not found: z ← `Bash: z`", self.assemble_request())
 
     def test_developer_request_by_the_copy_in_inputs(self):
-        # o Developer não recebe o run_dir: lê a cópia em <insumos>/request-<arquivo> (request.py)
-        text = f"role: Developer\nLeia o arquivo /wt/.fire-inputs-{RUN_ID}/request-developer-r04.md e siga."
+        # the Developer does not receive the run_dir: it reads the copy in <inputs>/request-<file> (request.py)
+        text = f"role: Developer\nRead the file /wt/.fire-inputs-{RUN_ID}/request-developer-r04.md and follow it."
         claude(self.claude_dir / "g.jsonl", text, [usage("1", "w"), outcome("1", "zsh: command not found: w")])
         self.assertIn("- ×1 (Developer r04): zsh: command not found: w ← `Bash: w`", self.assemble_request())
 
     def test_error_of_separates_message_from_code(self):
         self.assertEqual(retro.error_of("Exit code 1\nfor e in errors:\n0"), ("0", False))
-        self.assertEqual(retro.error_of("Exit code 1\nlinha\nfatal: not a git repository"),
+        self.assertEqual(retro.error_of("Exit code 1\nline\nfatal: not a git repository"),
                          ("fatal: not a git repository", True))
         self.assertEqual(retro.error_of("<tool_use_error>String to replace not found</tool_use_error>"),
                          ("String to replace not found", True))
@@ -144,14 +144,14 @@ class RetroTest(unittest.TestCase):
         self.assertTrue(ok.stdout.startswith(f"# Retro PROJ-1 {RUN_ID}\n"))
         wrong_usage = subprocess.run([sys.executable, str(SCRIPT)], capture_output=True, text=True, env=self.env)
         self.assertEqual(wrong_usage.returncode, 2)
-        unreadable = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir / "nada")], capture_output=True,
+        unreadable = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir / "nothing")], capture_output=True,
                                   text=True, env=self.env)
         self.assertEqual(unreadable.returncode, 2)
         self.assertIn("unreadable run.md", unreadable.stderr)
 
 
 class RetroProtocolTest(unittest.TestCase):
-    """Pontos do `SKILL.md` que ligam a retro ao fim da execução."""
+    """Points of `SKILL.md` that link the retro to the end of the run."""
     SKILL = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
 
     def test_activation_and_terminal_trigger(self):
@@ -161,12 +161,12 @@ class RetroProtocolTest(unittest.TestCase):
 
     def test_optional_obstacles_in_both_templates(self):
         templates = [(SCRIPTS.parent / "requests" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
-        for template in templates:  # o modelo do relatório chega ao worker pelo pedido montado
+        for template in templates:  # the report template reaches the worker through the assembled request
             self.assertEqual(template.count("\n## Obstacles\n- <command or step> → <error>; workaround:"), 1)
         self.assertIn("never invalidates the report or opens a retry", self.SKILL)
 
     def test_request_warns_that_the_shell_is_zsh(self):
-        # o `request.py assemble` acrescenta `requests/common.md` ao pedido de todo papel
+        # `request.py assemble` appends `requests/common.md` to the request of every role
         self.assertIn("never a bare `===`, which zsh reads as `=cmd`",
                       (SCRIPTS.parent / "requests" / "common.md").read_text(encoding="utf-8"))
         self.assertIn('TEMPLATES / "common.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
@@ -179,10 +179,10 @@ class RetroProtocolTest(unittest.TestCase):
     RETRO = (SCRIPTS.parent / "modes" / "retro.md").read_text(encoding="utf-8")
 
     def test_skill_installed_as_plugin_is_not_edited(self):
-        passo6 = self.RETRO.split("\n6. Apply")[1]
-        plugin = next(l for l in passo6.splitlines() if "Skill installed as a plugin" in l)
+        step6_text = self.RETRO.split("\n6. Apply")[1]
+        plugin = next(l for l in step6_text.splitlines() if "Skill installed as a plugin" in l)
         self.assertIn("do not edit, because the next update would erase the change", plugin)
-        self.assertLess(passo6.index(plugin), passo6.index("Replace the `### Current` excerpt"))
+        self.assertLess(step6_text.index(plugin), step6_text.index("Replace the `### Current` excerpt"))
 
 
 if __name__ == "__main__":

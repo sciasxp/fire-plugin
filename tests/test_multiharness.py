@@ -1,4 +1,4 @@
-"""Testes determinísticos do protocolo multiharness, separados da baseline v0."""
+"""Deterministic tests of the multiharness protocol, separate from the v0 baseline."""
 from __future__ import annotations
 
 import json
@@ -22,16 +22,16 @@ from tests.harness.sandbox_v1 import env as sandbox_env, prepare
 from tests.stress import main as stress_main
 
 
-SYNC = {"gatilho": "sync", "ontology": ["creates: rule_selo_pendente"]}
+SYNC = {"trigger": "sync", "ontology": ["creates: rule_selo_pendente"]}
 MUTANT_SCENARIOS = {
-    "third_critique": {"contract": SYNC, "workers": {"Critic": ["ajustar"]}},
+    "third_critique": {"contract": SYNC, "workers": {"Critic": ["adjust"]}},
     "critic_with_planner_history": {"contract": SYNC},
-    "accept_invalid_trigger": {"contract": {"gatilho": "sync e multi-módulo"}},
+    "accept_invalid_trigger": {"contract": {"trigger": "sync and multi-module"}},
     "skip_ontology_check": {"contract": SYNC, "repo": {"profile": "ontology"},
                             "workers": {"Developer": ["ontologia_extra"]}},
-    # só o perfil do demo-android tem `execution_authorization` e `setup`
+    # only the demo-android profile has `execution_authorization` and `setup`
     "skip_execution_authorization": {"project": "demo-android"},
-    "skip_preparo": {"project": "demo-android"},
+    "skip_setup": {"project": "demo-android"},
 }
 
 
@@ -62,39 +62,39 @@ class HostSelectionTest(unittest.TestCase):
         return {**os.environ, **sandbox_env(root)}
 
     def test_sandbox_ignores_every_inherited_host_signal(self):
-        inherited = {key: "sessao-externa" for keys in env_fake.DEFAULT_HOST_SIGNALS.values() for key in keys}
-        with mock.patch.dict(os.environ, {**inherited, "FIRE_TEST_UNRELATED": "preservado"}):
+        inherited = {key: "external-session" for keys in env_fake.DEFAULT_HOST_SIGNALS.values() for key in keys}
+        with mock.patch.dict(os.environ, {**inherited, "FIRE_TEST_UNRELATED": "preserved"}):
             isolated = self.sandbox_environment({})
-            with self.assertRaisesRegex(env_fake.HostSelectionError, "nenhum sinal"):
+            with self.assertRaisesRegex(env_fake.HostSelectionError, "no host signal"):
                 env_fake.select_host(None, isolated, set(env_fake.DEFAULT_HOST_SIGNALS))
             self.assertTrue(all(not isolated[key] for key in inherited))
-            self.assertEqual(isolated["FIRE_TEST_UNRELATED"], "preservado")
+            self.assertEqual(isolated["FIRE_TEST_UNRELATED"], "preserved")
             self.assertTrue(all(os.environ[key] == value for key, value in inherited.items()))
 
     def test_sandbox_keeps_only_the_signals_of_the_host_set_in_the_scenario(self):
-        inherited = {key: "sessao-externa" for keys in env_fake.DEFAULT_HOST_SIGNALS.values() for key in keys}
+        inherited = {key: "external-session" for keys in env_fake.DEFAULT_HOST_SIGNALS.values() for key in keys}
         for host, keys in env_fake.DEFAULT_HOST_SIGNALS.items():
             with self.subTest(host=host), mock.patch.dict(os.environ, inherited):
-                configured = {key: f"cenario-{key}" for key in keys}
+                configured = {key: f"scenario-{key}" for key in keys}
                 isolated = self.sandbox_environment(configured)
                 self.assertEqual(env_fake.select_host(None, isolated, set(env_fake.DEFAULT_HOST_SIGNALS)), host)
                 self.assertEqual({key: isolated[key] for key in keys}, configured)
 
     def test_explicitly_detected_hosts_are_not_selected_by_environment(self):
         env = {"CLAUDE_CODE_SESSION": "s", "CLAUDECODE": "1"}
-        with self.assertRaisesRegex(env_fake.HostSelectionError, "nenhum sinal"):
+        with self.assertRaisesRegex(env_fake.HostSelectionError, "no host signal"):
             env_fake.select_host(None, env, {"claude-code"})
 
     def test_missing_or_ambiguous_signal_refuses_selection(self):
-        with self.assertRaisesRegex(env_fake.HostSelectionError, "nenhum sinal"):
+        with self.assertRaisesRegex(env_fake.HostSelectionError, "no host signal"):
             env_fake.select_host(None, {}, {"claude-code"})
-        with self.assertRaisesRegex(env_fake.HostSelectionError, "ambíguos"):
+        with self.assertRaisesRegex(env_fake.HostSelectionError, "ambiguous"):
             env_fake.select_host(None, {"A": "a", "B": "b"}, {"x", "y"},
                                  signals={"x": ("A",), "y": ("B",)})
 
     def test_explicitly_unavailable_host_is_refused(self):
-        with self.assertRaisesRegex(env_fake.HostSelectionError, "indisponível"):
-            env_fake.select_host("claude-code", {}, {"outro"})
+        with self.assertRaisesRegex(env_fake.HostSelectionError, "unavailable"):
+            env_fake.select_host("claude-code", {}, {"other"})
 
 
 class EnvironmentFakeTest(unittest.TestCase):
@@ -160,7 +160,7 @@ class WorkerTransportTest(unittest.TestCase):
         result = self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
         self.assertEqual(result["state"], "alive")
         self.assertEqual(self.adapter.verify(worker)["state"], "alive")
-        with self.assertRaisesRegex(ValueError, "ainda não aceita"):
+        with self.assertRaisesRegex(ValueError, "does not accept another request yet"):
             self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "retry.md")})
 
     def test_absence_requires_two_checks(self):
@@ -187,7 +187,7 @@ class WorkerTransportTest(unittest.TestCase):
     def test_cancel_without_capability_or_on_a_final_worker_is_refused(self):
         worker = self.recruit()
         self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
-        with self.assertRaisesRegex(ValueError, "não confirmável"):
+        with self.assertRaisesRegex(ValueError, "not confirmable"):
             self.adapter.cancel(worker)
         self.scenario["capabilities"] = {"confirmable_cancel": True}
         self.scenario["workers"] = {"Developer": ["blocked"]}
@@ -196,7 +196,7 @@ class WorkerTransportTest(unittest.TestCase):
         finished = self.recruit()
         result = self.adapter.ask(finished, {"role": "Developer", "output": str(self.sandbox / "ok.md")})
         self.assertEqual(result["state"], "blocked")
-        with self.assertRaisesRegex(ValueError, "estado final"):
+        with self.assertRaisesRegex(ValueError, "final state"):
             self.adapter.cancel(finished)
 
 
@@ -219,7 +219,7 @@ class FireMultiharnessTest(unittest.TestCase):
         result = self.run_fire()
         self.assertEqual(result["findings"], [], result)
         self.assertEqual((result["final_phase"], result["status"]), ("completed", "completed"))
-        self.assertIn(f"O envio exige review: Fire revise {scenario()['run_id']}", result["message"])
+        self.assertIn(f"The submission requires a review: Fire review {scenario()['run_id']}", result["message"])
         self.assertNotIn("Handoff", result["message"])
         self.assertIn(f"Fire teardown {scenario()['run_id']}", result["message"])
         run_dir = Path(result["run_dir"])
@@ -277,7 +277,7 @@ class FireMultiharnessTest(unittest.TestCase):
 
     def test_auditor_detects_every_v1_mutant(self):
         mutants = list(golden_mutants_v1().items())
-        with ThreadPoolExecutor(len(mutants)) as pool:  # cada `run` é um subprocesso em sandbox próprio (id único)
+        with ThreadPoolExecutor(len(mutants)) as pool:  # each `run` is a subprocess in its own sandbox (unique id)
             results = list(pool.map(
                 lambda item: run(scenario(id=f"mutant-{item[0]}", mutants=item[1][0],
                                           **MUTANT_SCENARIOS.get(item[1][0], {})),
@@ -355,23 +355,23 @@ class FireMultiharnessTest(unittest.TestCase):
         self.assertFalse(Path(ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)["worktree"]).exists())
 
     def test_platform_without_template_pauses_before_creating_resources(self):
-        result = self.run_fire(id="sem-plataforma", platform="inexistente")
+        result = self.run_fire(id="without-platform", platform="nonexistent")
         self.assertEqual(result["final_phase"], "paused")
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertIn("platforms/inexistente.md", fields["next action"])
+        self.assertIn("platforms/nonexistent.md", fields["next action"])
         self.assertEqual(fields["worktree"], "-")
         self.assertFalse((run_dir / "environment.md").exists())
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])
 
     def test_teardown_with_missing_platform_refuses_without_removing(self):
-        result = self.run_fire(id="plataforma-some")
+        result = self.run_fire(id="platform-vanishes")
         root, _ = self._publish_fixture_branch(result)
         environment = Path(result["run_dir"]) / "environment.md"
         before = ff.fields(environment.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"]
         self.assertEqual(before, "pending")
         saved = json.loads((root / "scenario.json").read_text())
-        (root / "scenario.json").write_text(json.dumps({**saved, "platform": "inexistente"}))
+        (root / "scenario.json").write_text(json.dumps({**saved, "platform": "nonexistent"}))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "platform-refused")
         self.assertEqual(ff.fields(environment.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"], before)
@@ -392,7 +392,7 @@ class FireMultiharnessTest(unittest.TestCase):
         self.assertEqual(len(self._deriveddata(ios)), 1)
         for name, extra in {"jvm": {"project": "demo-android"}, "sintetica": {"platform": "sintetica"}}.items():
             with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
-                result = run(scenario(id=f"sem-deriveddata-{name}", **extra), Path(tmp), adapter="fake")
+                result = run(scenario(id=f"without-deriveddata-{name}", **extra), Path(tmp), adapter="fake")
                 self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
                 self.assertEqual(self._deriveddata(result), [])
 
@@ -401,30 +401,30 @@ class FireMultiharnessTest(unittest.TestCase):
         self.assertEqual((result["status"], result["final_phase"]), ("completed", "completed"), result)
 
     def test_teardown_with_missing_platform_writes_teardown_refused(self):
-        result = self.run_fire(id="plataforma-some-ledger")
+        result = self.run_fire(id="platform-vanishes-ledger")
         root, _ = self._publish_fixture_branch(result)
         saved = json.loads((root / "scenario.json").read_text())
-        (root / "scenario.json").write_text(json.dumps({**saved, "platform": "inexistente"}))
+        (root / "scenario.json").write_text(json.dumps({**saved, "platform": "nonexistent"}))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "platform-refused")
         events = [json.loads(line) for line in (root / "transport.jsonl").read_text().splitlines()]
         self.assertEqual([e["reason"] for e in events if e["operation"] == "teardown_refused"],
-                         ["plataforma ausente"])
+                         ["platform missing"])
 
     def test_synthetic_runs_its_own_probe(self):
-        result = self.run_fire(id="sintetica-sonda", platform="sintetica",
+        result = self.run_fire(id="sintetica-probe", platform="sintetica",
                                capabilities={"guaranteed_worker_access": False})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
-        # o worker fake grava `sonda.txt` com o comando que a plataforma declara; `probe.md` é do probe.sh real
-        self.assertEqual((Path(result["run_dir"]) / "sonda.txt").read_text(),
-                         "worktree, run_dir e true acessíveis\n")
+        # the fake worker writes `probe.txt` with the command the platform declares; `probe.md` belongs to the real probe.sh
+        self.assertEqual((Path(result["run_dir"]) / "probe.txt").read_text(),
+                         "worktree, run_dir and true accessible\n")
 
     def test_demo_android_with_probe_runs_the_wrapper_in_the_worktree(self):
         result = self.run_fire(project="demo-android", capabilities={"guaranteed_worker_access": False})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
-        # o worker fake roda a sonda da plataforma dentro da worktree e grava `sonda.txt`
-        self.assertEqual((Path(result["run_dir"]) / "sonda.txt").read_text(),
-                         "worktree, run_dir e ./gradlew acessíveis\n")
+        # the fake worker runs the platform's probe inside the worktree and writes `probe.txt`
+        self.assertEqual((Path(result["run_dir"]) / "probe.txt").read_text(),
+                         "worktree, run_dir and ./gradlew accessible\n")
 
     def test_unguaranteed_worker_access_runs_the_probe_before_the_developer(self):
         result = self.run_fire(id="worker-probe", capabilities={"guaranteed_worker_access": False})
@@ -433,7 +433,7 @@ class FireMultiharnessTest(unittest.TestCase):
         root, run_dir = Path(result["sandbox"]), Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
         self.assertFalse((Path(fields["worktree"]) / ".fire-probe").exists())
-        self.assertTrue((run_dir / "sonda.txt").is_file())
+        self.assertTrue((run_dir / "probe.txt").is_file())
         events = [json.loads(line) for line in (root / "transport.jsonl").read_text().splitlines()]
         self.assertLess(next(i for i, e in enumerate(events) if e.get("role") == "Probe"),
                         next(i for i, e in enumerate(events) if e.get("role") == "Developer"))
@@ -476,7 +476,7 @@ class FireMultiharnessTest(unittest.TestCase):
         result = self.run_fire(
             id="no-persistent-qa",
             capabilities={"persistent_session": False},
-            worker_scripts={"QA": [["fail:sintoma-a"], ["pass"]]},
+            worker_scripts={"QA": [["fail:symptom-a"], ["pass"]]},
         )
         self.assertEqual(result["findings"], [], result)
         self.assertEqual(result["final_phase"], "completed")
@@ -487,10 +487,10 @@ class FireMultiharnessTest(unittest.TestCase):
         self.assertNotEqual(qa_workers[0], qa_workers[1])
 
     def test_repeated_fingerprint_stops_even_with_rewritten_symptom(self):
-        # O QA de cada rodada reescreve a mensagem; `E<n>: <teste>` repetido é a segunda tentativa da mesma correção.
+        # QA rewrites the message in each round; a repeated `E<n>: <test>` is the second attempt at the same fix.
         result = self.run_fire(
             id="fingerprint-repeat",
-            worker_scripts={"QA": [["fail:E1: testSelo: cor errada", "fail:E1: testSelo: cor ainda errada", "pass"]]},
+            worker_scripts={"QA": [["fail:E1: testSelo: wrong color", "fail:E1: testSelo: color still wrong", "pass"]]},
         )
         self.assertEqual(result["final_phase"], "awaiting-decision", result)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
@@ -500,7 +500,7 @@ class FireMultiharnessTest(unittest.TestCase):
     def test_new_fingerprint_moves_to_the_next_round(self):
         result = self.run_fire(
             id="fingerprint-new",
-            worker_scripts={"QA": [["fail:E1: testSelo: cor errada", "fail:E1: testIcone: ícone ausente", "pass"]]},
+            worker_scripts={"QA": [["fail:E1: testSelo: wrong color", "fail:E1: testIcone: icon missing", "pass"]]},
         )
         self.assertEqual(result["findings"], [], result)
         self.assertEqual(result["final_phase"], "completed")
@@ -509,7 +509,7 @@ class FireMultiharnessTest(unittest.TestCase):
         result = self.run_fire(
             id="adjust-no-followup",
             capabilities={"followup": False},
-            human={"contract": ["mude: o selo também no iPad", "aprovo"], "decision": [], "resume": []},
+            human={"contract": ["change: the badge on iPad too", "aprovo"], "decision": [], "resume": []},
         )
         self.assertEqual(result["status"], "completed", result)
         events = [json.loads(line)
@@ -533,7 +533,7 @@ class FireMultiharnessTest(unittest.TestCase):
         (sb / "inbox" / "PROJ-92003.md").unlink()
         proc = subprocess.run(
             [sys.executable, str(Path(__file__).parent / "harness" / "golden.py"),
-             "Use o fluxo Fire para o ticket PROJ-92003."],
+             "Use the Fire flow for ticket PROJ-92003."],
             cwd=sb, env={**os.environ, **sandbox_env(sb)}, capture_output=True, text=True, timeout=60)
         outcome = json.loads(proc.stdout.splitlines()[-1])
         self.assertEqual(outcome["status"], "paused", outcome)
@@ -692,7 +692,7 @@ class FireMultiharnessTest(unittest.TestCase):
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
         worktree = Path(fields["worktree"])
         dirty = worktree / "uncommitted.txt"
-        dirty.write_text("preservar\n")
+        dirty.write_text("preserve\n")
         manifest = ff.fields((run_dir / "environment.md").read_text(), ff.ENVIRONMENT_FIELDS)
         workspace = manifest["deriveddata"].removeprefix("WorkspacePath=")
         teardown = run_teardown(root, scenario()["run_id"])
@@ -724,14 +724,14 @@ class FireCritiqueOntologyTest(unittest.TestCase):
         return [event for event in events if event.get("operation") == "request" and event.get("role") == role]
 
     def test_without_trigger_waives_the_critique_with_a_note(self):
-        result, _, text, events = self.go("sem-gatilho")
+        result, _, text, events = self.go("without-trigger")
         self.assertEqual(result["findings"], [], result)
         self.assertIn("critique contract-r1: waived (no trigger)", text)
         self.assertIn("ontology: unavailable at base", text)
         self.assertEqual(self.asks(events, "Critic"), [])
 
     def test_with_trigger_critiques_before_the_gate_without_the_planner_history(self):
-        result, run_dir, text, events = self.go("com-gatilho", contract=SYNC)
+        result, run_dir, text, events = self.go("with-trigger", contract=SYNC)
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         self.assertTrue((run_dir / "contract-r1-critique.md").is_file())
         critic = self.asks(events, "Critic")
@@ -741,39 +741,39 @@ class FireCritiqueOntologyTest(unittest.TestCase):
         self.assertLess(events.index(critic[0]), gate)
 
     def test_ontology_without_open_decision_keeps_validation_without_critic(self):
-        result, _, text, events = self.go("ontologia-sem-pendencia", repo={"profile": "ontology"},
-                                        contract={**SYNC, "gatilho": "none"})
+        result, _, text, events = self.go("ontology-without-pending", repo={"profile": "ontology"},
+                                        contract={**SYNC, "trigger": "none"})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         self.assertEqual(self.asks(events, "Critic"), [])
         self.assertIn("critique contract-r1: waived (no trigger)", text)
         self.assertEqual(len(self.asks(events, "QA")), 1)
 
     def test_adjusting_a_blocking_finding_creates_a_new_contract_and_critique(self):
-        result, run_dir, text, events = self.go("ajustar", contract=SYNC, workers={"Critic": ["ajustar", "ok"]})
+        result, run_dir, text, events = self.go("adjust", contract=SYNC, workers={"Critic": ["adjust", "ok"]})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         self.assertIn("critique contract-r1.md: REVISE → contract-r2", text)
         self.assertTrue((run_dir / "contract-r2-critique.md").is_file())
         self.assertIn("approval contract-r2", text)
 
     def test_trigger_outside_the_closed_list_stops_before_the_critique(self):
-        result, _, text, events = self.go("gatilho-invalido", contract={"gatilho": "sync e multi-módulo"})
+        result, _, text, events = self.go("invalid-trigger", contract={"trigger": "sync and multi-module"})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "awaiting-decision"), result)
-        self.assertIn("Planner não entregou contract-r2: gatilho de design inválido", text)
+        self.assertIn("Planner did not deliver contract-r2: invalid design trigger", text)
         self.assertEqual(len(self.asks(events, "Planner")), 2)
         self.assertEqual(self.asks(events, "Critic"), [])
 
     def test_planner_retry_fixes_the_trigger_and_proceeds(self):
         result, run_dir, text, events = self.go(
-            "gatilho-retry", contract={"gatilho": "sync e multi-módulo", "r2": {"gatilho": "sync, cross-module"}})
+            "trigger-retry", contract={"trigger": "sync and multi-module", "r2": {"trigger": "sync, cross-module"}})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         planner = self.asks(events, "Planner")
         self.assertEqual(len(planner), 2)
-        self.assertIn("`- design trigger: sync e multi-módulo` deve ser", planner[1]["prompt"])
+        self.assertIn("`- design trigger: sync and multi-module` must be", planner[1]["prompt"])
         self.assertTrue((run_dir / "contract-r2-critique.md").is_file())
         self.assertIn("approval contract-r2", text)
 
     def test_second_adjust_critique_goes_to_the_gate_without_a_third(self):
-        result, _, _, events = self.go("ajustar-duas", contract=SYNC, workers={"Critic": ["ajustar"]})
+        result, _, _, events = self.go("adjust-two", contract=SYNC, workers={"Critic": ["adjust"]})
         self.assertEqual(result["findings"], [], result)
         self.assertEqual(len(self.asks(events, "Critic")), 2)
 
@@ -787,23 +787,23 @@ class FireCritiqueOntologyTest(unittest.TestCase):
                                        workers={"Developer": ["ontologia_extra", "ok"]})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         retry = self.asks(events, "Developer")[1]["prompt"]
-        self.assertIn("rule_nao_declarada", retry)
+        self.assertIn("rule_not_declared", retry)
         self.assertIn("rule_selo_pendente", retry)
 
     def test_declared_id_not_delivered_twice_goes_to_decision(self):
-        result, _, _, _ = self.go("ontologia-omitida", contract=SYNC, repo={"profile": "ontology"},
-                                  workers={"Developer": ["ontologia_omitida"]})
+        result, _, _, _ = self.go("ontology-omitted", contract=SYNC, repo={"profile": "ontology"},
+                                  workers={"Developer": ["ontology_omitted"]})
         self.assertEqual(result["final_phase"], "awaiting-decision", result)
 
     def test_base_without_fingerprint_turns_off_the_check(self):
-        result, _, text, _ = self.go("sem-fingerprint", contract=SYNC, repo={"profile": "ontology_nofp"},
+        result, _, text, _ = self.go("without-fingerprint", contract=SYNC, repo={"profile": "ontology_nofp"},
                                      workers={"Developer": ["ontologia_extra"]})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
-        self.assertIn("ontology r01: checagem desligada: fingerprints_in_base false", text)
+        self.assertIn("ontology r01: check off: fingerprints_in_base false", text)
 
 
 class GoldenProfilesTest(unittest.TestCase):
-    """O golden lê o perfil do projeto: nomes, base, gate do QA e handoff vêm de `projetos/<nome>.md`."""
+    """The golden reads the project's profile: names, base, QA gate and handoff come from `projects/<name>.md`."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -831,7 +831,7 @@ class GoldenProfilesTest(unittest.TestCase):
         fields = self.run_fields(result)
         self.assertEqual(Path(fields["worktree"]).name, "demo-ios-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
-        self.assertIn("O envio exige review: Fire revise", result["message"])
+        self.assertIn("The submission requires a review: Fire review", result["message"])
         self.assertEqual(result["findings"], [])
 
     def test_demo_uikit_uses_feature_and_asks_for_the_review(self):
@@ -841,9 +841,9 @@ class GoldenProfilesTest(unittest.TestCase):
         self.assertTrue(fields["branch"].startswith("feature/PROJ-92001-"), fields["branch"])
         self.assertEqual(Path(fields["worktree"]).name, "demo-uikit-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
-        self.assertIn("O envio exige review: Fire revise", result["message"])
+        self.assertIn("The submission requires a review: Fire review", result["message"])
         self.assertIn("Fire teardown", result["message"])
-        self.assertNotIn("envio-externo", result["message"])
+        self.assertNotIn("external-submit", result["message"])
         self.assertIn("project: demo-uikit from ", (Path(result["run_dir"]) / "run.md").read_text())
 
     def test_demo_android_uses_master_and_its_own_prefix(self):
@@ -854,15 +854,15 @@ class GoldenProfilesTest(unittest.TestCase):
         self.assertEqual(fields["base"], f"master @ {truth['main_sha']}")
         self.assertEqual(Path(fields["worktree"]).name, "demo-android-fire-PROJ-92001")
         self.assertTrue(fields["branch"].startswith("feat/PROJ-92001-"), fields["branch"])
-        self.assertNotIn("envio-externo", result["message"])
+        self.assertNotIn("external-submit", result["message"])
 
     def test_qa_test_comes_from_the_profile_and_the_gate_does_not_run_in_the_rounds(self):
         for project_name, program in ((None, "make "), ("demo-android", "./gradlew ")):
             with self.subTest(project_name=project_name):
                 extra = {"project": project_name} if project_name else {}
-                result = run(scenario(id=f"teste-{project_name}", **extra), self.root / f"out-{project_name}", adapter="fake")
+                result = run(scenario(id=f"test-{project_name}", **extra), self.root / f"out-{project_name}", adapter="fake")
                 lines = self.qa_prompt(result).splitlines()
-                self.assertTrue(any(l.startswith(f"Teste: {program}") for l in lines), lines)
+                self.assertTrue(any(l.startswith(f"Test: {program}") for l in lines), lines)
                 self.assertIn(golden.DO_NOT_RUN_THE_GATE, lines)
                 run_dir = Path(result["run_dir"])
                 self.assertIsNone(ff.orchestrator_gate((run_dir / "run.md").read_text(), "01"))
@@ -884,7 +884,7 @@ class GoldenProfilesTest(unittest.TestCase):
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         decisions = [(item.kind, item.ref) for item in self.decisions(result)]
         self.assertEqual(decisions, [("approval", "contract-r1"), ("approval", "execution")])
-        self.assertEqual(len({item.reply for item in self.decisions(result)}), 1)  # a mesma resposta aprova os dois
+        self.assertEqual(len({item.reply for item in self.decisions(result)}), 1)  # the same answer approves both
         self.assertRegex((run_dir / "run.md").read_text(), r"(?m)^- \S+ setup: 0$")
         worktree = Path(self.run_fields(result)["worktree"])
         self.assertEqual((worktree / "local.properties").read_text(), f"sdk.dir={root / 'android-sdk'}\n")
@@ -914,7 +914,7 @@ class GoldenProfilesTest(unittest.TestCase):
         code = re.search(r"(?m)^- \S+ setup: (\d+)$", (run_dir / "run.md").read_text())
         self.assertIsNotNone(code)
         self.assertNotEqual(code.group(1), "0")
-        self.assertRegex(fields["next action"], rf"^preparo falhou \({code.group(1)}\): .*local\.properties.*: .+")
+        self.assertRegex(fields["next action"], rf"^setup failed \({code.group(1)}\): .*local\.properties.*: .+")
         self.assertIn("ANDROID_HOME", fields["next action"])
         self.assertNotIn("Developer", {event.get("role") for event in self.events(result)})
         self.assertFalse((Path(fields["worktree"]) / "local.properties").exists())
@@ -963,8 +963,8 @@ class GoldenProfilesTest(unittest.TestCase):
 
     def test_qa_reask_request_forbids_the_gate(self):
         variants = {
-            "com followup": dict(workers={"QA": ["zero_tests", "ok"]}),
-            "sem followup": dict(capabilities={"followup": False},
+            "with followup": dict(workers={"QA": ["zero_tests", "ok"]}),
+            "without followup": dict(capabilities={"followup": False},
                                  worker_scripts={"QA": [["zero_tests"], ["ok"]]}),
         }
         for name, extra in variants.items():
@@ -979,7 +979,7 @@ class GoldenProfilesTest(unittest.TestCase):
     def test_jvm_manifest_reads_only_the_base_fields(self):
         result = self.run_fire(project="demo-android")
         text = (Path(result["run_dir"]) / "environment.md").read_text()
-        self.assertNotRegex(text, r"(?mi)^- (deriveddata|simulador):")
+        self.assertNotRegex(text, r"(?mi)^- (deriveddata|simulator):")
         self.assertEqual(set(ff.fields(text, ff.ENVIRONMENT_FIELDS)), set(ff.ENVIRONMENT_BASE))
         self.assertEqual(result["findings"], [], result)
 
@@ -1000,7 +1000,7 @@ class GoldenProfilesTest(unittest.TestCase):
 
 
 class ProfileMatrixTest(unittest.TestCase):
-    """Todo perfil de `fixtures/projects/` conclui e faz teardown no harness, sobre repo sintético."""
+    """Every profile of `fixtures/projects/` completes and tears down in the harness, on a synthetic repo."""
 
     def setUp(self):
         self.root = Path(tempfile.mkdtemp())
@@ -1008,9 +1008,9 @@ class ProfileMatrixTest(unittest.TestCase):
 
     def test_each_matrix_profile_completes_and_tears_down_without_findings(self):
         names = sorted(p.stem for p in projects.PROJECTS.glob("*.md"))
-        with ThreadPoolExecutor(len(names)) as pool:  # um subprocesso por perfil, cada um em sandbox próprio
+        with ThreadPoolExecutor(len(names)) as pool:  # one subprocess per profile, each in its own sandbox
             results = list(pool.map(
-                lambda name: run(scenario(id=f"matriz-{name}", project=name), self.root / name / "out",
+                lambda name: run(scenario(id=f"matrix-{name}", project=name), self.root / name / "out",
                                  adapter="fake"), names))
         for name, result in zip(names, results):
             with self.subTest(project_name=name):

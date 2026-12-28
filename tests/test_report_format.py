@@ -1,4 +1,4 @@
-"""Leitura tolerante de relatórios, sem inferir conteúdo nem aceitar falso PASS."""
+"""Tolerant reading of reports, without inferring content or accepting a false PASS."""
 from __future__ import annotations
 
 import subprocess
@@ -34,9 +34,9 @@ class ReportFormatTest(unittest.TestCase):
                                         "| E1 | PASS | evidence/r01-b.txt |"))
 
     def test_does_not_invent_fields_or_remove_comments(self):
-        self.assertEqual(ff.fields("- commit completo: abc", ff.REPORT_FIELDS), {})
-        self.assertEqual(ff.fields("- commit: `abc` (antigo)", ff.REPORT_FIELDS),
-                         {"commit": "`abc` (antigo)"})
+        self.assertEqual(ff.fields("- full commit: abc", ff.REPORT_FIELDS), {})
+        self.assertEqual(ff.fields("- commit: `abc` (old)", ff.REPORT_FIELDS),
+                         {"commit": "`abc` (old)"})
         self.assertEqual(ff.fields("- verdict: pass", ff.REPORT_FIELDS), {"verdict": "pass"})
 
     def test_orchestrator_gate_comes_from_the_gate_rnn_note_of_the_run(self):
@@ -64,14 +64,14 @@ class ReportValidationTest(unittest.TestCase):
         self.run = golden.Run(self.root, "PROJ-1", {"run": "20261104T120000Z", "round": "01",
                                                     "contract": "contract-r1.md"})
         self.contract = self.root / "contract-r1.md"
-        self.contract.write_text("## Expectations\n- E1: resposta preservada\n")
+        self.contract.write_text("## Expectations\n- E1: answer preserved\n")
         (self.root / "evidence").mkdir()
-        (self.root / "evidence/r01-e1.txt").write_text("resultado observado\n")
+        (self.root / "evidence/r01-e1.txt").write_text("observed result\n")
         self.header = (f"- **run:** `20261104T120000Z`\n- round: **01**\n"
                        f"- contract: `contract-r1.md`\n- **commit**: `{self.commit}`\n")
         self.qa = (self.header + "- verdict: **PASS**\n"
                    "| **E1** | `PASS` | `evidence/r01-e1.txt` |\n"
-                   "## Commands\n- make test-file → 0; 1 teste executado\n")
+                   "## Commands\n- make test-file → 0; 1 test run\n")
 
     def git(self, *args):
         return subprocess.run(["git", "-c", "user.name=Fire Test", "-c", "user.email=fire@test",
@@ -110,7 +110,7 @@ class ReportValidationTest(unittest.TestCase):
         self.assertTrue(self.qa_valid(self.qa))
 
     def test_qa_with_dirty_worktree_stays_invalid(self):
-        (self.worktree / "untracked.txt").write_text("alteração depois do teste")
+        (self.worktree / "untracked.txt").write_text("change after the test")
         self.assertFalse(self.qa_valid(self.qa))
 
 

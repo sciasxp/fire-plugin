@@ -1,4 +1,4 @@
-"""Formatos autoritativos da skill Fire multiharness."""
+"""Authoritative formats of the Fire multiharness skill."""
 from __future__ import annotations
 
 import json
@@ -15,17 +15,17 @@ TERMINAL = {"completed", "closed"}
 RUN_FIELDS = ("protocol", "host", "environment", "ticket", "run", "repository", "remote", "base", "branch",
               "worktree", "proposed branch", "proposed worktree", "contract", "phase", "round", "agents",
               "last validated commit", "next action", "plugin")
-# ausente = Fire normal, não entra no M03: `autodrive` é `yes`
+# missing = normal Fire, does not enter M03: `autodrive` is `yes`
 RUN_OPTIONAL_FIELDS = ("autodrive",)
 STAGES = ("collect", "contract", "worktree", "build", "qa", "review", "final")
 EVENTS = ("stage-start", "gate", "report", "failure", "pause", "end")
-PILOT_ANSWER_FIELDS = ("run", "gate", "option", "answer", "rationale")  # campos de `pilot-NN.md`
+PILOT_ANSWER_FIELDS = ("run", "gate", "option", "answer", "rationale")  # fields of `pilot-NN.md`
 ASK_FIELDS = ("role", "run", "phase", "round", "contract", "directory", "output", "criteria")
 QA_FIELDS = ASK_FIELDS + ("commit",)
 REPORT_FIELDS = ("run", "round", "contract", "commit", "verdict")
 ENVIRONMENT_FIELDS = ("ticket", "run", "environment", "repository", "branch", "worktree", "deriveddata",
                       "simulator", "teardown")
-# campos que toda plataforma grava; os de recurso vêm de `plataforma.campos_recurso`
+# fields every platform writes; the resource ones come from the platform's `resource_fields`
 ENVIRONMENT_BASE = ("ticket", "run", "environment", "repository", "branch", "worktree", "teardown")
 CAPABILITIES = ("persistent_session", "followup", "blocking_wait", "detectable_absence",
                 "confirmable_cancel", "isolated_context", "external_verification",
@@ -47,9 +47,9 @@ class Decision:
     at: str
     kind: str
     ref: str
-    author: str  # `pilot` quando a linha traz ` (pilot)`; vazio é o humano
+    author: str  # `pilot` when the line carries ` (pilot)`; empty is the human
     reply: str
-    gate: str = ""  # marca ` [<gate>]` da linha; vazio em linha sem marca
+    gate: str = ""  # mark ` [<gate>]` of the line; empty on a line without a mark
 
 
 @dataclass(frozen=True)
@@ -63,7 +63,7 @@ class PilotRow:
 
 
 def _plain(value: str) -> str:
-    """Remove apenas wrappers Markdown completos, preservando o conteúdo."""
+    """Removes only complete Markdown wrappers, preserving the content."""
     value = value.strip()
     while value:
         for marker in ("**", "`"):
@@ -77,7 +77,7 @@ def _plain(value: str) -> str:
 
 
 def fields(text: str, names: tuple[str, ...]) -> dict[str, str]:
-    """Lê campos com decoração inequívoca; omite campos com valores conflitantes."""
+    """Reads fields with unambiguous decoration; omits fields with conflicting values."""
     out: dict[str, str] = {}
     conflicts: set[str] = set()
     for line in text.splitlines():
@@ -85,7 +85,7 @@ def fields(text: str, names: tuple[str, ...]) -> dict[str, str]:
         if not match:
             continue
         key, value = match.groups()
-        # Forma comum: - **commit:** `sha`.
+        # Common form: - **commit:** `sha`.
         if key.startswith("**") and not key.endswith("**") and value.startswith("**"):
             key, value = key[2:], value[2:]
         key, value = _plain(key).lower(), _plain(value)
@@ -100,7 +100,7 @@ def fields(text: str, names: tuple[str, ...]) -> dict[str, str]:
 
 
 def read_json(path: Path, fallback=None):
-    """JSON do arquivo; ausente, ilegível ou inválido vale `fallback`."""
+    """JSON of the file; missing, unreadable or invalid gives `fallback`."""
     try:
         return json.loads(path.read_text())
     except (OSError, ValueError):
@@ -113,7 +113,7 @@ def decisions(text: str) -> list[Decision]:
 
 
 def _pilot_table(text: str) -> tuple[bool, list[tuple[str, PilotRow | None]]]:
-    """(há título `# Pilot ...`, linhas de dados da tabela abaixo dele com a `PilotoRow` ou None se malformada)."""
+    """(there is a `# Pilot ...` title, data rows of the table below it with the row object or None if malformed)."""
     body = re.split(r"^# Pilot\b[^\n]*\n", text, maxsplit=1, flags=re.M)
     out = []
     for line in (body[1] if len(body) > 1 else "").splitlines():
@@ -129,12 +129,12 @@ def _pilot_table(text: str) -> tuple[bool, list[tuple[str, PilotRow | None]]]:
 
 
 def pilot_rows(text: str) -> list[PilotRow]:
-    """Linhas válidas da tabela abaixo do título `# Pilot <KEY> <RUN_ID>`; ignora cabeçalho e separador."""
+    """Valid rows of the table below the title `# Pilot <KEY> <RUN_ID>`; ignores header and separator."""
     return [row for _, row in _pilot_table(text)[1] if row]
 
 
 def pilot_malformed(text: str) -> tuple[bool, list[str]]:
-    """(há título `# Pilot ...`, linhas de tabela que não viram `PilotoRow`)."""
+    """(there is a `# Pilot ...` title, table lines that do not become a row object)."""
     titled, table = _pilot_table(text)
     return titled, [line for line, row in table if row is None]
 
@@ -160,8 +160,8 @@ def qa_rows(text: str) -> dict[str, tuple[str, str]]:
 
 
 def orchestrator_gate(text: str, round_nn: str) -> str | None:
-    """Código de saída da última nota `gate rNN: <código>` do `run.md` (vale a antiga `gate reexecutado rNN:`);
-    `None` sem nota. É o gate que o Orchestrator roda na revisão (`step.py gate`)."""
+    """Exit code of the last note `gate rNN: <code>` in `run.md` (the old `gate reexecutado rNN:` also counts);
+    `None` without a note. It is the gate the Orchestrator runs in the review (`step.py gate`)."""
     codes = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{round_nn}: (\S+)\s*$", text)
     return codes[-1] if codes else None
 

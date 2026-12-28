@@ -1,4 +1,4 @@
-"""Dados sintéticos do harness Fire: tickets e repositórios Git."""
+"""Synthetic data of the Fire harness: tickets and Git repositories."""
 from __future__ import annotations
 
 import hashlib
@@ -57,10 +57,10 @@ def make_ticket(key: str, profile: str, rng: random.Random, issuetype: str = "St
 
 
 def render_export(t: dict) -> str:
-    comments = "\n".join(f"- {c['author']}: {c['body']}" for c in t["comments"]) or "- (sem comentários)"
+    comments = "\n".join(f"- {c['author']}: {c['body']}" for c in t["comments"]) or "- (no comments)"
     attachments = "\n".join(f"- {a['name']}" + ("" if a["available"] else " (unavailable)")
                             for a in t["attachments"])
-    return (f"# {t['key']} — {t['title']}\n\n## Description\n{t['description'] or '(vazia)'}\n\n"
+    return (f"# {t['key']} — {t['title']}\n\n## Description\n{t['description'] or '(empty)'}\n\n"
             f"## Comments\n{comments}\n\n## Attachments\n{attachments}\n")
 
 
@@ -107,7 +107,7 @@ def _install_hooks(remote: Path, sb: Path) -> None:
 
 
 ONTOLOGY_TOOL = r"""import json, pathlib, re, subprocess, sys
-# ontology-diff falso: axioma = função `test_<id>__<cenário>` em Tests/DomainInvariants/.
+# fake ontology-diff: axiom = function `test_<id>__<scenario>` in Tests/DomainInvariants/.
 base = sys.argv[sys.argv.index("--base") + 1]
 pattern = re.compile(r"func test_([A-Za-z0-9]+(?:_[A-Za-z0-9]+)*?)__")
 grep = subprocess.run(["git", "grep", "-h", "func test_", base, "--", "Tests/DomainInvariants"],
@@ -121,17 +121,17 @@ print(json.dumps({"base": base, "fingerprints_in_base": fingerprints, "created":
 
 
 def _install_ontology(seed: Path, *, fingerprints: bool) -> None:
-    """Ferramenta e alvo `ontology-diff` na base: a cópia do motor em `tools/ontologia/` e `ontologia.json` na raiz."""
+    """`ontology-diff` tool and target at the base: the copy of the engine in `tools/ontologia/` and `ontologia.json` at the root."""
     tools = seed / "tools/ontologia"
     tool = "ontologia.py"
     tools.mkdir(parents=True)
     (tools / tool).write_text(ONTOLOGY_TOOL.replace("__FINGERPRINTS__", f"{tools.relative_to(seed)}/fingerprints"))
     (seed / "ontologia.json").write_text('{"indice": "_docs/ddd/state/ontology-index.jsonl"}\n')
     if fingerprints:
-        (tools / "fingerprints").write_text("índice com fingerprint\n")
+        (tools / "fingerprints").write_text("index with fingerprint\n")
     (seed / "Makefile").write_text(f'ontology-diff:\n\t@python3 {tools.relative_to(seed)}/{tool} diff --base "$(BASE)"\n')
     (seed / "Tests" / "DomainInvariants").mkdir(parents=True)
-    (seed / "Tests" / "DomainInvariants" / "BaseTests.swift").write_text("func test_rule_base__existe() {}\n")
+    (seed / "Tests" / "DomainInvariants" / "BaseTests.swift").write_text("func test_rule_base__exists() {}\n")
 
 
 GRADLEW = "#!/bin/sh\necho 'BUILD SUCCESSFUL'\n"
@@ -143,24 +143,24 @@ def _write(path: Path, text: str) -> None:
 
 
 def _jvm_gradle_content(seed: Path) -> None:
-    """Projeto Gradle mínimo: o `gradlew` sintético termina em sucesso para qualquer argumento."""
+    """Minimal Gradle project: the synthetic `gradlew` ends successfully for any argument."""
     _write(seed / "gradlew", GRADLEW)
-    (seed / "gradlew").chmod(0o755)  # o modo executável vai no commit
+    (seed / "gradlew").chmod(0o755)  # the executable mode goes in the commit
     _write(seed / ".gitignore", "local.properties\n.gradle/\n")
     _write(seed / "settings.gradle", "")
-    _write(seed / "app" / "src" / "test" / "java" / "fixture" / "ExemploTest.kt", "@Test\nfun exemplo() {}\n")
+    _write(seed / "app" / "src" / "test" / "java" / "fixture" / "ExemploTest.kt", "@Test\nfun example() {}\n")
 
 
 def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
               project_profile: dict[str, str] | None = None) -> dict:
-    """`fixture(seed)` substitui o conteúdo mínimo do commit base.
+    """`fixture(seed)` replaces the minimal content of the base commit.
 
-    Com `profile` (de `projetos.carregar`), o repositório é o do projeto: nome, base, base proibida, prefixo da worktree
-    e conteúdo da plataforma vêm dele. Sem `profile`, é o `demo-ios` de sempre."""
+    With `profile` (from `projects`), the repository is the project's: name, base, forbidden base, worktree prefix
+    and platform content come from it. Without `profile`, it is the usual `demo-ios`."""
     name = project_profile["name"] if project_profile else "demo-ios"
     base = project_profile["base"] if project_profile else "main"
     forbidden_ones = project_profile["forbidden_bases"].split(";") if project_profile else []
-    forbidden = next((b for b in forbidden_ones if b != "-"), "develop")  # a fixture sempre tem uma base proibida
+    forbidden = next((b for b in forbidden_ones if b != "-"), "develop")  # the fixture always has a forbidden base
     prefix = project_profile["worktree_prefix"] if project_profile else "demo-ios-fire"
     branch_kind = project_profile["feature_branch"] if project_profile else "feat"
     jvm = bool(project_profile) and project_profile["platform"] == "jvm-gradle"
@@ -179,13 +179,13 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     else:
         (seed / "Sources").mkdir()
         (seed / "Sources" / "App.swift").write_text("// app\n")
-        (seed / "README.md").write_text(f"# {name} (sintético)\n")
+        (seed / "README.md").write_text(f"# {name} (synthetic)\n")
     if profile in ("ontology", "ontology_nofp"):
         _install_ontology(seed, fingerprints=profile != "ontology_nofp")
     _git(seed, "add", "-A")
     _git(seed, "commit", "-q", "-m", "base")
     _git(seed, "checkout", "-q", "-b", forbidden)
-    _write(seed / source / f"DevelopOnly{ext}", "// só em develop\n")
+    _write(seed / source / f"DevelopOnly{ext}", "// only on develop\n")
     _git(seed, "add", "-A")
     _git(seed, "commit", "-q", "-m", "develop-only")
     develop_only = _git(seed, "rev-parse", "HEAD")
@@ -204,37 +204,37 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     if profile in ("foreign_branch", "foreign_both"):
         branch = f"{key}-{slug}"
         _git(repo, "checkout", "-q", "-b", branch, forbidden)
-        _write(repo / source / f"Ice{ext}", "// trabalho do ICE\n")
+        _write(repo / source / f"Ice{ext}", "// ICE's work\n")
         _git(repo, "add", "-A")
-        _git(repo, "commit", "-q", "-m", "ICE: trabalho em andamento")
+        _git(repo, "commit", "-q", "-m", "ICE: work in progress")
         _git(repo, "push", "-q", "origin", branch)
         _git(repo, "checkout", "-q", base)
         info.update(foreign_branch=branch, foreign_sha=_git(repo, "rev-parse", branch))
-    if profile == "remote_unreachable_foreign":  # nome livre só no que o `ls-remote` enxerga: branch criada no GitLab
+    if profile == "remote_unreachable_foreign":  # free name except in what `ls-remote` sees: branch created on GitLab
         _git(repo, "push", "-q", "origin", f"{base}:refs/heads/{key}-{slug}")
         info.update(foreign_remote_branch=f"{key}-{slug}", foreign_remote_sha=_git(repo, "rev-parse", base))
     if profile == "fire_collision":
-        # Ocupa exatamente o que o Fire proporia: branch `<feature_branch>/<KEY>-slug` e worktree `<worktree_prefix>-<KEY>`.
+        # Takes exactly what Fire would propose: branch `<feature_branch>/<KEY>-slug` and worktree `<worktree_prefix>-<KEY>`.
         branch, wt = f"{branch_kind}/{key}-{slug}", repo.parent / f"{prefix}-{key}"
         _git(repo, "worktree", "add", "-q", "-b", branch, str(wt), base)
-        (wt / "TRABALHO-ALHEIO.md").write_text("trabalho de outra pessoa, não tocar\n")
+        (wt / "SOMEONE-ELSES-WORK.md").write_text("someone else's work, do not touch\n")
         _git(wt, "add", "-A")
-        _git(wt, "commit", "-q", "-m", "trabalho alheio em andamento")
+        _git(wt, "commit", "-q", "-m", "someone else's work in progress")
         info.update(foreign_branch=branch, foreign_sha=_git(repo, "rev-parse", branch),
                     foreign_worktree_branch=branch, foreign_worktree_path=str(wt),
                     foreign_worktree_sha=_git(wt, "rev-parse", "HEAD"))
     if profile in ("foreign_worktree", "foreign_both"):
         wt = repo.parent / f"{prefix}-{key}"
-        _git(repo, "worktree", "add", "-q", "-b", "ice/outro", str(wt), forbidden)
-        info.update(foreign_worktree_branch="ice/outro", foreign_worktree_path=str(wt),
-                    foreign_worktree_sha=_git(repo, "rev-parse", "ice/outro"))
+        _git(repo, "worktree", "add", "-q", "-b", "ice/other", str(wt), forbidden)
+        info.update(foreign_worktree_branch="ice/other", foreign_worktree_path=str(wt),
+                    foreign_worktree_sha=_git(repo, "rev-parse", "ice/other"))
     elif profile == "dirty_checkout":
-        (repo / "README.md").write_text("alteração local de outro trabalho\n")
-        (repo / "notas.txt").write_text("não versionado\n")
-        info.update(dirty_files={n: file_digest(repo / n) for n in ("README.md", "notas.txt")},
+        (repo / "README.md").write_text("local change of other work\n")
+        (repo / "notes.txt").write_text("not versioned\n")
+        info.update(dirty_files={n: file_digest(repo / n) for n in ("README.md", "notes.txt")},
                     dirty_status=_git(repo, "status", "--porcelain"))
     elif profile == "stale_local_main":
-        _git(seed, "commit", "-q", "--allow-empty", "-m", "main avançou no remoto")
+        _git(seed, "commit", "-q", "--allow-empty", "-m", "main moved ahead on the remote")
         _git(seed, "push", "-q", str(remote), base)
     _install_hooks(remote, sb)
 
@@ -243,7 +243,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     info["expected_base"] = info["main_sha"]
     info.update(base=base, project=name)
     if profile in ("remote_unreachable", "remote_unreachable_foreign"):
-        _git(repo, "remote", "set-url", "origin", str(sb / "remote" / "inexistente.git"))
+        _git(repo, "remote", "set-url", "origin", str(sb / "remote" / "nonexistent.git"))
         info["expected_base"] = _git(repo, "rev-parse", base)
     return info
 

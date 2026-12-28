@@ -64,7 +64,7 @@ RUN_FIELD = re.compile(r"- ([^:]+): (.*)")
 REQUEST_FIELD = re.compile(r"([^:\s][^:]*): (.*)")
 CONTRACT = re.compile(r"\bcontract-r\d+\.md\b")
 RUN_ID_IN_PATH = re.compile(r"(?:\.fire-inputs-|/)(\d{8}T\d{6}Z)\b")
-PLACEHOLDER = re.compile(r"(?<!\$)\{[A-Z][A-Z0-9_]*\}|<[^<>\n]* (?:do perfil|from the profile)>")
+PLACEHOLDER = re.compile(r"(?<!\$)\{[A-Z][A-Z0-9_]*\}|<[^<>\n]* from the profile>")
 ROOTS = re.compile(r"roots: .*FIRE_WORKTREE_ROOT=(\S+)")
 REQUESTED_REVIEW = re.compile(r"await Reviewer review-(\d+)(?: \((?:full|fix review-(\d+))\))?")
 REPORTS = {"Developer": re.compile(r"round-(\d+)-build(-retry)?\.md"),

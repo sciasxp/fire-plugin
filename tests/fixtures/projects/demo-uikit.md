@@ -21,5 +21,5 @@
 - sensitive_paths: ci_scripts/*;*.entitlements;DemoLegacy/Info.plist;DemoLegacy/AppDelegate.swift;DemoLegacy/Session/*
 
 ## Stack
-3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).
-4. A plataforma: UIKit com Storyboard, Codable, restrição do banco, comportamento nativo do sistema.
+3. Swift and Foundation, respecting the project's deployment target (check before using a newer API).
+4. The platform: UIKit with Storyboard, Codable, database constraint, native system behavior.

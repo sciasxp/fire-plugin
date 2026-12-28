@@ -15,11 +15,11 @@
 - test_pattern: func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)
 - test_paths: *Tests*
 - database_trigger: realm
-- handoff: envio-externo --branch {BRANCH} --run {RUN_DIR}
+- handoff: external-submit --branch {BRANCH} --run {RUN_DIR}
 - ontology: yes
 - teardown: make -C "{WORKTREE}" sim-gate-delete
 - sensitive_paths: ci_scripts/*;*.entitlements;DemoApp/Info.plist;DemoApp/Auth/*;DemoApp/Persistence/Migrations/*
 
 ## Stack
-3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).
-4. A plataforma: modificador SwiftUI ou UIKit, Codable, restrição do banco, comportamento nativo do sistema.
+3. Swift and Foundation, respecting the project's deployment target (check before using a newer API).
+4. The platform: SwiftUI or UIKit modifier, Codable, database constraint, native system behavior.
