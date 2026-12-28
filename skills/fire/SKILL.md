@@ -346,7 +346,7 @@ Human answer, by phase, coming through the `ask` operation (option label or free
 | | revise the contract (or Planner without a delivery) | `adjustment`; `contract-r(N+1)`; new gate |
 | | new limit | `limit` with the total number of rounds (must be greater than the current one; without a valid number, `next action: give a new round limit (greater than L) or close`); resume the round |
 | | other guidance | `adjustment`; resume with the guidance in the next round. At the limit reached gate only a new limit, contract revision and close are valid: anything else presents that menu again |
-| | remote branch collision: "free the name" | `adjustment contract-rN`; redo the `ls-remote` and only then present the "go" |
+| | remote branch collision: "free the name" | `adjustment contract-rN`; redo the `ls-remote` and only then present the `contract` gate again |
 | | collision: any other answer | `adjustment contract-rN`; present the menu again ("free the name and resume, or close"), without effect; the second invalid answer in a row becomes `paused` with `next action: free the name and resume, or close` |
 | `paused` | "resume" | redo the checks of the cause of the pause and continue from where it stopped |
 

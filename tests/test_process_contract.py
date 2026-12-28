@@ -172,6 +172,12 @@ class FireProcessContractTest(unittest.TestCase):
 class FireModesContractTest(unittest.TestCase):
     assertPattern = FireProcessContractTest.assertPattern
 
+    def test_section_of_the_skill_cited_by_name_exists(self):
+        cited = [(path.name, name) for path in sorted((ROOT / "skills/fire").rglob("*.md"))
+                 for name in re.findall(r'"([^"\n]+)" (?:of the skill|in `SKILL\.md`)', path.read_text(encoding="utf-8"))]
+        self.assertTrue(cited)
+        self.assertEqual([c for c in cited if c[1] not in SKILL], [])
+
     def test_skill_activates_the_modes_by_explicit_request(self):
         self.assertIn("Fire review <RUN_ID>", SKILL)
         self.assertIn("The submission requires a review: run `python3 <skill>/scripts/rounds.py submit <run_dir>`", SKILL)

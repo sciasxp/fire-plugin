@@ -1,6 +1,6 @@
 # Teardown mode: `Fire teardown <RUN_ID>`
 
-Removes the resources of a terminal run (worktree, platform resources, inputs) without changing the phase or recruiting workers again. Whether the mode applies, and the choice of the RUN_ID, is decided by "Modo teardown" in `SKILL.md`. Everything in the skill applies (conventions, limits, adapter), except what this file says.
+Removes the resources of a terminal run (worktree, platform resources, inputs) without changing the phase or recruiting workers again. Whether the mode applies, and the choice of the RUN_ID, is decided by "Teardown mode" in `SKILL.md`. Everything in the skill applies (conventions, limits, adapter), except what this file says.
 
 ## Steps
 

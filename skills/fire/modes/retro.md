@@ -6,7 +6,7 @@ Shows the human what the workers stumbled on and worked around without saying so
 
 - In the same turn that writes `phase: completed` or `phase: closed`, in any mode (normal, auto drive, correction, qualification), after the run summary. A run without any worker in `agents` has no retro.
 - Explicit request "Fire retro <RUN_ID>": only with the run in `completed` or `closed`; in any other phase, answer that the retro applies to a terminal run and stop, without writing anything.
-- The human's answer to the `retro` or `retro-apply` gate of a terminal run: go on from here, at the step of the answered gate. It does not go through "Retomada e respostas" of the skill.
+- The human's answer to the `retro` or `retro-apply` gate of a terminal run: go on from here, at the step of the answered gate. It does not go through "Resume and answers" of the skill.
 - In auto drive, the `retro` and `retro-apply` gates belong to the human, like `final`: the Pilot does not answer them.
 
 ## Steps

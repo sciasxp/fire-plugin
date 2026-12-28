@@ -2,7 +2,7 @@
 
 Fire is a Claude Code plugin that takes a task in a git repository to a validated delivery: it writes a contract, waits for your approval, builds in an isolated worktree, and has separate agents test and review the result.
 
-**Status:** in development, not ready to use. The skill text is still in Portuguese and the live panel is not included yet.
+**Status:** in development, not ready to use. The live panel is not included yet.
 
 ## Project profile
 
