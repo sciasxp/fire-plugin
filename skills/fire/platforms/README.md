@@ -1,31 +1,31 @@
-# Plataformas do Fire
+# Fire platforms
 
-Uma plataforma é o arquivo `platforms/<id>.md` que diz ao Fire como construir e testar numa pilha e quais recursos cada execução reserva e devolve no teardown. O perfil do projeto aponta para ela no campo `platform`.
+A platform is the file `platforms/<id>.md` that tells Fire how to build and test on a stack and which resources each run reserves and returns at teardown. The project profile points to it in the `platform` field.
 
-## Formato
+## Format
 
-Os campos `- campo: valor` (`platform`, `id`, `tools`, `probe`, `placeholder`, `profile_fields`) e as seções `## Preflight`, `## Resources` e `## Teardown`, mais `## Hosts`, `## Visual validation` e `## New tests` opcionais. As regras do formato estão em `scripts/project.py`, que é a autoridade: este README não as repete.
+The `- field: value` fields (`platform`, `id`, `tools`, `probe`, `placeholder`, `profile_fields`) and the sections `## Preflight`, `## Resources` and `## Teardown`, plus the optional `## Hosts`, `## Visual validation` and `## New tests`. The format rules are in `scripts/project.py`, which is the authority: this README does not repeat them.
 
-Cada seção diz ao orquestrador:
+Each part tells the Orchestrator:
 
-- `tools` e `probe`: o que a máquina precisa ter e o comando que prova isso, sem metacaractere de shell.
-- `placeholder`: o marcador `{NOME}` que o perfil usa em `test` e `gate` para o recurso da execução (`{SIMULATOR}` no ios-simulator), ou `-` quando a plataforma não reserva um.
-- `profile_fields`: os campos do perfil que a plataforma exige preenchidos (hoje só `xcodeproj`), ou `-`.
-- `## Preflight`: o que conferir antes de criar a worktree.
-- `## Resources`: o que a execução reserva em `environment.md` e como cria.
-- `## Teardown`: como devolver cada recurso, preservando o que a posse não prova ser da execução.
-- `## Visual validation`: como provar expectativa de tela ou de aparência (método viável, onde a medida vale e o que copiar para `evidence/`).
-- `## New tests`: o que faz um teste permanente novo rodar no gate canônico (arquivo de plano ou lista que o gate lê) e como o contrato declara isso. O QA confere a seleção; o Reviewer, a execução no gate.
-- `## Hosts`: ajustes de um host específico.
+- `tools` and `probe`: what the machine must have and the command that proves it, without shell metacharacters.
+- `placeholder`: the `{NAME}` marker the profile uses in `test` and `gate` for the run's resource (`{SIMULATOR}` on ios-simulator), or `-` when the platform does not reserve one.
+- `profile_fields`: the profile fields the platform requires filled in (today only `xcodeproj`), or `-`.
+- `## Preflight`: what to check before creating the worktree.
+- `## Resources`: what the run reserves in `environment.md` and how it creates it.
+- `## Teardown`: how to return each resource, preserving what ownership does not prove to belong to the run.
+- `## Visual validation`: how to prove a screen or appearance expectation (viable method, where the measurement holds and what to copy to `evidence/`).
+- `## New tests`: what makes a new permanent test run in the canonical gate (plan file or list the gate reads) and how the contract declares it. QA checks the selection; the Reviewer, the run in the gate.
+- `## Hosts`: adjustments for a specific host.
 
-## Plataformas da skill
+## Platforms of the skill
 
-| Plataforma | Para |
+| Platform | For |
 | --- | --- |
-| generic | qualquer pilha que se testa por linha de comando: Node, Python, Go, Rust, Swift Package |
-| ios-simulator | app iOS com projeto Xcode |
-| jvm-gradle | Android e JVM com Gradle |
+| generic | any stack tested from the command line: Node, Python, Go, Rust, Swift Package |
+| ios-simulator | iOS app with an Xcode project |
+| jvm-gradle | Android and JVM with Gradle |
 
-Quem usa o Fire pode ter outras em `~/.config/fire/platforms/<id>.md`; com o mesmo id, vale a da skill.
+Fire users may have others in `~/.config/fire/platforms/<id>.md`; with the same id, the skill's holds.
 
-Plataforma nova também ganha modelo em `tests/harness/platforms.py`.
+A new platform also gets a model in `tests/harness/platforms.py`.

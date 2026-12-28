@@ -51,7 +51,7 @@ class RequestTest(unittest.TestCase):
         output = changes_map.pop("output", self.inputs_dir / "round-01-build.md")
         fields = {"role": "Developer", "run": RUN_ID, "phase": "build", "round": "01",
                   "contract": "contract-r1.md", "directory": str(self.worktree), "output": str(output),
-                  "criteria": f"relatório gravado; depois responda FIRE-DONE {output} ou FIRE-BLOCKED {output}"}
+                  "criteria": f"relatório gravado; depois responda FIRE-DONE {output} or FIRE-BLOCKED {output}"}
         fields.update(changes_map)
         header = "\n".join(f"{k}: {v}" for k, v in fields.items() if v is not None)
         return (f"{header}\n\nImplemente o ticket. {request.WORK_ONLY}\n\n"
@@ -290,9 +290,9 @@ class RequestTest(unittest.TestCase):
 
     def test_complete_output_replaces_only_in_the_header_criteria(self):
         output = self.inputs_dir / "round-01-build.md"
-        literal = self.developer(criteria="relatório gravado; depois responda FIRE-DONE <output> ou FIRE-BLOCKED <output>")
+        literal = self.developer(criteria="report written; then answer FIRE-DONE <output> or FIRE-BLOCKED <output>")
         new = request.complete_output(literal)
-        self.assertIn(f"criteria: relatório gravado; depois responda FIRE-DONE {output} ou FIRE-BLOCKED {output}\n", new)
+        self.assertIn(f"criteria: report written; then answer FIRE-DONE {output} or FIRE-BLOCKED {output}\n", new)
         self.assertEqual(request.check(self.run_dir, new), [])
         body = request.complete_output(literal + "\nCite <output> no relatório.\n")
         self.assertTrue(body.endswith("\nCite <output> no relatório.\n"))
@@ -509,7 +509,7 @@ class AssembleTest(unittest.TestCase):
         for shell, warns in (("/bin/zsh", True), ("/bin/bash", False), ("", False)):
             with self.subTest(shell):
                 self.assertEqual(self.assemble_request(shell=shell).returncode, 0)
-                self.assertEqual("O shell dos seus comandos é zsh" in self.request_doc(), warns)
+                self.assertEqual("The shell of your commands is zsh" in self.request_doc(), warns)
 
     def request_doc(self, name="developer-r01.md") -> str:
         return (self.run_dir / "requests" / name).read_text()
@@ -520,14 +520,15 @@ class AssembleTest(unittest.TestCase):
         self.assertIn(f"send: {self.inputs_dir / 'request-developer-r01.md'}", result.stdout)
         text = self.request_doc()
         for excerpt in (request.WORK_ONLY, request.AUTHORIZATION["Developer"], "- Sources/A.swift", "3. A", "4. B",
-                       f"id={UDID}", f"name=fire-{RUN_ID}", "O shell dos seus comandos é zsh",
-                       "Não envie mensagem a outros workers.", "Escreva o menor código", "# Build round 01"):
+                       f"id={UDID}", f"name=fire-{RUN_ID}", "The shell of your commands is zsh",
+                       "Do not send messages to other workers.", "Write the least code", "# Build round 01"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertIn("This is round 01 of at most 5;", text)
-        self.assertRegex(text, r"Não rode o gate canônico \(`[^`]+`\), nem para diagnóstico: o Orchestrator o roda na revisão")
-        self.assertIn("não cite o gate em `## Checks`", text)
-        self.assertNotIn("motivo de diagnóstico", text)
+        self.assertRegex(text, r"Do not run the canonical gate \(`[^`]+`\), not even to diagnose: the "
+                               r"Orchestrator runs it in the review")
+        self.assertIn("do not cite the gate in `## Checks`", text)
+        self.assertNotIn("diagnostic reason", text)
         self.assertNotRegex(text, r"\n- `make verify[^`]*`\n")
         self.assertNotIn("{{", text)
         self.assertNotIn(str(self.run_dir), text)
@@ -536,15 +537,15 @@ class AssembleTest(unittest.TestCase):
     def test_assemble_contract_conditionals(self):
         self.assemble_request()
         text = self.request_doc()
-        self.assertNotIn("Documento declarado em `Knowledge`", text)
-        self.assertNotIn("Regra nova ou alterada", text)
+        self.assertNotIn("A document declared in `Knowledge`", text)
+        self.assertNotIn("A new or changed rule", text)
         enable_ontology(self.run_dir)
         self.write_contract(knowledge="- _docs/x.md", files="- Sources/A.swift\n- _docs/x.md",
                              ontology="- creates: X1")
         self.assertEqual(self.assemble_request().returncode, 0)
         text = self.request_doc()
-        self.assertIn("Documento declarado em `Knowledge`", text)
-        self.assertIn("Regra nova ou alterada", text)
+        self.assertIn("A document declared in `Knowledge`", text)
+        self.assertIn("A new or changed rule", text)
 
     def test_assemble_obstacles_in_round_02(self):
         self.write_run(round_nn="02")
@@ -553,12 +554,12 @@ class AssembleTest(unittest.TestCase):
         result = self.assemble_request()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("developer-r02.md")
-        self.assertIn("Tropeços já registrados nesta execução", text)
+        self.assertIn("Obstacles already recorded in this run", text)
         self.assertIn("- make x → erro; workaround: y; source: -", text)
 
     def test_assemble_note_goes_in_with_title(self):
         self.assertEqual(self.assemble_request(note="Corrija o fuso.\n").returncode, 0)
-        self.assertIn("Observações do Orchestrator para este pedido:\n\nCorrija o fuso.", self.request_doc())
+        self.assertIn("Orchestrator's notes for this request:\n\nCorrija o fuso.", self.request_doc())
 
     def test_assemble_note_with_run_dir_is_refused_and_the_file_stays(self):
         result = self.assemble_request(note=f"Veja {self.run_dir}/round-01-qa.md\n")
@@ -614,12 +615,12 @@ class AssembleTest(unittest.TestCase):
         log = self.inputs_dir / "gate-r01-fix-1.log"
         self.assertIn("erro: lint", log.read_text())
         for excerpt in (str(log), f"output: {self.inputs_dir / 'gate-r01-fix-1.md'}\n", "phase: review\n",
-                       "não rode o gate inteiro", "Não desligue regra, teste nem verificação para passar",
+                       "do not run the whole gate", "Do not turn off a rule, test or check to pass",
                        "FIRE-BLOCKED", str(self.inputs_dir / "implementation.md"), f"id={UDID}", request.WORK_ONLY,
-                       request.AUTHORIZATION["Developer"], "O shell dos seus comandos é zsh"):
+                       request.AUTHORIZATION["Developer"], "The shell of your commands is zsh"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
-        for outside in (str(self.run_dir), "{{", "# Build round", "Altere só esses caminhos", "de até 5"):
+        for outside in (str(self.run_dir), "{{", "# Build round", "Change only these paths", "de até 5"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
 
@@ -652,8 +653,8 @@ class AssembleTest(unittest.TestCase):
         self.assertIn(f"send: {(self.run_dir / 'requests' / 'qa-r01.md').resolve()}", result.stdout)
         text = self.request_doc("qa-r01.md")
         for excerpt in (f"commit: {self.head}", "evidence/r01-",
-                       "Não rode o gate canônico: o Orchestrator o roda na revisão.",
-                       "suítes existentes que exercitam os arquivos alterados",
+                       "Do not run the canonical gate: the Orchestrator runs it in the review.",
+                       "existing suites that exercise the changed files",
                        request.AUTHORIZATION["QA"], "# QA round 01", f"id={UDID}"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
@@ -671,8 +672,8 @@ class AssembleTest(unittest.TestCase):
         result = self.assemble_request("QA")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("qa-r01.md")
-        for excerpt in ("fire-measurements/1", f'"commit": "{self.head}"', "evidence/r01-measurements-<variante>.json",
-                       "dá `BLOCKED` na expectativa"):
+        for excerpt in ("fire-measurements/1", f'"commit": "{self.head}"', "evidence/r01-measurements-<variant>.json",
+                       "gives `BLOCKED` on the expectation"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertNotIn("{{", text)
@@ -700,7 +701,7 @@ class AssembleTest(unittest.TestCase):
         text = self.request_doc("developer-r01-retry.md")
         self.assertIn(request.WORK_ONLY, text)
         self.assertIn("commit ausente no relatório", text)
-        self.assertNotIn("Escreva o menor código", text)
+        self.assertNotIn("Write the least code", text)
         self.assertNotIn("# Build round", text)
 
     def test_retry_with_the_rounds_build_line_in_the_note(self):
@@ -724,15 +725,16 @@ class AssembleTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(f"send: {(self.run_dir / 'requests' / 'planner-r1.md').resolve()}", result.stdout)
         text = self.request_doc("planner-r1.md")
-        for excerpt in ("Registre cada requisito uma vez",
+        for excerpt in ("Record each requirement once",
                        "realm", "# Contract",
                        f"directory: {self.run_dir}", f"output: {self.run_dir / 'contract-r1.md'}", self.head,
-                       "Expectations descreve comportamento observável", "Fora de Expectations, não cite os IDs"):
+                       "Expectations describes observable behavior", "Outside Expectations, do not cite the "
+                                                                          "IDs"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertNotIn(request.WORK_ONLY, text)
         self.assertNotIn("{{", text)
-        for off in ("ontology", "Ontology", "acervo", "busque lições"):
+        for off in ("ontology", "Ontology", "knowledge base", "search for lessons"):
             self.assertNotIn(off, text)
 
 
@@ -743,7 +745,7 @@ class AssembleTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("planner-r2.md")
         self.assertIn(str(self.run_dir / "contract-r1.md"), text)
-        self.assertIn("Mantenha do contrato anterior as linhas `- known risk:`", text)
+        self.assertIn("Keep from the previous contract the `- known risk:` lines", text)
         self.assertNotIn("busca-licoes", text)  # só a r1 consulta o acervo
         result = self.assemble_request("Planner", note="Compare com contract-r3.md\n")
         self.assertEqual(result.returncode, 1)
@@ -779,7 +781,7 @@ class AssembleTest(unittest.TestCase):
         self.assertIn(f"send: {(self.run_dir / 'requests' / 'probe.md').resolve()}", result.stdout)
         text = self.request_doc("probe.md")
         self.assertTrue(text.startswith("role: Probe\n"))
-        self.assertIn("Execute, sem alterar nem reescrever, `sh ", text)
+        self.assertIn("Run, without changing or rewriting it, `sh ", text)
         self.assertRegex(text, rf"sh '[^']+/scripts/probe\.sh' '[^']+' '[^']+' '{re.escape(str(self.run_dir))}/probe\.md' ")
         self.assertIn("xcrun simctl list devices", text)
         self.assertIn(f"FIRE-DONE {self.run_dir}/probe.md", text)
@@ -916,21 +918,21 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(f"send: {(self.run_dir / 'requests' / 'pilot-03.md').resolve()}", result.stdout)
         text = self.request_doc("pilot-03.md")
-        policy = AUTODRIVE.split("## Política por gate\n\n", 1)[1].split("\n\n", 1)[0]
+        policy = AUTODRIVE.split("## Policy per gate\n\n", 1)[1].split("\n\n", 1)[0]
         line = re.search(r"^\| `contract` \|[^\n]*", AUTODRIVE, re.M).group(0)
-        cap = re.search(r"^- No máximo 3 revisões de contrato[^\n]*", AUTODRIVE, re.M).group(0)
-        answer = re.search(r"literalmente: \"(Você responde no lugar do humano[^\"]*)\"", AUTODRIVE).group(1)
+        cap = re.search(r"^- At most 3 contract revisions[^\n]*", AUTODRIVE, re.M).group(0)
+        answer = re.search("literally: \\\"(You answer in the human's place[^\\\"]*)\\\"", AUTODRIVE).group(1)
         for excerpt in ("role: Pilot\n", f"directory: {self.run_dir}\n", f"output: {self.run_dir / 'pilot-03.md'}\n",
                        "phase: awaiting-contract\n", str(self.run_dir / "run.md"), str(self.run_dir / "contract-r3.md"),
                        str(self.run_dir / "ticket.md"), str(self.run_dir / "contract-r3-critique-retry.md"),
                        "Approve; Adjust", "Fail", policy, line, cap, answer,
-                       f"desde o último `adjustment final` ({T1})", "contract revisions: 2 (contract-r2, contract-r3)",
-                       "`planner` gates: 1", "com o arquivo de cada uma):\nnone", "3 ao todo",
+                       f"since the last `adjustment final` ({T1})", "contract revisions: 2 (contract-r2, contract-r3)",
+                       "`planner` gates: 1", "with the file of each):\nnone", "3 in all",
                        "- 10: resolved gap: D1, cor do check\n", "- 11: resolved gap: teto de altura\n",
-                       "- 12: open gap: ícone do filtro sem fonte\n", "Modelo de `pilot-NN.md`", "## Findings\n"):
+                       "- 12: open gap: ícone do filtro sem fonte\n", "Template of `pilot-NN.md`", "## Findings\n"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
-        for outside in (str(self.run_dir / "contract-r3-critique.md"), "Close;", "No máximo 3 revisões de código",
+        for outside in (str(self.run_dir / "contract-r3-critique.md"), "Close;", "At most 3 code reviews",
                      "reading: verde", "{{"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
@@ -948,14 +950,14 @@ class AssembleReadersTest(unittest.TestCase):
         text = self.request_doc("pilot-03.md")
         for excerpt in ("Fix a selection (`answer:` with the ids, e.g. `fix F1 F2`); Approve without fixes; Fail",
                        str(self.run_dir / "review-02.md"), re.search(r"^\| `review-NN` \|[^\n]*", AUTODRIVE, re.M).group(0),
-                       "- No máximo 3 revisões de código", "- No máximo uma rodada de correção só de `minor`",
+                       "- At most 3 code reviews", "- At most one fix round with only `minor`",
                        "code reviews: 1 (review-02)", "limit raises: 1"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
-        catalog = text.split("Catálogo de opções", 1)[1].split("\n", 1)[0]
-        self.assertNotIn("Corrigir todos os blocking", catalog)
+        catalog = text.split("Catalog of options", 1)[1].split("\n", 1)[0]
+        self.assertNotIn("Fix all the blocking", catalog)
         self.assertNotIn("Close", catalog)
-        for outside in ("- No máximo 3 revisões de contrato", "ao todo"):
+        for outside in ("- At most 3 contract revisions", "in all"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
 
@@ -970,10 +972,10 @@ class AssembleReadersTest(unittest.TestCase):
         text = self.request_doc("pilot-03.md")
         for excerpt in ("Guide (detalhe pela resposta livre); Revise the contract; Fail",
                        "round-02-qa.md: refuted premise: R2 diz fundo nil; mede alpha 0",
-                       str(self.run_dir / "round-02-qa.md"), "- A regra da skill de duas tentativas"):
+                       str(self.run_dir / "round-02-qa.md"), "- The skill's rule of two failed attempts"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
-        self.assertNotIn("Record erratum", text.split("Linha do gate", 1)[0])
+        self.assertNotIn("Record erratum", text.split("Row of the gate", 1)[0])
         self.assertNotIn(str(self.run_dir / "round-02-build.md"), text)
         for notes, errata in ((f"- {T3} qa r02: rounds.py qa 0, formal PASS (E1-E20)\n", True),
                               (f"- {T2} qa r02: rounds.py qa 0, formal PASS\n- {T3} qa r02: rounds.py qa 1, FAIL\n", False),
@@ -994,7 +996,7 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("pilot-03.md")
         self.assertIn("Raise to 10; Revise the contract; Fail", text)
-        self.assertIn("- Rodadas:", text)
+        self.assertIn("- Rounds:", text)
         for name, inside in (("round-05-qa-reask.md", True), ("round-04-qa.md", True), ("round-05-qa.md", False),
                              ("round-03-qa.md", False)):
             with self.subTest(name=name):
@@ -1022,7 +1024,7 @@ class AssembleReadersTest(unittest.TestCase):
         text = self.request_doc("pilot-03.md")
         self.assertIn(f"output: {self.run_dir / 'pilot-03.md'}", text)
         self.assertIn("## Gaps cobre 1 de 3", text)
-        self.assertNotIn("Política", text)
+        self.assertNotIn("Policy", text)
 
     def test_assemble_critic_carries_literal_base_and_skill_template(self):
         self.write_run(phase="critique", round_nn="00", contract="contract-r2.md")
@@ -1034,10 +1036,10 @@ class AssembleReadersTest(unittest.TestCase):
         for excerpt in ("role: Critic\n", "phase: critique\n", f"directory: {self.run_dir}\n",
                        f"output: {self.run_dir / 'contract-r2-critique.md'}\n", str(self.run_dir / "ticket.md"),
                        str(self.run_dir / "contract-r2.md"), str(self.run_dir / "design"),
-                       f"git -C {self.worktree} show {self.head}:<caminho>` para qualquer arquivo, a começar por `AGENTS.md`",
-                       "Você só lê: não edita, não faz commit e não executa build nem testes.",
+                       f"git -C {self.worktree} show {self.head}:<path>` for any file, starting with `AGENTS.md`",
+                       "You only read: you do not edit, commit, or run builds or tests.",
                        "# Critique contract-r2\n", f"- run: {RUN_ID}\n", "| Id | Type | Severity | Where | Source |",
-                       "`verdict` é `READY` ou `REVISE`", "O shell dos seus comandos é zsh"):
+                       "`verdict` é `READY` ou `REVISE`", "The shell of your commands is zsh"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertNotIn("{{", text)
@@ -1089,18 +1091,18 @@ class AssembleReadersTest(unittest.TestCase):
         result = self.assemble_request("Reviewer")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("reviewer-01.md")
-        literals = re.findall(r"literalmente: \"([^\"]+)\"", REVISION.split("\n3. ", 1)[1].split("\n4. ", 1)[0])
+        literals = re.findall(r'literally: \"([^\"]+)\"', REVISION.split("\n3. ", 1)[1].split("\n4. ", 1)[0])
         self.assertEqual(len(literals), 6)
         for excerpt in ("role: Reviewer\n", f"directory: {self.worktree}\n", f"commit: {self.head}\n",
                        f"output: {self.run_dir / 'review-01.md'}\n", f"{self.head}..{self.head}",
                        str(self.run_dir / "contract-r3.md"), str(self.run_dir / "ticket.md"), str(self.run_dir / "design"),
                        str(self.run_dir / "evidence" / "r02-gate-orchestrator.txt"), "r02-gate-xcresult-1.json",
-                       "aderência ao contrato", "o teste novo roda no `gate`", *literals,
+                       "adherence to the contract", "does the new test run in the `gate`", *literals,
                        "# Review 01\n", f"- run: {RUN_ID}\n", "- review: 01\n", f"- commit: {self.head}\n",
                        "| Id | Severity | Location | Finding | Suggestion |"):
             with self.subTest(excerpt=excerpt[:60]):
                 self.assertIn(excerpt, text)
-        for outside in ("- scope:", "Esta é uma revisão de correção", "correção rápida", "{{"):
+        for outside in ("- scope:", "This is a fix review", "quick fix", "{{"):
             with self.subTest(outside=outside):
                 self.assertNotIn(outside, text)
         self.prepare_reviewer(authorization=False)
@@ -1113,7 +1115,7 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertEqual(self.assemble_request("Reviewer").returncode, 0)
         text = self.request_doc("reviewer-01.md")
         self.assertIn(f"`{'a' * 40}..{self.head}`", text)
-        self.assertIn("sem nova validação do QA", text)
+        self.assertIn("without a new QA validation", text)
         self.assertNotIn("c" * 40, text)
 
     def make_commit(self, files):
@@ -1139,7 +1141,7 @@ class AssembleReadersTest(unittest.TestCase):
         result = self.assemble_request("Reviewer")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("reviewer-01.md")
-        self.assertIn("já existiam e mudaram neste intervalo: `AppTests/Ação Tests.swift`, `AppTests/PrazoTests.swift`, "
+        self.assertIn("already existed and changed in this range: `AppTests/Ação Tests.swift`, `AppTests/PrazoTests.swift`, "
                       "`AppTests/VelhoTests.swift` (deleted).", text)
         for outside in ("NovoTests", "IntactoTests", "`A.swift`", "{{"):
             with self.subTest(outside=outside):
@@ -1153,7 +1155,7 @@ class AssembleReadersTest(unittest.TestCase):
         result = self.assemble_request("Reviewer")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("reviewer-02.md")
-        self.assertIn("mudaram neste intervalo: `AppTests/Ação Tests.swift`, `AppTests/NovoTests.swift`.", text)
+        self.assertIn("changed in this range: `AppTests/Ação Tests.swift`, `AppTests/NovoTests.swift`.", text)
         self.assertNotIn("PrazoTests", text)
 
     def test_assemble_reviewer_without_changed_existing_test_omits_the_notice(self):
@@ -1163,7 +1165,7 @@ class AssembleReadersTest(unittest.TestCase):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text().replace(f"- base: main @ {self.head}", f"- base: main @ {base}"))
         self.assertEqual(self.assemble_request("Reviewer").returncode, 0)
-        self.assertNotIn("já existiam e mudaram", self.request_doc("reviewer-01.md"))
+        self.assertNotIn("already existed and changed", self.request_doc("reviewer-01.md"))
 
     def test_assemble_reviewer_with_invalid_interval_exits_1(self):
         self.prepare_reviewer()
@@ -1193,7 +1195,7 @@ class AssembleReadersTest(unittest.TestCase):
         text = self.request_doc("pilot-03.md")
         self.assertIn(str(self.run_dir / "evidence" / "r02-gate-orchestrator.txt"), text)
         self.assertIn(str(self.inputs_dir / "gate-r02-fix-1.md"), text)
-        self.assertNotIn("Record erratum", text.split("Linha do gate", 1)[0])
+        self.assertNotIn("Record erratum", text.split("Row of the gate", 1)[0])
 
     def test_assemble_fix_reviewer_carries_only_the_selected_findings(self):
         table = ("| Id | Severity | Location | Finding | Suggestion |\n|---|---|---|---|---|\n"
@@ -1201,7 +1203,7 @@ class AssembleReadersTest(unittest.TestCase):
                   "| F3 | minor | A.swift:3 | erro três | troca três |\n")
         previous, self.head = self.head, self.make_commit({"A.swift": "b\n"})
         (self.run_dir / "review-01.md").write_text(f"# Review 01\n- commit: {previous}\n- verdict: REQUEST-CHANGES\n\n{table}")
-        fix = re.search(r"literalmente: \"(Esta é uma revisão de correção[^\"]+)\"", REVISION).group(1)
+        fix = re.search(r'literally: \"(This is a fix review[^\"]+)\"', REVISION).group(1)
         for answer, kept, leaving in (("fix F1 F3", ("F1", "F3"), ("F2",)),
                                       ("Corrigir todos os blocking", ("F1",), ("F2", "F3"))):
             with self.subTest(answer=answer):
@@ -1294,7 +1296,7 @@ class AssembleReadersTest(unittest.TestCase):
                 enable_ontology(self.run_dir)
                 self.commit_on_base(files)
                 for role, text in self.index_requests().items():
-                    self.assertIn(f"grep -i <palavra> {self.head} -- {folder}`", text, role)
+                    self.assertIn(f"grep -i <word> {self.head} -- {folder}`", text, role)
 
     def test_developer_request_cites_the_base_rules_folder(self):
         enable_ontology(self.run_dir)
@@ -1304,7 +1306,7 @@ class AssembleReadersTest(unittest.TestCase):
         AssembleTest.write_contract(self, ontology="- creates: x1")
         result = self.assemble_request()
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn("em `DemoLegacyTests/DomainInvariants/<BC>/`, seguido de", self.request_doc())
+        self.assertIn("in `DemoLegacyTests/DomainInvariants/<BC>/`, followed by", self.request_doc())
 
     def test_rules_folder_without_tests_or_domain_fails_citing_the_field_and_the_sha(self):
         for field, text in (("testes", '{"indice": "i.jsonl", "dominio": "D"}\n'),
@@ -1328,7 +1330,7 @@ class AssembleReadersTest(unittest.TestCase):
                 self.commit_on_base(files or {"README.md": "x\n"})
                 AssembleTest.prepare_planner(self)
                 self.assertEqual(self.assemble_request("Planner").returncode, 0)
-                self.assertIn(f"`## Files` cobre `{index}` (mais", self.request_doc("planner-r1.md"))
+                self.assertIn(f"`## Files` covers `{index}` (plus", self.request_doc("planner-r1.md"))
 
     def test_ontology_index_with_broken_ontologia_json_fails_citing_file_and_sha(self):
         for label, text in (("json ilegível", "{não é json"), ("sem indice", '{"nome": "x"}\n'),

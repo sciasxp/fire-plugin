@@ -697,7 +697,7 @@ class GateStepTest(StepBase):
         code, lines = self.stage("gate", "--fix")
         self.assertEqual(code, 0, self.error)
         self.assertIn("gate r01: 4", lines)
-        self.assertNotIn("correção rápida", self.run_md)
+        self.assertNotIn("quick fix r01:", self.run_md)
         self.assertEqual(self.field("last validated commit"), validated)
 
     def test_fix_requires_a_new_commit_descending_from_the_validated_one(self):
@@ -809,7 +809,7 @@ class GateStepTest(StepBase):
             mark = project.load(file).get("placeholder", "-")
             if mark != "-":
                 with self.subTest(file.name):
-                    self.assertIn(f"`{mark}` vale `fire-<RUN_ID>`", file.read_text(encoding="utf-8"))
+                    self.assertIn(f"`{mark}` is `fire-<RUN_ID>`", file.read_text(encoding="utf-8"))
 
     def test_gate_note_is_written_before_replacing_the_evidence(self):
         seen_item = []

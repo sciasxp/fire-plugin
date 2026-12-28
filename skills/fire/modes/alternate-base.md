@@ -1,13 +1,13 @@
-# Modo base alternativa: `Fire para <tarefa>, base <branch>`
+# Alternate base mode: `Fire for <task>, base <branch>`
 
-Para tickets de um épico que se empilham e só chegam à `<base>` juntos. O humano cria e publica `epic/<slug>` a partir de `<base>`; cada ticket roda em série, sobre o que o anterior já integrou na branch do épico.
+For tickets of an epic that stack up and only reach `<base>` together. The human creates and publishes `epic/<slug>` from `<base>`; each ticket runs in series, on top of what the previous one already integrated into the epic branch.
 
-Vale tudo da skill (etapas 1 a 6, adapter, convenções, limites, teardown), salvo o que este arquivo diz.
+Everything in the skill applies (stages 1 to 6, adapter, conventions, limits, teardown), except what this file says.
 
-## Regras
+## Rules
 
-- Valide a `base-branch`: `git -C <repo> fetch -q origin <base-branch>` e `git ls-remote origin refs/heads/<base-branch>` precisam funcionar. Remoto inacessível ou branch ausente: `paused` com a dependência em `next action`, sem recorrer à branch local. Branch listada em `forbidden_bases` é recusada.
-- Registre `base: <base-branch> @ <SHA completo de origin/<base-branch>>`. Daí em diante vale o SHA registrado, como na base `<base>`. Etapas 2 a 5, teardown e correção não mudam.
-- Antes de começar, confira que o ticket anterior do épico já está mergeado na `base-branch`. Sem prova, pause e informe: a base não terá o código dele.
-- O handoff da etapa 6 cita a `base-branch` como alvo do MR.
-- O MR final da branch do épico é do humano, fora do Fire.
+- Validate the `base-branch`: `git -C <repo> fetch -q origin <base-branch>` and `git ls-remote origin refs/heads/<base-branch>` must work. Remote unreachable or branch missing: `paused` with the dependency in `next action`, without falling back to the local branch. A branch listed in `forbidden_bases` is refused.
+- Record `base: <base-branch> @ <full SHA of origin/<base-branch>>`. From then on the recorded SHA holds, as with the `<base>` base. Stages 2 to 5, teardown and correction do not change.
+- Before starting, check that the epic's previous ticket is already merged into the `base-branch`. Without proof, pause and report: the base will not have its code.
+- The stage 6 handoff cites the `base-branch` as the MR target.
+- The final MR of the epic branch belongs to the human, outside Fire.

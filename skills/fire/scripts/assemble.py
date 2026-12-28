@@ -40,7 +40,7 @@ CONTRACT_N = re.compile(r"contract-r(\d+)\.md")
 BASE = re.compile(r"(\S+) @ ([0-9a-f]{7,40})")
 CRITERIA_REASK = ("report with - run, - round, - contract, - commit, - verdict: PASS|FAIL|BLOCKED and one "
                   "line | En | result | evidence/r{nn}-<file> | per expectation; then answer "
-                  "FIRE-DONE {output} ou FIRE-BLOCKED {output}")
+                  "FIRE-DONE {output} or FIRE-BLOCKED {output}")
 
 
 SKILL = TEMPLATES.parent / "SKILL.md"
@@ -53,9 +53,9 @@ JOURNAL = re.compile(r"^\|\s*(\d{4}-\d\d-\d\dT[\d:]+Z)\s*\|[^|]*\|\s*([^|]*?)\s*
                     re.M)
 REVIEW_CATALOG = ["Fix a selection (`answer:` with the ids, e.g. `fix F1 F2`)", "Approve without fixes"]
 FAILURE = "Fail (label reserved for the Pilot; the reason goes in `answer:`)"
-CAPS = {"contract": ("No máximo 3 revisões de contrato",),  # items of `## Tetos` that affect each gate
-         "review": ("No máximo 3 revisões de código", "No máximo uma rodada de correção só de `minor`"),
-         "limit": ("Rodadas:",), "decision": ("A regra da skill de duas tentativas",)}
+CAPS = {"contract": ("At most 3 contract revisions",),  # items of `## Caps` that affect each gate
+         "review": ("At most 3 code reviews", "At most one fix round with only `minor`"),
+         "limit": ("Rounds:",), "decision": ("The skill's rule of two failed attempts",)}
 
 
 class Missing(Exception):
@@ -184,7 +184,7 @@ def _gate_log(run_dir: Path, nn: str) -> Path:
 
 
 def _quick_fix(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
-    """`gate` variant of the Developer (`modes/review.md`, "Correção rápida"): a new worker fixes what the gate
+    """`gate` variant of the Developer (`modes/review.md`, "Quick fix"): a new worker fixes what the gate
     reported. The log goes to `<inputs>`, because the Developer does not receive the `run_dir`."""
     ex = rounds.Run(run_dir, "test", "gate")
     if gate_code(ex.text, ex.nn) in (None, "0"):
@@ -399,9 +399,9 @@ def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], 
     if not log.is_file() or not log.read_bytes().startswith(f"commit: {commit}\n".encode()):
         raise Missing(f"gate log of r{round_id} is not from the last validated commit: run step.py gate")
     artifact_paths = sorted(p for p in log.parent.glob(f"r{round_id}-gate-*") if p != log)
-    template = excerpt(REVISION, r"^## Modelo\n.*?```markdown\n(.*?)```").strip()
+    template = excerpt(REVISION, r"^## Template\n.*?```markdown\n(.*?)```").strip()
     template = (template.replace("# Review NN", f"# Review {nn}").replace("- review: NN", f"- review: {nn}")
-              .replace("<RUN_ID>", run.get("run", "")).replace("<sha completo revisado>", commit))
+              .replace("<RUN_ID>", run.get("run", "")).replace("<full reviewed sha>", commit))
     fields = {**_header(run, run.get("worktree", ""), run_dir / f"review-{nn}{suffix}.md"), "commit": commit,
               "contract_path": str(run_dir / run.get("contract", "")), "ticket": str(run_dir / "ticket.md"),
               "gate_log": str(log), "artifact_paths": ", ".join(f"`{p}`" for p in artifact_paths) or "-"}
@@ -469,7 +469,7 @@ def _pilot(run_dir: Path, variant: str | None, gate: str) -> tuple[str, dict[str
     if gate == "contract":
         if contract.is_file() and (sensitive := rounds.sensitive(rounds.Run(run_dir, accepts_00=True))):
             raise Missing(f"the contract changes a sensitive path ({', '.join(sensitive)}): the contract gate belongs to the human "
-                        "(modes/autodrive.md, \"Contrato sensível\")")
+                        "(modes/autodrive.md, \"Sensitive contract\")")
         files += [run_dir / "ticket.md"] + [c for c in (run_dir / f"{contract.stem}-critique{s}.md"
                                                             for s in ("-retry", "")) if c.is_file()][:1]
     elif match[1]:
@@ -497,16 +497,16 @@ def _pilot(run_dir: Path, variant: str | None, gate: str) -> tuple[str, dict[str
     qa_notes = re.findall(rf"^- \S+ qa r{run.get('round')}: rounds\.py\b([^\n]*)", text, re.M)
     if gate == "decision" and (red_gate or not (qa_notes and "formal PASS" in qa_notes[-1])):
         options = [o for o in options if not o.startswith("Record erratum")]  # only with a formal `PASS` (stage 5, step 4)
-    caps = [item for item in final.section(AUTODRIVE.read_text(encoding="utf-8"), "Tetos").splitlines()
+    caps = [item for item in final.section(AUTODRIVE.read_text(encoding="utf-8"), "Caps").splitlines()
              if item.startswith(tuple(f"- {prefix}" for prefix in CAPS[kind]))]
     if len(caps) != len(CAPS[kind]):
-        raise request.Usage(f"autodrive.md: ## Tetos items of the {gate} gate not found")
+        raise request.Usage(f"autodrive.md: ## Caps items of the {gate} gate not found")
     since, count = counters(run_dir, text)
-    template = excerpt(AUTODRIVE, r"^- (Modelo de `pilot-NN\.md`\.[^\n]*\n\n  ```markdown\n.*?\n  ```)$")
+    template = excerpt(AUTODRIVE, r"^- (Template of `pilot-NN\.md`\.[^\n]*\n\n  ```markdown\n.*?\n  ```)$")
     fields = {**_header(run, str(run_dir), run_dir / f"pilot-{nn}.md"), "gate": gate,
               "files": "\n".join(f"- `{a}`" for a in files), "catalog": "; ".join(options + [FAILURE]),
               "premises": "\n".join(final.premises(run_dir)) or "none",
-              "policy": excerpt(AUTODRIVE, r"^## Política por gate\n\n([^\n]+)$"),
+              "policy": excerpt(AUTODRIVE, r"^## Policy per gate\n\n([^\n]+)$"),
               "line": excerpt(AUTODRIVE, rf"^(\| `{'review-NN' if match[1] else gate}` \|[^\n]*)$"),
               "caps": "\n".join(caps), "since": since, "counters": count,
               "template": re.sub(r"^  ", "", template, flags=re.M)}

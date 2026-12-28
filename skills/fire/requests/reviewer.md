@@ -8,39 +8,39 @@ commit: {{commit}}
 output: {{output}}
 criteria: {{criteria}}
 
-{{#full}}Revisão completa.{{/full}}{{#correction}}Revisão de correção da review-{{mm}}.{{/correction}} Contrato: `{{contract_path}}`. Ticket: `{{ticket}}`.{{#design}} Protótipo e imagens do ticket: `{{design}}`.{{/design}} Intervalo: `{{interval}}`.
+{{#full}}Full review.{{/full}}{{#correction}}Fix review of review-{{mm}}.{{/correction}} Contract: `{{contract_path}}`. Ticket: `{{ticket}}`.{{#design}} Ticket prototype and images: `{{design}}`.{{/design}} Range: `{{interval}}`.
 
-{{#correction}}Achados corrigidos (os selecionados em `adjustment review-{{mm}}`):
+{{#correction}}Fixed findings (those selected in `adjustment review-{{mm}}`):
 
 {{findings}}
 
-Esta é uma revisão de correção: você julga só duas coisas, se cada achado listado foi resolvido e se o diff da correção introduziu problema novo. Pode ler o resto do código para contexto, mas não aponta achado em código fora do diff, salvo o que a correção quebrou. Não reabre achado da review-{{mm}} que não foi selecionado. Achado listado que não foi resolvido volta com o mesmo Id e o mesmo Local da review-{{mm}}. A lente de proporção vale só para o diff.{{/correction}}
+This is a fix review: you judge only two things, whether each listed finding was resolved and whether the fix diff introduced a new problem. You may read the rest of the code for context, but you do not raise a finding in code outside the diff, except what the fix broke. You do not reopen a finding of review-{{mm}} that was not selected. A listed finding that was not resolved comes back with the same Id and the same Location as in review-{{mm}}. The proportion lens applies only to the diff.{{/correction}}
 
-O gate canônico passou neste commit: log em `{{gate_log}}`, artefatos: {{artifact_paths}}. Use-os para conferir se o teste novo foi executado no gate.
+The canonical gate passed at this commit: log in `{{gate_log}}`, artifacts: {{artifact_paths}}. Use them to check that the new test was run in the gate.
 
-{{#quick_fix}}Depois do `PASS` do QA, uma correção rápida do gate levou o código por {{fixes}}, sem nova validação do QA (relatório de cada tentativa, com a causa: {{causes}}). Leia esse diff à parte e aponte como `blocking` o que mudar comportamento pedido no contrato ou enfraquecer teste ou verificação.{{/quick_fix}}
+{{#quick_fix}}After QA's `PASS`, a quick fix of the gate took the code through {{fixes}}, without a new QA validation (report of each attempt, with the cause: {{causes}}). Read that diff separately and raise as `blocking` whatever changes behavior asked for in the contract or weakens a test or check.{{/quick_fix}}
 
-{{#changed_tests}}Arquivos de teste que já existiam e mudaram neste intervalo: {{changed_tests}}. Leia o diff de cada um. Teste apagado, pulado ou com asserção removida ou afrouxada, sem mudança de comportamento que o contrato peça, é achado `blocking`; mover ou renomear sem perder asserção não é. Teste apagado não tem linha neste commit: em `Local`, cite a linha do código que ele cobria.{{/changed_tests}}
+{{#changed_tests}}Test files that already existed and changed in this range: {{changed_tests}}. Read the diff of each one. A test deleted, skipped or with an assertion removed or loosened, without a behavior change the contract asks for, is a `blocking` finding; moving or renaming without losing an assertion is not. A deleted test has no line at this commit: in `Location`, cite the line of the code it covered.{{/changed_tests}}
 
-Lentes: aderência ao contrato; regressão e risco; regras do projeto em `AGENTS.md` da worktree e nos arquivos que ele indica (perguntas: comportamento mudou sem axioma criado ou alterado? axioma alterado sem critério que o justifique? decisão de `## Design` sem destino em `## Knowledge`?); qualidade dos testes (pergunta: o teste novo roda no `gate`, ou o plano ou a lista que o gate lê não o inclui?); proporção.
+Lenses: adherence to the contract; regression and risk; project rules in the worktree's `AGENTS.md` and the files it points to (questions: did behavior change without an axiom created or changed? an axiom changed without a criterion that justifies it? a decision in `## Design` without a destination in `## Knowledge`?); test quality (question: does the new test run in the `gate`, or does the plan or list the gate reads leave it out?); proportion.
 
-Aponte código que a mudança não precisava: o que nada usa (delete), o que Swift/Foundation já faz (stdlib), o que a plataforma já faz (native), o que o projeto já tem (reuse), o que serve a uma necessidade que ninguém pediu (yagni), o mesmo comportamento em menos linhas (shrink). Comece o Achado pela etiqueta (ex.: `reuse: ...`) e termine a Sugestão com o saldo (`saldo: -K linhas`). Afirme o achado e a substituição, sem perguntas. Nunca sugira remover validação de entrada, tratamento de erro que evita perda de dados, segurança, acessibilidade nem teste. No máximo 3 achados de proporção, os de maior corte primeiro, com severidade `minor`, salvo regra do projeto violada.
+Point out code the change did not need: what nothing uses (delete), what Swift/Foundation already does (stdlib), what the platform already does (native), what the project already has (reuse), what serves a need nobody asked for (yagni), the same behavior in fewer lines (shrink). Start the Finding with the tag (e.g.: `reuse: ...`) and end the Suggestion with the balance (`balance: -K lines`). State the finding and the replacement, without questions. Never suggest removing input validation, error handling that prevents data loss, security, accessibility or tests. At most 3 proportion findings, the largest cuts first, with severity `minor`, unless a project rule is violated.
 
-Em cada achado, a Sugestão descreve o estado final do trecho (como ele deve ficar, inclusive o que sai), não só o acréscimo: com a Sugestão aplicada, o Achado deixa de valer.
+In each finding, the Suggestion describes the final state of the excerpt (how it should end up, including what goes out), not just the addition: with the Suggestion applied, the Finding no longer holds.
 
-Todo achado cita em `Local` o `caminho:linha` (ou `caminho:linha-linha`) que você leu no commit revisado; o que você não consegue localizar assim não entra na tabela e vai em `## Observations` como `- inferred: <o que e por quê>`.
+Every finding cites in `Location` the `path:line` (or `path:line-line`) you read at the reviewed commit; what you cannot locate this way does not go in the table and goes in `## Observations` as `- inferred: <what and why>`.
 
-O QA julga cada expectativa pelo comportamento. Um achado sobre teste cita o requisito de Intent ou Context que o teste não cobre, nunca o texto de uma expectativa como exigência sobre o método do teste.
+QA judges each expectation by the behavior. A finding about a test cites the Intent or Context requirement the test does not cover, never the text of an expectation as a demand on the method of the test.
 
-Você só lê: não edita, não faz commit e não executa build nem testes. O gate canônico já passou neste commit. Use `git -C <diretório>` para ler o diff e o código.
+You only read: you do not edit, commit, or run builds or tests. The canonical gate already passed at this commit. Use `git -C <directory>` to read the diff and the code.
 
-{{#reviewer_authorization}}Nesta execução o humano autorizou build, testes e commits locais na worktree, apesar da proibição do `AGENTS.md`; não aponte isso como violação. Você continua só lendo.{{/reviewer_authorization}}
+{{#reviewer_authorization}}In this run the human authorized builds, tests and local commits in the worktree, despite the prohibition in `AGENTS.md`; do not raise that as a violation. You still only read.{{/reviewer_authorization}}
 
-{{#note}}Observações do Orchestrator para este pedido:
+{{#note}}Orchestrator's notes for this request:
 
 {{note}}{{/note}}
 
-Grave a saída neste modelo, com campos em linhas `- campo: valor` sem decoração; `verdict` é `APPROVE` ou `REQUEST-CHANGES`, e cada achado tem `Id`, severidade `blocking` ou `minor` e local; uma linha por achado e, sem achados, a tabela fica só com o cabeçalho:
+Write the output in this template, with fields in undecorated `- field: value` lines; `verdict` is `APPROVE` or `REQUEST-CHANGES`, and each finding has an `Id`, severity `blocking` or `minor` and a location; one row per finding and, without findings, the table has only the header:
 
 ```markdown
 {{template}}

@@ -162,12 +162,12 @@ class RetroProtocolTest(unittest.TestCase):
     def test_optional_obstacles_in_both_templates(self):
         templates = [(SCRIPTS.parent / "requests" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
         for template in templates:  # o modelo do relatório chega ao worker pelo pedido montado
-            self.assertEqual(template.count("\n## Obstacles\n- <comando ou passo> → <erro>; workaround:"), 1)
+            self.assertEqual(template.count("\n## Obstacles\n- <command or step> → <error>; workaround:"), 1)
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_request_warns_that_the_shell_is_zsh(self):
         # o `request.py assemble` acrescenta `requests/common.md` ao pedido de todo papel
-        self.assertIn("nunca `===` solto, que o zsh lê como `=cmd`",
+        self.assertIn("never a bare `===`, which zsh reads as `=cmd`",
                       (SCRIPTS.parent / "requests" / "common.md").read_text(encoding="utf-8"))
         self.assertIn('TEMPLATES / "common.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
 
@@ -179,10 +179,10 @@ class RetroProtocolTest(unittest.TestCase):
     RETRO = (SCRIPTS.parent / "modes" / "retro.md").read_text(encoding="utf-8")
 
     def test_skill_installed_as_plugin_is_not_edited(self):
-        passo6 = self.RETRO.split("\n6. Aplicar")[1]
-        plugin = next(l for l in passo6.splitlines() if "Skill instalada como plugin" in l)
-        self.assertIn("não edite, porque a próxima atualização apagaria a mudança", plugin)
-        self.assertLess(passo6.index(plugin), passo6.index("Troque o trecho"))
+        passo6 = self.RETRO.split("\n6. Apply")[1]
+        plugin = next(l for l in passo6.splitlines() if "Skill installed as a plugin" in l)
+        self.assertIn("do not edit, because the next update would erase the change", plugin)
+        self.assertLess(passo6.index(plugin), passo6.index("Replace the `### Current` excerpt"))
 
 
 if __name__ == "__main__":

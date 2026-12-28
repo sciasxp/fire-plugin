@@ -7,13 +7,13 @@
 - profile_fields: -
 
 ## Preflight
-Confirme com `command -v` que existe a primeira palavra de `test` e de `gate` (a que começa por `./` se confere na worktree, depois do preparo) e registre em `## Notes` a versão da linguagem que o projeto usa.
+Confirm with `command -v` that the first word of `test` and of `gate` exists (one starting with `./` is checked in the worktree, after the setup) and record in `## Notes` the version of the language the project uses.
 
 ## Resources
-Nenhum: a execução usa só a worktree. Dependência que o projeto instala fora do git, como `node_modules` ou um ambiente virtual, vem do `setup` do perfil.
+None: the run uses only the worktree. A dependency the project installs outside git, such as `node_modules` or a virtual environment, comes from the profile's `setup`.
 
 ## Teardown
-Nada além da worktree e dos insumos.
+Nothing besides the worktree and the inputs.
 
 ## New tests
-Confira na base como o `gate` escolhe os testes. Se ele descobre os arquivos por padrão de nome, o teste novo só precisa seguir o padrão; se lê uma lista ou um plano, esse arquivo entra em `## Files`.
+Check at the base how the `gate` picks the tests. If it discovers the files by name pattern, the new test only needs to follow the pattern; if it reads a list or a plan, that file goes in `## Files`.

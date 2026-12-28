@@ -1,14 +1,14 @@
-# Modelo e effort por papel
+# Model and effort per role
 
-A independência do veredito vem de produtor e verificador em linhas de modelo diferentes: quem verifica o trabalho de um modelo usa outro, sempre fixado explicitamente no recrutamento, nunca herdado da sessão.
+The independence of the verdict comes from producer and verifier on different model lines: whoever verifies a model's work uses another one, always set explicitly at recruitment, never inherited from the session.
 
-| Papel | Modelo | Effort | Verificado por |
+| Role | Model | Effort | Verified by |
 | --- | --- | --- | --- |
-| Orchestrator | opus | low | humano (gates) |
-| Planner | opus | medium | Critic e humano |
-| Critic | sonnet | high | humano (gate do contrato) |
-| Developer | sonnet | high | QA e Reviewer |
+| Orchestrator | opus | low | human (gates) |
+| Planner | opus | medium | Critic and human |
+| Critic | sonnet | high | human (contract gate) |
+| Developer | sonnet | high | QA and Reviewer |
 | QA | opus | medium | `rounds.py qa` |
 | Reviewer | opus | medium | human |
-| Pilot (auto drive) | sonnet | high | humano (gate final) |
-| Probe | haiku | low | saída do script |
+| Pilot (auto drive) | sonnet | high | human (final gate) |
+| Probe | haiku | low | script output |

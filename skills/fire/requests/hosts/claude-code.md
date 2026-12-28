@@ -1,3 +1,3 @@
-Não envie mensagem a outros workers.
+Do not send messages to other workers.
 
-Não adicione trailer de co-autoria aos commits.
+Do not add a co-author trailer to the commits.

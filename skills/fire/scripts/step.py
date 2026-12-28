@@ -159,7 +159,7 @@ def permission(environment=None, ps: str | None = None, settings: Path | None = 
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"permission: not checked (ps: {_one_line(str(error))})"
     if result.returncode != 0:
-        return f"permission: not checked ({_one_line(result.stderr or result.stdout) or 'ps falhou'})"
+        return f"permission: not checked ({_one_line(result.stderr or result.stdout) or 'ps failed'})"
     args = []
     for arg in result.stdout.split():  # `--permission-mode=<mode>` is the same as `--permission-mode <mode>`
         args += arg.split("=", 1) if arg.startswith("--permission-mode=") else [arg]

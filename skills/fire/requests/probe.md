@@ -7,4 +7,4 @@ directory: {{directory}}
 output: {{output}}
 criteria: {{criteria}}
 
-Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{inputs_dir}}' '{{run_dir}}/probe.md' {{probe}}` e devolva a saída e o código de saída. Por fim, responda numa linha só `FIRE-DONE {{run_dir}}/probe.md`, ou `FIRE-BLOCKED {{run_dir}}/probe.md <motivo>` se não conseguiu executar o script.
+Run, without changing or rewriting it, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{inputs_dir}}' '{{run_dir}}/probe.md' {{probe}}` and return the output and the exit code. Finally, answer on a single line `FIRE-DONE {{run_dir}}/probe.md`, or `FIRE-BLOCKED {{run_dir}}/probe.md <reason>` if you could not run the script.

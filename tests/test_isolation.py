@@ -383,9 +383,10 @@ class WaitScriptTest(unittest.TestCase):
 
     def test_adapter_claude_code_uses_the_script(self):
         adapter = (FIRE / "adapters/claude-code.md").read_text()
-        self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/wait.py --name <nome> <saída>`",
+        self.assertIn("run without changing or rewriting it `python3 <skill>/scripts/wait.py --name <name> "
+                      "<output>`",
                       adapter)
-        self.assertNotIn("until <condição>", adapter)
+        self.assertNotIn("until <condition>", adapter)
 
 
 class SkillIsolationTest(unittest.TestCase):
@@ -410,11 +411,11 @@ class SkillIsolationTest(unittest.TestCase):
 
     def test_probe_runs_the_skill_script(self):
         self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
-        self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{inputs_dir}}' "
-                      "'{{run_dir}}/probe.md' {{probe}}`", REQUESTS["probe"])
+        self.assertIn("Run, without changing or rewriting it, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' "
+                      "'{{inputs_dir}}' '{{run_dir}}/probe.md' {{probe}}`", REQUESTS["probe"])
 
     def test_without_trigger_free_design_and_list_only_check(self):
-        self.assertIn("sem gatilho, vale `-` ou uma decisão técnica em texto livre", REQUESTS["planner"])
+        self.assertIn("without a trigger, `-` or a technical decision in free text is valid", REQUESTS["planner"])
         stage2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
         self.assertIn("A conferência é só esta lista: sem gatilho, o conteúdo de `## Design` não é conferido", stage2)
 
@@ -426,8 +427,8 @@ class SkillIsolationTest(unittest.TestCase):
         self.assertIn("preserva códigos do produto", stage4)
         self.assertIn("referência ambígua", stage4)
         self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", stage4)
-        self.assertIn("Não procure nem leia contrato", REQUESTS["developer"])
-        self.assertIn("nem a skill Fire: este pedido já traz tudo", REQUESTS["developer"])
+        self.assertIn("Do not look for or read the contract", REQUESTS["developer"])
+        self.assertIn("nor the Fire skill: this request already carries everything", REQUESTS["developer"])
         self.assertIn("rounds.py build <run_dir>", stage4)
         self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", stage4)
 
@@ -444,7 +445,7 @@ class SkillIsolationTest(unittest.TestCase):
         self.assertIn("Edit and create files only by absolute path inside `directory:`", REQUEST_PY)
 
     def test_file_missing_at_the_base_does_not_block_the_planner(self):
-        self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", REQUESTS["planner"])
+        self.assertIn("A file missing at the base or a search without results does not block the contract", REQUESTS["planner"])
 
 
 if __name__ == "__main__":

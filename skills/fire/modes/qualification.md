@@ -1,12 +1,12 @@
-# Modo qualificação: `Fire qualifique ...`
+# Qualification mode: `Fire qualify ...`
 
-Qualifica um host ainda não `suportado`, com uma execução Fire sobre um ticket dedicado. Quem decide se o modo se aplica é "Ativação" do `SKILL.md`; este arquivo diz como a execução de qualificação roda. Vale tudo da skill (etapas 1 a 6, adapter, convenções, limites, teardown), salvo o que este arquivo diz.
+Qualifies a host that is not yet `supported`, with a Fire run on a dedicated ticket. Whether the mode applies is decided by "Ativação" in `SKILL.md`; this file says how the qualification run works. Everything in the skill applies (stages 1 to 6, adapter, conventions, limits, teardown), except what this file says.
 
-## Qualificação de host
+## Host qualification
 
-- Ative somente com o pedido explícito `Fire qualifique <Host> para <ticket>`. O host nomeado seleciona o adapter pelo pedido explícito e deve estar ainda não `suportado` em `adapters/README.md`; um host `suportado` recusa o modo. Exija que o humano forneça a chave de um ticket dedicado à qualificação ou um arquivo completo do ticket e comentários; não escolha um ticket nem reutilize runs abandonadas.
-- Registre `mode: qualification` em `run.md` na criação e `host: <selecionado>` com o mesmo modo em `environment.md` antes de criar recursos. Mantenha a aprovação humana do contrato antes de criar worktree ou iniciar workers.
-- Inclua no contrato expectativas verificáveis para modelo disponível, workers conforme a semântica do adapter selecionado com insumos limitados por papel, sonda de acesso na worktree e em `run_dir` onde `guaranteed_worker_access: no`, relatórios persistidos, QA com testes executados e teardown dos recursos da execução.
-- Use o fluxo normal de Planner, Developer e QA, no transporte do adapter selecionado. Não publique, abra MR nem altere a issue ou o ticket.
-- Após um formal `PASS`, conclua a execução como qualificação, sem handoff de entrega nem revisão; o gate canônico, que é da revisão, não roda. O status do adapter não muda até QA e teardown terminarem com sucesso e a evidência ser revisada.
-- Só depois da evidência completa atualize a matriz para `suportado` em uma alteração separada e revisável. A qualificação não autoriza suporte para outros hosts.
+- Activate only with the explicit request `Fire qualify <Host> for <ticket>`. The named host selects the adapter through the explicit request and must not yet be `supported` in `adapters/README.md`; a `supported` host refuses the mode. Require the human to provide the key of a ticket dedicated to the qualification or a complete file with the ticket and comments; do not choose a ticket or reuse abandoned runs.
+- Record `mode: qualification` in `run.md` at creation and `host: <selected>` with the same mode in `environment.md` before creating resources. Keep the human approval of the contract before creating the worktree or starting workers.
+- Include in the contract verifiable expectations for an available model, workers following the selected adapter's semantics with inputs limited per role, an access probe in the worktree and in `run_dir` where `guaranteed_worker_access: no`, persisted reports, QA with tests run and teardown of the run's resources.
+- Use the normal Planner, Developer and QA flow, on the selected adapter's transport. Do not publish, open an MR or change the issue or ticket.
+- After a formal `PASS`, complete the run as a qualification, without a delivery handoff or a review; the canonical gate, which belongs to the review, does not run. The adapter status does not change until QA and teardown finish successfully and the evidence is reviewed.
+- Only after the complete evidence, update the matrix to `supported` in a separate, reviewable change. The qualification does not authorize support for other hosts.

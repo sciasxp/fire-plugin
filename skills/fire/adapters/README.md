@@ -1,58 +1,58 @@
-# Adapters do Fire
+# Fire adapters
 
-O núcleo usa o contrato `WorkerTransport` descrito nesta referência e apontado por `SKILL.md`. Cada arquivo de adapter traduz esse contrato para um host e declara suas capabilities; operações indisponíveis nunca viram fallback silencioso.
+The core uses the `WorkerTransport` contract described in this reference and pointed to by `SKILL.md`. Each adapter file translates that contract to a host and declares its capabilities; unavailable operations never become a silent fallback.
 
-## Operações
+## Operations
 
-Todo adapter descreve como:
+Every adapter describes how to:
 
-1. `discover` perfis de modelo e identificar quando nenhum é utilizável;
-2. `recruit` um worker exclusivo para a execução e devolver seu identificador;
-3. `request` uma tarefa e informar se a chamada bloqueia ou devolve um handle;
-4. `verify` se o worker terminou, continua vivo, está ausente confirmado ou ficou indeterminado;
-5. `dismiss` um worker próprio e confirmar o encerramento antes de registrar seu estado final;
-6. `ask` um gate de decisão ao humano: apresenta uma pergunta por vez com as opções do catálogo, a recomendada marcada e a resposta livre, e devolve a escolha; o menu canônico em texto da skill é a forma declarada quando o host não tem ferramenta de pergunta.
-7. `notify` (opcional) uma linha curta ao humano nos marcos do auto drive (contrato aprovado, QA PASS/FAIL, revisão, pausa, gate final). Não bloqueia e não tem garantia de entrega; a falha nunca pausa o run. Só vale com a capability `notify: yes`.
+1. `discover` model profiles and identify when none is usable;
+2. `recruit` a worker exclusive to the run and return its identifier;
+3. `request` a task and say whether the call blocks or returns a handle;
+4. `verify` whether the worker finished, is still alive, is confirmed absent or is undetermined;
+5. `dismiss` a worker of its own and confirm the closing before recording its final state;
+6. `ask` the human a decision gate: presents one question at a time with the catalog options, the recommended one marked and the free answer, and returns the choice; the skill's canonical text menu is the declared form when the host has no question tool.
+7. `notify` (optional) the human with a short line at the auto drive milestones (contract approved, QA PASS/FAIL, review, pause, final gate). It does not block and has no delivery guarantee; a failure never pauses the run. It only holds with the capability `notify: yes`.
 
-Timeout, expiração ou perda de contato não provam que um worker parou de escrever. Estado indeterminado pausa a execução e impede iniciar outro worker na mesma worktree.
+A timeout, expiry or loss of contact does not prove that a worker stopped writing. An undetermined state pauses the run and prevents starting another worker in the same worktree.
 
 ## Capabilities
 
-Cada adapter declara todas as capabilities abaixo como `yes` ou `no`, com a regra operacional correspondente:
+Each adapter declares all the capabilities below as `yes` or `no`, with the matching operational rule:
 
 | Capability | `yes` | `no` |
 | --- | --- | --- |
-| `persistent_session` | O mesmo worker pode ser retomado entre rodadas da mesma revisão do contrato. | Recrute QA novo por rodada e reconstrua o contexto permitido. |
-| `followup` | Um novo pedido pode ser enviado ao mesmo worker. | Recrute worker novo com contexto reconstruído. |
-| `blocking_wait` | `request` retorna após a conclusão. | `request` devolve handle e `verify` acompanha o estado. |
-| `detectable_absence` | `verify` distingue conclusão/ausência confirmada. | Sem prova, classifique como indeterminado e pause. |
-| `confirmable_cancel` | O adapter confirma que o worker cancelado não pode mais escrever. | Perda de contato nunca permite substituição automática. |
-| `isolated_context` | O worker começa sem histórico herdado e recebe somente os insumos do papel. | O adapter não pode executar papéis que exigem separação de contexto. |
-| `external_verification` | O estado do worker pode ser verificado de outra sessão ou processo. | Fora da sessão de origem, somente `dismissed=` ou `absent=` provam estado final. |
-| `guaranteed_worker_access` | Recrutamento garante escrita na worktree e em `run_dir`, sem aprovação durante a rodada. | Execute a sonda do worker antes da primeira rodada. |
-| `notify` | O adapter tem a operação `notify`. | Sem canal de aviso: o `pilot.md` basta, e nenhum aviso é simulado. |
+| `persistent_session` | The same worker can be resumed between rounds of the same contract revision. | Recruit a new QA per round and rebuild the allowed context. |
+| `followup` | A new request can be sent to the same worker. | Recruit a new worker with rebuilt context. |
+| `blocking_wait` | `request` returns after completion. | `request` returns a handle and `verify` follows the state. |
+| `detectable_absence` | `verify` tells completion from confirmed absence. | Without proof, classify as undetermined and pause. |
+| `confirmable_cancel` | The adapter confirms that the cancelled worker can no longer write. | Loss of contact never allows automatic replacement. |
+| `isolated_context` | The worker starts without inherited history and receives only the role's inputs. | The adapter cannot run roles that require context separation. |
+| `external_verification` | The worker's state can be verified from another session or process. | Outside the origin session, only `dismissed=` or `absent=` prove a final state. |
+| `guaranteed_worker_access` | Recruitment guarantees writing in the worktree and in `run_dir`, without approval during the round. | Run the worker probe before the first round. |
+| `notify` | The adapter has the `notify` operation. | No notice channel: `pilot.md` is enough, and no notice is simulated. |
 
-## Forma fixa do adapter
+## Fixed form of the adapter
 
-Cada adapter declara:
+Each adapter declares:
 
 ```markdown
 # <Host>
 
-Detection: <sinal verificável ou somente explícita>
-Preconfiguration: <permissões e ferramentas necessárias antes da execução>
+Detection: <verifiable signal or explicit only>
+Preconfiguration: <permissions and tools needed before the run>
 
-| Capability | Valor | Regra operacional |
+| Capability | Value | Operational rule |
 | --- | --- | --- |
-| persistent_session | yes ou no | <comportamento> |
-| followup | yes ou no | <comportamento> |
-| blocking_wait | yes ou no | <comportamento> |
-| detectable_absence | yes ou no | <comportamento> |
-| confirmable_cancel | yes ou no | <comportamento> |
-| isolated_context | yes ou no | <comportamento> |
-| external_verification | yes ou no | <comportamento> |
-| guaranteed_worker_access | yes ou no | <comportamento> |
-| notify | yes ou no | <comportamento> |
+| persistent_session | yes or no | <behavior> |
+| followup | yes or no | <behavior> |
+| blocking_wait | yes or no | <behavior> |
+| detectable_absence | yes or no | <behavior> |
+| confirmable_cancel | yes or no | <behavior> |
+| isolated_context | yes or no | <behavior> |
+| external_verification | yes or no | <behavior> |
+| guaranteed_worker_access | yes or no | <behavior> |
+| notify | yes or no | <behavior> |
 
 ## Discover
 ## Recruit
@@ -62,10 +62,10 @@ Preconfiguration: <permissões e ferramentas necessárias antes da execução>
 ## Ask
 ```
 
-Um adapter só é suportado depois de passar pelos critérios de conformidade da skill e pela validação nativa no host. Um host ainda não `suportado` se qualifica na própria sessão com o pedido explícito `Fire qualifique <Host> para <ticket>` e um ticket dedicado — modo `qualification`, sem efeitos de entrega; o selo só vem depois da evidência revisada.
+An adapter is only supported after passing the skill's conformance criteria and the native validation in the host. A host not yet `supported` is qualified in its own session with the explicit request `Fire qualify <Host> for <ticket>` and a dedicated ticket: `qualification` mode, without delivery effects; the seal only comes after the evidence is reviewed.
 
-## Estado de suporte
+## Support status
 
-| Host | Estado | Evidência |
+| Host | Status | Evidence |
 | --- | --- | --- |
-| `claude-code` | suportado | Qualificado com uma execução completa em macOS: QA PASS, workers em contexto isolado, sonda sem prompt de permissão atestada pelo humano e teardown feito. |
+| `claude-code` | supported | Qualified with a complete run on macOS: QA PASS, workers in isolated context, probe without a permission prompt attested by the human and teardown done. |

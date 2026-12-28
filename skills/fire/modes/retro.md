@@ -1,50 +1,50 @@
-# Modo retro: retrospectiva ao fim da execução
+# Retro mode: retrospective at the end of the run
 
-Mostra ao humano o que os workers tropeçaram e contornaram sem avisar (obstáculos declarados e erros de ferramenta nos transcripts) e oferece corrigir as instruções do Fire que causaram o tropeço. O Orchestrator faz a retro sozinho: não recruta worker, não lê nem grava a worktree ou o repositório do produto e nunca altera `run.md` nem a fase. Tudo o que a retro produz fica em `<run_dir>/retro.md` e `<run_dir>/retro-proposal.md`.
+Shows the human what the workers stumbled on and worked around without saying so (declared obstacles and tool errors in the transcripts) and offers to fix the Fire instructions that caused the stumble. The Orchestrator does the retro alone: it recruits no worker, does not read or write the worktree or the product repository and never changes `run.md` or the phase. Everything the retro produces stays in `<run_dir>/retro.md` and `<run_dir>/retro-proposal.md`.
 
-## Quando
+## When
 
-- No mesmo turno em que grava `phase: completed` ou `phase: closed`, em qualquer modo (normal, auto drive, correção, qualificação), depois do resumo da execução. Execução sem nenhum worker em `agents` não tem retro.
-- Pedido explícito "Fire retro <RUN_ID>": só com a execução em `completed` ou `closed`; em outra fase, responda que a retro vale para execução terminal e pare, sem gravar nada.
-- Resposta do humano ao gate `retro` ou `retro-apply` de uma execução terminal: siga daqui, pelo passo do gate respondido. Não passa por "Retomada e respostas" da skill.
-- No auto drive, os gates `retro` e `retro-apply` são do humano, como o `final`: o Pilot não os responde.
+- In the same turn that writes `phase: completed` or `phase: closed`, in any mode (normal, auto drive, correction, qualification), after the run summary. A run without any worker in `agents` has no retro.
+- Explicit request "Fire retro <RUN_ID>": only with the run in `completed` or `closed`; in any other phase, answer that the retro applies to a terminal run and stop, without writing anything.
+- The human's answer to the `retro` or `retro-apply` gate of a terminal run: go on from here, at the step of the answered gate. It does not go through "Retomada e respostas" of the skill.
+- In auto drive, the `retro` and `retro-apply` gates belong to the human, like `final`: the Pilot does not answer them.
 
-## Passos
+## Steps
 
-1. Sem `<run_dir>/retro.md`, rode `python3 <skill>/scripts/retro.py <run_dir>` e grave a saída em `<run_dir>/retro.md`. Saída 2: informe a linha do stderr e pare; a execução continua terminal. Com `retro.md` existente, reaproveite-o.
-2. Com `- findings: 0`, acrescente ao resumo uma linha: `retro: nenhum obstáculo declarado nem erro de ferramenta`, mais `(transcripts não encontrados: erros não verificados)` quando `- transcripts: 0`. Fim.
-3. Com achados, apresente no texto antes da pergunta o caminho de `retro.md`, as contagens do cabeçalho e as linhas de `## Declared obstacles` e `## Tool errors` (até 10 no total, as de maior contagem primeiro). Pergunte pelo gate `retro`: Propor correção; Ignorar. Recomende Propor correção quando um erro se repete em mais de um worker ou um obstáculo cita `source:` dentro de `<skill>/`; senão, Ignorar.
-   - Ignorar: acrescente a `retro.md` a seção `## Fix` com `- <ISO> ignorada` e pare.
-4. Propor correção. Para cada causa, leia o achado e, quando preciso, o trecho do transcript ao redor do erro (o caminho está em `## Transcripts`). Uma proposta por causa, não por achado; no máximo 5. O alvo é:
-   - `skill`: a instrução que o worker seguiu, ou que faltou no Pedido, está num arquivo de `<skill>/` fora de `scripts/` e `tests/` (adapter, plataforma, modo ou `SKILL.md`);
-   - `outside`: a causa está no repositório do produto (`AGENTS.md`, `Makefile`), no ambiente, no host ou no harness, ou exige mudar código de `scripts/` ou `tests/`. Só recomendação, sem edição.
+1. Without `<run_dir>/retro.md`, run `python3 <skill>/scripts/retro.py <run_dir>` and write the output to `<run_dir>/retro.md`. Exit 2: report the stderr line and stop; the run stays terminal. With an existing `retro.md`, reuse it.
+2. With `- findings: 0`, add one line to the summary: `retro: no declared obstacle or tool error`, plus `(transcripts not found: errors not checked)` when `- transcripts: 0`. Done.
+3. With findings, present in the text before the question the path of `retro.md`, the header counts and the lines of `## Declared obstacles` and `## Tool errors` (up to 10 in all, the highest counts first). Ask through the `retro` gate: Propose fix; Ignore. Recommend Propose fix when an error repeats in more than one worker or an obstacle cites `source:` inside `<skill>/`; otherwise, Ignore.
+   - Ignore: add to `retro.md` the section `## Fix` with `- <ISO> ignored` and stop.
+4. Propose fix. For each cause, read the finding and, when needed, the transcript excerpt around the error (the path is in `## Transcripts`). One proposal per cause, not per finding; at most 5. The target is:
+   - `skill`: the instruction the worker followed, or that was missing from the request, is in a file of `<skill>/` outside `scripts/` and `tests/` (adapter, platform, mode or `SKILL.md`);
+   - `outside`: the cause is in the product repository (`AGENTS.md`, `Makefile`), in the environment, in the host or in the harness, or requires changing code in `scripts/` or `tests/`. Recommendation only, without editing.
 
-   Achado sem causa clara não vira proposta: liste-o em `## No proposal` com o motivo. Grave `<run_dir>/retro-proposal.md`:
+   A finding without a clear cause does not become a proposal: list it in `## No proposal` with the reason. Write `<run_dir>/retro-proposal.md`:
 
    ```markdown
    # Retro proposal <RUN_ID>
 
    ## P1
-   - finding: <linha de retro.md>
+   - finding: <line of retro.md>
    - target: skill
-   - file: <caminho absoluto>
-   - reason: <por que a mudança evita o achado na próxima execução>
+   - file: <absolute path>
+   - reason: <why the change avoids the finding in the next run>
    ### Current
-   <trecho exato do arquivo, ou `-` para inserção, com a linha âncora em `reason`>
+   <exact excerpt of the file, or `-` for an insertion, with the anchor line in `reason`>
    ### New
-   <texto que substitui o trecho>
+   <text that replaces the excerpt>
 
    ## No proposal
-   - <achado>: <motivo>
+   - <finding>: <reason>
    ```
 
-   Proposta `outside` leva `- file: -` e a recomendação em `### New`, sem `### Current`.
-5. Apresente cada proposta (alvo, arquivo, atual → novo, em poucas linhas) e pergunte pelo gate `retro-apply`: Aplicar; Adjust (detalhe pela resposta livre); Descartar. Recomende Aplicar quando há proposta `skill`; só com `outside`, Descartar (as recomendações já foram mostradas). A resposta livre pode restringir o que se aplica ("aplique P1 e P3").
-   - Ajustar: reescreva as propostas citadas e reapresente o gate. No máximo dois ajustes; no terceiro gate, as opções são só Aplicar e Descartar.
-   - Descartar: acrescente `## Fix` com `- <ISO> descartada` em `retro.md` e pare.
-6. Aplicar, só propostas `skill` escolhidas:
-   - Skill instalada como plugin (`git -C <skill> rev-parse` falha): não edite, porque a próxima atualização apagaria a mudança. Acrescente a `retro.md` a seção `## Fix` com `- <ISO> proposta para o repositório do Fire: <P…>`, mostre o texto pronto para uma issue em `sciasxp/fire-plugin` e pare.
-   - Rode `git -C <skill> status --porcelain -- <arquivo>`: arquivo com alteração pendente não é tocado, e a proposta fica pendente com o motivo `alteração pendente no arquivo`.
-   - Troque o trecho de `### Current` pelo de `### New` por substituição exata. Trecho não encontrado, ou encontrado mais de uma vez: proposta pendente, sem edição aproximada.
-   - Não faça commit nem push. Com algum arquivo alterado, rode da raiz do repositório da skill (`git -C <skill> rev-parse --show-toplevel`) `python3 -m unittest tests.test_process_contract`. Falhou: desfaça só as suas trocas com a substituição inversa, marque essas propostas como pendentes com o teste que falhou e informe.
-   - Acrescente a `retro.md` a seção `## Fix` com `- <ISO> applied: <P…>; pendentes: <P… (motivo)> ou -; arquivos: <caminhos> ou -; testes: <comando> → <código>`. Informe o `git -C <skill> diff --stat` e diga que o commit fica com o humano.
+   An `outside` proposal carries `- file: -` and the recommendation in `### New`, without `### Current`.
+5. Present each proposal (target, file, current → new, in a few lines) and ask through the `retro-apply` gate: Apply; Adjust (detail through the free answer); Discard. Recommend Apply when there is a `skill` proposal; with only `outside`, Discard (the recommendations were already shown). The free answer may restrict what is applied ("apply P1 and P3").
+   - Adjust: rewrite the cited proposals and present the gate again. At most two adjustments; at the third gate, the options are only Apply and Discard.
+   - Discard: add `## Fix` with `- <ISO> discarded` to `retro.md` and stop.
+6. Apply, only the chosen `skill` proposals:
+   - Skill installed as a plugin (`git -C <skill> rev-parse` fails): do not edit, because the next update would erase the change. Add to `retro.md` the section `## Fix` with `- <ISO> proposal for the Fire repository: <P…>`, show the text ready for an issue in `sciasxp/fire-plugin` and stop.
+   - Run `git -C <skill> status --porcelain -- <file>`: a file with a pending change is not touched, and the proposal stays pending with the reason `pending change in the file`.
+   - Replace the `### Current` excerpt with the `### New` one by exact substitution. Excerpt not found, or found more than once: pending proposal, without approximate editing.
+   - Do not commit or push. With any file changed, run from the root of the skill's repository (`git -C <skill> rev-parse --show-toplevel`) `python3 -m unittest tests.test_process_contract`. If it fails: undo only your own replacements with the reverse substitution, mark those proposals as pending with the test that failed and report.
+   - Add to `retro.md` the section `## Fix` with `- <ISO> applied: <P…>; pending: <P… (reason)> or -; files: <paths> or -; tests: <command> → <code>`. Report the `git -C <skill> diff --stat` and say that the commit is left to the human.

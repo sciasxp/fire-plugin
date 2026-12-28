@@ -54,14 +54,14 @@ class PlatformsTest(unittest.TestCase):
         self.assertEqual(data["probe"], "xcrun simctl list devices")
         self.assertEqual(data["placeholder"], "{SIMULATOR}")
         self.assertEqual(data["profile_fields"], "xcodeproj")
-        for excerpt in ("`iPhone 17`", "`FIRE_SIM_DEVICE`", "runtime iOS mais recente"):
+        for excerpt in ("`iPhone 17`", "`FIRE_SIM_DEVICE`", "most recent compatible iOS runtime"):
             self.assertIn(excerpt, data["## Preflight"])
         for excerpt in ("WorkspacePath=<worktree>/<xcodeproj>",
-                       'xcrun simctl create "fire-<RUN_ID>" <tipo> <runtime-id>',
-                       "`{SIMULATOR}` vale `fire-<RUN_ID>`", "- simulator: -"):
+                       'xcrun simctl create "fire-<RUN_ID>" <type> <runtime-id>',
+                       "`{SIMULATOR}` is `fire-<RUN_ID>`", "- simulator: -"):
             self.assertIn(excerpt, data["## Resources"])
         for excerpt in ("~/Library/Developer/Xcode/DerivedData/", "xcrun simctl list devices --json",
-                       "Se a worktree ficar, preserve também o DerivedData."):
+                       "If the worktree stays, preserve DerivedData too."):
             self.assertIn(excerpt, data["## Teardown"])
 
     def test_visual_validation_is_a_known_optional_section(self):
@@ -85,13 +85,13 @@ class PlatformsTest(unittest.TestCase):
 
     def test_ios_simulator_declares_visual_validation(self):
         data = project.load(PLATFORMS / "ios-simulator.md")
-        self.assertIn("harness de evidência", data["## Visual validation"].replace("Harness", "harness"))
+        self.assertIn("evidence harness", data["## Visual validation"].replace("Harness", "harness"))
         self.assertEqual(project.validate_platform(data, "ios-simulator"), [])
 
     def test_jvm_gradle_declares_visual_validation(self):
         visual = project.load(PLATFORMS / "jvm-gradle.md")["## Visual validation"]
-        for excerpt in ("Harness de evidência", "@GraphicsMode(GraphicsMode.Mode.NATIVE)", "values-<idioma>",
-                       "Nunca uma lista fixa", "setFontScale", "hasVisualOverflow", "getEllipsisCount",
+        for excerpt in ("evidence harness", "@GraphicsMode(GraphicsMode.Mode.NATIVE)", "values-<language>",
+                       "Never a fixed list", "setFontScale", "hasVisualOverflow", "getEllipsisCount",
                        "<run_dir>/evidence/rNN-", "git status --porcelain"):
             self.assertIn(excerpt, visual)
 
@@ -112,25 +112,24 @@ class PlatformsTest(unittest.TestCase):
     def test_jvm_gradle_preflight_requires_exit_zero_and_records_the_jvm(self):
         preflight = project.load(PLATFORMS / "jvm-gradle.md")["## Preflight"]
         self.assertIn(
-            "Rode `java -version` e confirme saída 0 (no macOS, `/usr/bin/java` existe mesmo sem "
-            "JDK) e registre em `## Notes` a linha `- <ISO> jvm: <primeira linha de java -version>; "
-            "JAVA_HOME=<valor ou vazio>`.", preflight)
-        self.assertIn("A compatibilidade com o Gradle do wrapper é verificada depois do preparo "
-                      "(ver Recursos).", preflight)
+            "Run `java -version` and confirm exit 0 (on macOS, `/usr/bin/java` exists even without a JDK) and "
+            "record in `## Notes` the line `- <ISO> jvm: <first line of java -version>; JAVA_HOME=<value or "
+            "empty>`.", preflight)
+        self.assertIn("Compatibility with the wrapper's Gradle is verified after the setup (see Resources).", preflight)
 
     def test_jvm_gradle_resources_uses_the_gradle_cause_in_the_next_action(self):
         resources = project.load(PLATFORMS / "jvm-gradle.md")["## Resources"]
-        self.assertIn("rode `./gradlew -q help` na worktree", resources)
+        self.assertIn("run `./gradlew -q help` in the worktree", resources)
         self.assertIn(
-            "com a primeira linha depois de `* What went wrong:` (ou, sem ela, a última linha de "
-            "erro) em `next action`", resources)
-        self.assertNotIn("com a última linha de erro em `next action`", resources)
+            "with the first line after `* What went wrong:` (or, without it, the last error line) in `next "
+            "action`", resources)
+        self.assertNotIn("with the last error line in `next action`", resources)
 
     def test_jvm_gradle_hosts_asks_to_confirm_the_wrapper_in_the_qualification(self):
         hosts = project.load(PLATFORMS / "jvm-gradle.md")["## Hosts"]
         self.assertIn(
-            "- `claude-code`: a sonda repete o wrapper no ambiente do worker. Confirme que o Developer "
-            "roda `./gradlew` sem prompt de permissão e com JDK compatível.", hosts)
+            "- `claude-code`: the probe repeats the wrapper in the worker's environment. Confirm that the "
+            "Developer runs `./gradlew` without a permission prompt and with a compatible JDK.", hosts)
 
     def test_jvm_gradle_probe_uses_the_wrapper(self):
         self.assertEqual(project.load(PLATFORMS / "jvm-gradle.md")["probe"], "./gradlew -q help")
@@ -146,21 +145,21 @@ class PlatformsTest(unittest.TestCase):
     def test_jvm_gradle_emulator_per_run(self):
         data = project.load(PLATFORMS / "jvm-gradle.md")
         resources, teardown, visual = data["## Resources"], data["## Teardown"], data["## Visual validation"]
-        self.assertIn("- `- emulator: -`, até a criação.", resources)
-        self.assertIn("só quando alguma linha `- E<n>:` do contrato aprovado diz `no emulador`", resources)
+        self.assertIn("- `- emulator: -`, until creation.", resources)
+        self.assertIn("only when some `- E<n>:` line of the approved contract says `on the emulator`", resources)
         self.assertIn("AVDMANAGER_OPTS=\"-Dcom.android.sdkmanager.toolsdir=$ANDROID_HOME/cmdline-tools/latest\" "
                       "avdmanager create avd -n \"fire-<RUN_ID>\"", resources)
-        self.assertIn("Grave `- emulator: fire-<RUN_ID> <pacote>` no manifesto", resources)
+        self.assertIn("Write `- emulator: fire-<RUN_ID> <package>` to the manifest", resources)
         self.assertIn("avdmanager delete avd -n \"fire-<RUN_ID>\"", teardown)
-        self.assertIn("Nome divergente ou falha na remoção preserva a AVD", teardown)
-        self.assertIn("`adb -s <serial> emu avd name` responde `fire-<RUN_ID>`", visual)
-        self.assertIn("Com `emulator: -` no manifesto, expectativa `no emulador` é `BLOCKED` no QA.", visual)
-        self.assertNotIn("ainda não reserva emulador", visual)
+        self.assertIn("A divergent name or a removal failure preserves the AVD", teardown)
+        self.assertIn("`adb -s <serial> emu avd name` answers `fire-<RUN_ID>`", visual)
+        self.assertIn("With `emulator: -` in the manifest, an `on the emulator` expectation is `BLOCKED` in QA.", visual)
+        self.assertNotIn("does not reserve an emulator yet", visual)
 
     def test_jvm_gradle_never_stops_daemons(self):
         text = (PLATFORMS / "jvm-gradle.md").read_text()
-        self.assertIn("Nunca rode `./gradlew --stop`", text)
-        self.assertIn("nem apague `~/.gradle`", text)
+        self.assertIn("Never run `./gradlew --stop`", text)
+        self.assertIn("or delete `~/.gradle`", text)
         self.assertEqual(text.count("--stop"), 1)
 
     def test_jvm_gradle_preflight_names_the_missing_tool(self):
