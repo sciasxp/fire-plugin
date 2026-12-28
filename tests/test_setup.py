@@ -397,6 +397,13 @@ class PermissionsTest(Base):
                 self.assertIn(rule, rules)
                 self.assertNotIn("Bash(cd web *)", rules)
 
+    def test_preflight_checks_do_not_ask(self):
+        for command, tool in (("npm test -- <file>", "npm"), ("./gradlew <m>:test", "./gradlew"),
+                              ("cd web && npm test -- <file>", "npm")):
+            with self.subTest(command=command):
+                self.assertIn(f"Bash({tool} --version)", self.rules(test=command))
+        self.assertIn("Bash(command -v *)", self.rules())
+
     def test_no_rule_frees_every_command_or_all_of_git(self):
         rules = self.rules(platform="ios-simulator")
         self.assertIn("Bash(xcodebuild *)", rules)

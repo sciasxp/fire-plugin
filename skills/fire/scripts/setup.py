@@ -524,12 +524,15 @@ def session_settings(data: dict[str, str], environment, skill: Path) -> dict:
     out, trees = _roots(environment)
     repository = os.path.abspath(os.path.expanduser(data["repository"]))
     tools = project.load(project.platform_file(data["platform"]))["tools"].split(";")
+    tests = _prefix_rules(data["test"])
     allow = [*plugin_rules(skill),
              *(f"Bash(git -C {trees}/* {command} *)" for command in WORKTREE_GIT),
              # with a `*` in the middle of the rule, the final ` *` requires an argument
              *(f"Bash(git -C {trees}/* {command})" for command in WITHOUT_ARGUMENTS),
              *(f"Bash(git -C {repository} {command} *)" for command in REPOSITORY_GIT),
-             *_prefix_rules(data["test"]),
+             *tests,
+             # the platform's preflight looks for the tool and its version
+             "Bash(command -v *)", *(f"{re.split('[ )]', rule)[0]} --version)" for rule in tests),
              # `git` is covered above, one subcommand at a time
              *(f"Bash({tool} *)" for tool in tools if tool != "git"),
              "Bash(printenv CLAUDE_PID)", "Bash(/bin/ps -o args= -p *)", "Bash(date -u *)", "Bash(echo *)"]
