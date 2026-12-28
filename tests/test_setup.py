@@ -452,6 +452,8 @@ class SetupSkillTest(unittest.TestCase):
         # measured: `cd` with git or with a redirection, and `$?`, always ask, whatever the rules
         requests = {file.name: file.read_text(encoding="utf-8") for file in (ROOT / "skills/fire/requests").glob("*.md")}
         self.assertIn("git -C <directory>", requests["common.md"])
+        for form in ("shell variable", "`for` loop", "`$(...)`", "`find -exec`"):
+            self.assertIn(form, requests["common.md"])
         for name, text in requests.items():
             with self.subTest(request=name):
                 self.assertNotRegex(text, r"`git (add|commit)\b|`cd [^`]*(&&|;) git |`<command> > ")
