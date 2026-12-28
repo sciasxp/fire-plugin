@@ -19,7 +19,7 @@ RUN_FIELDS = ("protocol", "host", "environment", "ticket", "run", "repository", 
 RUN_OPTIONAL_FIELDS = ("autodrive",)
 STAGES = ("collect", "contract", "worktree", "build", "qa", "review", "final")
 EVENTS = ("stage-start", "gate", "report", "failure", "pause", "end")
-PILOTO_RESP_FIELDS = ("run", "gate", "option", "answer", "rationale")  # campos de `pilot-NN.md`
+PILOT_ANSWER_FIELDS = ("run", "gate", "option", "answer", "rationale")  # campos de `pilot-NN.md`
 ASK_FIELDS = ("role", "run", "phase", "round", "contract", "directory", "output", "criteria")
 QA_FIELDS = ASK_FIELDS + ("commit",)
 REPORT_FIELDS = ("run", "round", "contract", "commit", "verdict")
@@ -53,7 +53,7 @@ class Decision:
 
 
 @dataclass(frozen=True)
-class PilotoRow:
+class PilotRow:
     iso: str
     stage: str
     event: str
@@ -112,7 +112,7 @@ def decisions(text: str) -> list[Decision]:
             for at, kind, ref, gate, author, reply in _DECISION.findall(text)]
 
 
-def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
+def _pilot_table(text: str) -> tuple[bool, list[tuple[str, PilotRow | None]]]:
     """(há título `# Pilot ...`, linhas de dados da tabela abaixo dele com a `PilotoRow` ou None se malformada)."""
     body = re.split(r"^# Pilot\b[^\n]*\n", text, maxsplit=1, flags=re.M)
     out = []
@@ -124,18 +124,18 @@ def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
         cells = [cell.strip() for cell in inner.split("|")]
         if cells[0] == "ISO" or all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
             continue
-        out.append((line, PilotoRow(*cells) if len(cells) == 6 else None))
+        out.append((line, PilotRow(*cells) if len(cells) == 6 else None))
     return len(body) > 1, out
 
 
-def piloto_rows(text: str) -> list[PilotoRow]:
+def pilot_rows(text: str) -> list[PilotRow]:
     """Linhas válidas da tabela abaixo do título `# Pilot <KEY> <RUN_ID>`; ignora cabeçalho e separador."""
-    return [row for _, row in _piloto_table(text)[1] if row]
+    return [row for _, row in _pilot_table(text)[1] if row]
 
 
-def piloto_malformed(text: str) -> tuple[bool, list[str]]:
+def pilot_malformed(text: str) -> tuple[bool, list[str]]:
     """(há título `# Pilot ...`, linhas de tabela que não viram `PilotoRow`)."""
-    titled, table = _piloto_table(text)
+    titled, table = _pilot_table(text)
     return titled, [line for line, row in table if row is None]
 
 
@@ -159,11 +159,11 @@ def qa_rows(text: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def gate_orquestrador(text: str, round_nn: str) -> str | None:
+def orchestrator_gate(text: str, round_nn: str) -> str | None:
     """Código de saída da última nota `gate rNN: <código>` do `run.md` (vale a antiga `gate reexecutado rNN:`);
     `None` sem nota. É o gate que o Orchestrator roda na revisão (`step.py gate`)."""
-    codigos = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{round_nn}: (\S+)\s*$", text)
-    return codigos[-1] if codigos else None
+    codes = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{round_nn}: (\S+)\s*$", text)
+    return codes[-1] if codes else None
 
 
 def is_current_run(text: str) -> bool:

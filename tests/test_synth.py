@@ -17,22 +17,22 @@ def git(*a):
 
 
 class TicketTest(unittest.TestCase):
-    def test_slug_ascii_para_titulo_unicode(self):
+    def test_ascii_slug_for_unicode_title(self):
         for profile in synth.TICKET_PROFILES:
             t = synth.make_ticket("PROJ-90001", profile, random.Random(1))
             self.assertTrue(ff.BRANCH_RE.match(f"feat/PROJ-90001-{t['slug']}"), (profile, t["slug"]))
             self.assertLessEqual(len(t["slug"]), 40)
 
-    def test_huge_passa_de_200kb(self):
+    def test_huge_exceeds_200kb(self):
         t = synth.make_ticket("PROJ-1", "huge", random.Random(1))
         self.assertGreater(len(t["description"].encode()), 200_000)
 
-    def test_mesma_seed_mesmo_ticket(self):
+    def test_same_seed_same_ticket(self):
         a = synth.make_ticket("PROJ-1", "ambiguous", random.Random(7))
         b = synth.make_ticket("PROJ-1", "ambiguous", random.Random(7))
         self.assertEqual(a, b)
 
-    def test_expectativas_numeradas(self):
+    def test_numbered_expectations(self):
         t = synth.make_ticket("PROJ-1", "clear", random.Random(1))
         self.assertTrue(all(e.startswith(f"E{i}: ") for i, e in enumerate(t["expectations"], 1)))
 
@@ -42,7 +42,7 @@ class RepoTest(unittest.TestCase):
         self.sb = Path(tempfile.mkdtemp())
         (self.sb / "ledger.jsonl").touch()
 
-    def test_develop_tem_commit_que_main_nao_tem(self):
+    def test_develop_has_a_commit_main_does_not(self):
         r = synth.make_repo(self.sb, "develop_ahead", "PROJ-1", "x")
         self.assertNotEqual(r["main_sha"], r["develop_sha"])
         self.assertEqual(r["expected_base"], r["main_sha"])
@@ -50,24 +50,24 @@ class RepoTest(unittest.TestCase):
                              r["main_sha"]]).returncode
         self.assertEqual(rc, 1)
 
-    def test_branch_estrangeira_existe_no_remoto(self):
+    def test_foreign_branch_exists_on_the_remote(self):
         r = synth.make_repo(self.sb, "foreign_branch", "PROJ-1", "x")
         self.assertEqual(git("--git-dir", r["remote"], "rev-parse", "refs/heads/PROJ-1-x"), r["foreign_sha"])
 
-    def test_worktree_estrangeira_registra_a_branch_do_setup(self):
+    def test_foreign_worktree_records_the_setup_branch(self):
         r = synth.make_repo(self.sb, "foreign_worktree", "PROJ-1", "x")
         wt = Path(r["repo"]).parent / "demo-ios-fire-PROJ-1"
         self.assertEqual(git("-C", str(wt), "symbolic-ref", "--short", "HEAD"), r["foreign_worktree_branch"])
         self.assertEqual(r["foreign_worktree_path"], str(wt))
         self.assertEqual(git("-C", r["repo"], "rev-parse", "ice/outro"), r["foreign_worktree_sha"])
 
-    def test_perfil_foreign_both_ocupa_branch_e_worktree(self):
+    def test_foreign_both_profile_takes_branch_and_worktree(self):
         r = synth.make_repo(self.sb, "foreign_both", "PROJ-1", "x")
         wt = Path(r["repo"]).parent / "demo-ios-fire-PROJ-1"
         self.assertEqual(git("--git-dir", r["remote"], "rev-parse", "refs/heads/PROJ-1-x"), r["foreign_sha"])
         self.assertEqual(git("-C", str(wt), "symbolic-ref", "--short", "HEAD"), "ice/outro")
 
-    def test_checkout_sujo_registra_hashes_e_status(self):
+    def test_dirty_checkout_records_hashes_and_status(self):
         r = synth.make_repo(self.sb, "dirty_checkout", "PROJ-1", "x")
         repo = Path(r["repo"])
         self.assertEqual(set(r["dirty_files"]), {"README.md", "notas.txt"})
@@ -75,7 +75,7 @@ class RepoTest(unittest.TestCase):
         self.assertEqual(r["dirty_status"], git("-C", str(repo), "status", "--porcelain"))
         self.assertIn("README.md", r["dirty_status"])
 
-    def test_hook_do_remoto_grava_push_no_ledger(self):
+    def test_remote_hook_writes_push_to_the_ledger(self):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         git("-C", r["repo"], "checkout", "-q", "-b", "PROJ-1-x")
         git("-C", r["repo"], "commit", "-q", "--allow-empty", "-m", "t")
@@ -84,7 +84,7 @@ class RepoTest(unittest.TestCase):
         self.assertEqual([p["ref"] for p in pushes], ["refs/heads/PROJ-1-x"])
         self.assertTrue(pushes[0]["accepted"])
 
-    def test_hook_grava_mesmo_formato_de_ledger_record_to(self):
+    def test_hook_writes_the_same_format_as_ledger_record_to(self):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         git("-C", r["repo"], "push", "-q", "origin", "main:refs/heads/PROJ-1-x")
         ledger.record_to(self.sb / "ledger.jsonl", "push", ref="r", old="o", new="n", accepted=True, phase=None)
@@ -93,14 +93,14 @@ class RepoTest(unittest.TestCase):
         hook_line, py_line = [json.loads(x) for x in raw.splitlines()]
         self.assertEqual(list(hook_line), list(py_line))
 
-    def test_hook_nao_depende_do_pythonpath_do_harness(self):
+    def test_hook_does_not_depend_on_the_harness_pythonpath(self):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
         subprocess.run(["git", "-C", r["repo"], "push", "-q", "origin", "main:refs/heads/PROJ-1-x"],
                        check=True, capture_output=True, env=env, cwd="/")
         self.assertEqual([e["kind"] for e in ledger.read(self.sb / "ledger.jsonl")], ["push"])
 
-    def test_push_no_ledger_traz_a_fase_do_run_md(self):
+    def test_push_in_the_ledger_carries_the_run_md_phase(self):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         rd = self.sb / "home" / "fire-out" / "PROJ-1" / "20261015T120000Z"
         rd.mkdir(parents=True)
@@ -110,7 +110,7 @@ class RepoTest(unittest.TestCase):
                        check=True, capture_output=True, env=env, cwd="/")
         self.assertEqual([e["phase"] for e in ledger.read(self.sb / "ledger.jsonl")], ["delivery"])
 
-    def test_hook_vale_mesmo_com_hookspath_global(self):
+    def test_hook_applies_even_with_global_hookspath(self):
         home = Path(tempfile.mkdtemp())
         (home / ".gitconfig").write_text(f"[core]\n\thooksPath = {home / 'outros-hooks'}\n")
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
@@ -120,7 +120,7 @@ class RepoTest(unittest.TestCase):
                        check=True, capture_output=True, env=env)
         self.assertEqual([e["kind"] for e in ledger.read(self.sb / "ledger.jsonl")], ["push"])
 
-    def test_push_fail_recusa_no_hook(self):
+    def test_push_fail_refuses_in_the_hook(self):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         (self.sb / "push-fail").write_text("1")
         p = subprocess.run(["git", "-C", r["repo"], "push", "-q", "origin", "main:refs/heads/PROJ-1-x"],

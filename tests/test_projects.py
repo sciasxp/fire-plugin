@@ -1,4 +1,4 @@
-"""Perfis de exemplo em `fixtures/projetos/`, os mesmos que o harness usa."""
+"""Perfis de exemplo em `fixtures/projects/`, os mesmos que o harness usa."""
 from __future__ import annotations
 
 import os
@@ -10,11 +10,11 @@ import unittest
 from fnmatch import fnmatchcase
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1] / "skills/fire"
-sys.path.insert(0, str(RAIZ / "scripts"))
+ROOT_DIR = Path(__file__).resolve().parents[1] / "skills/fire"
+sys.path.insert(0, str(ROOT_DIR / "scripts"))
 import project  # noqa: E402
 
-PROJETOS = Path(__file__).resolve().parent / "fixtures/projetos"
+PROJECTS = Path(__file__).resolve().parent / "fixtures/projects"
 
 # Valores do demo-ios de antes do perfil, copiados de propósito: derivá-los do arquivo não provaria nada.
 DEMO_IOS = {
@@ -38,7 +38,7 @@ DEMO_IOS = {
     "ontology": "yes",
     "teardown": 'make -C "{WORKTREE}" sim-gate-delete',
 }
-DEMO_IOS_PILHA = (
+DEMO_IOS_STACK = (
     "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
     "4. A plataforma: modificador SwiftUI ou UIKit, Codable, restrição do banco, comportamento nativo do sistema."
 )
@@ -64,7 +64,7 @@ DEMO_UIKIT = {
     "teardown": "-",
     "execution_authorization": "contract",
 }
-DEMO_UIKIT_PILHA = (
+DEMO_UIKIT_STACK = (
     "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
     "4. A plataforma: UIKit com Storyboard, Codable, restrição do banco, comportamento nativo do sistema."
 )
@@ -92,7 +92,7 @@ DEMO_ANDROID = {
     "setup": 'printf \'sdk.dir=%s\\n\' "${ANDROID_HOME:?}" > "{WORKTREE}/local.properties"',
     "execution_authorization": "contract",
 }
-DEMO_ANDROID_PILHA = (
+DEMO_ANDROID_STACK = (
     "3. Kotlin 1.9 com jvmTarget 17, respeitando minSdk 26 (confira antes de usar API mais nova).\n"
     "4. A plataforma: Android com Compose e XML/dataBinding, Room (ORMLite legado), testes JUnit4 com mockk, "
     "Truth e Robolectric; commits no formato `<tipo>(<escopo>): <mensagem em português, imperativo, minúsculas> "
@@ -100,21 +100,21 @@ DEMO_ANDROID_PILHA = (
 )
 
 
-def _perfis() -> list[Path]:
-    return sorted(p for p in PROJETOS.glob("*.md") if p.name != "README.md")
+def _profiles() -> list[Path]:
+    return sorted(p for p in PROJECTS.glob("*.md") if p.name != "README.md")
 
 
-class PerfisEntreguesTests(unittest.TestCase):
-    def test_todo_perfil_valida(self):
-        profiles = _perfis()
+class ShippedProfilesTests(unittest.TestCase):
+    def test_every_profile_validates(self):
+        profiles = _profiles()
         self.assertTrue(profiles, "sem perfil de exemplo")
         for path in profiles:
             with self.subTest(profile=path.stem):
                 self.assertEqual(project.validate(project.load_profile(path), path.stem), [])
 
-    def test_caminhos_sensiveis_cobrem_login_banco_e_ci_sem_pegar_teste_nem_tela(self):
+    def test_sensitive_paths_cover_login_database_and_ci_without_catching_test_or_screen(self):
         java = "app/src/main/java/com/example/demo"
-        casos = {
+        cases = {
             "demo-ios": (("ci_scripts/post_clone.sh", "DemoApp/Auth/LoginService.swift",
                           "DemoApp/Persistence/Migrations/V2.swift"),
                          ("DemoAppTests/Auth/LoginServiceTests.swift", "DemoApp/Views/LoginView.swift")),
@@ -126,30 +126,30 @@ class PerfisEntreguesTests(unittest.TestCase):
                              ("app/src/test/java/com/example/demo/database/migrations/Migration_1Test.kt",
                               f"{java}/fragments/HomeFragment.kt")),
         }
-        for name, (inside, outside) in casos.items():
-            globs = project.load(PROJETOS / f"{name}.md")["sensitive_paths"].split(";")
+        for name, (inside, outside) in cases.items():
+            globs = project.load(PROJECTS / f"{name}.md")["sensitive_paths"].split(";")
             for path, expected in [(c, True) for c in inside] + [(c, False) for c in outside]:
                 with self.subTest(project_name=name, path=path):
                     self.assertEqual(any(fnmatchcase(path, g) for g in globs), expected)
 
-    def test_demo_ios_preserva_valores_de_antes(self):
-        data = project.load(PROJETOS / "demo-ios.md")
+    def test_demo_ios_keeps_the_previous_values(self):
+        data = project.load(PROJECTS / "demo-ios.md")
         stack = data.pop("stack")
         self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(data, DEMO_IOS)
-        self.assertEqual(stack, DEMO_IOS_PILHA)
+        self.assertEqual(stack, DEMO_IOS_STACK)
 
-    def test_demo_ios_simulador_vai_pelo_destino_documentado_do_makefile(self):
+    def test_demo_ios_simulator_goes_through_the_documented_makefile_destination(self):
         """O Makefile trata SIMULATOR_DEVICE como modelo de aparelho: o simulador do Fire entra por SIM_DESTINATION."""
-        data = project.load(PROJETOS / "demo-ios.md")
-        for field, seletor in (("test", "id"), ("gate", "name")):
-            destination = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULATOR}}'"
+        data = project.load(PROJECTS / "demo-ios.md")
+        for field, selector in (("test", "id"), ("gate", "name")):
+            destination = f"SIM_DESTINATION='platform=iOS Simulator,{selector}={{SIMULATOR}}'"
             self.assertIn(destination, data[field])
             self.assertNotIn("SIMULATOR_DEVICE", data[field])
 
-    def test_demo_ios_testes_padrao_conta_xctest_e_swift_testing(self):
+    def test_demo_ios_test_pattern_counts_xctest_and_swift_testing(self):
         """A etapa 4 com o perfil: `func test…` (XCTest) e `@Test` (Swift Testing), sem helper nem comentário."""
-        data = project.load(PROJETOS / "demo-ios.md")
+        data = project.load(PROJECTS / "demo-ios.md")
         files = {
             "DemoAppTests/ATests.swift": "final class ATests: XCTestCase {\n    func testSoma() {}\n"
                                                 "    func ajuda() {}\n}\n",
@@ -177,26 +177,26 @@ class PerfisEntreguesTests(unittest.TestCase):
         return subprocess.run(["git", "-C", root, "grep", "-h", "-o", "-E", data["test_pattern"], "--",
                                data["test_paths"]], capture_output=True, text=True, env=environment)
 
-    def test_demo_uikit_segue_a_spec(self):
-        data = project.load(PROJETOS / "demo-uikit.md")
+    def test_demo_uikit_follows_the_spec(self):
+        data = project.load(PROJECTS / "demo-uikit.md")
         stack = data.pop("stack")
         self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(data, DEMO_UIKIT)
-        self.assertEqual(stack, DEMO_UIKIT_PILHA)
+        self.assertEqual(stack, DEMO_UIKIT_STACK)
 
-    def test_simulador_do_fire_vai_pela_linha_de_comando(self):
-        data = project.load(PROJETOS / "demo-uikit.md")
+    def test_fire_simulator_goes_through_the_command_line(self):
+        data = project.load(PROJECTS / "demo-uikit.md")
         for field in ("test", "gate"):
             self.assertIn(" SIM_DESTINATION='platform=iOS Simulator,", data[field])
             self.assertIn("{SIMULATOR}", data[field])
         self.assertIn(",OS=26.5'", data["gate"])
 
-    def test_demo_android_valido(self):
-        path = PROJETOS / "demo-android.md"
+    def test_demo_android_valid(self):
+        path = PROJECTS / "demo-android.md"
         self.assertEqual(project.validate(project.load(path), "demo-android"), [])
 
-    def test_demo_android_campos(self):
-        data = project.load(PROJETOS / "demo-android.md")
+    def test_demo_android_fields(self):
+        data = project.load(PROJECTS / "demo-android.md")
         self.assertEqual(data["base"], "master")
         self.assertEqual(data["forbidden_bases"], "develop")
         self.assertEqual(data["platform"], "jvm-gradle")
@@ -208,17 +208,17 @@ class PerfisEntreguesTests(unittest.TestCase):
         stack = data.pop("stack")
         self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(data, DEMO_ANDROID)
-        self.assertEqual(stack, DEMO_ANDROID_PILHA)
+        self.assertEqual(stack, DEMO_ANDROID_STACK)
 
-    def test_demo_android_selecionado_pelo_nome(self):
+    def test_demo_android_selected_by_name(self):
         # com `name`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
         with tempfile.TemporaryDirectory() as cwd:
-            chosen = project.select(PROJETOS, cwd=Path(cwd), name="demo-android")
-        self.assertEqual(chosen, PROJETOS / "demo-android.md")
+            chosen = project.select(PROJECTS, cwd=Path(cwd), name="demo-android")
+        self.assertEqual(chosen, PROJECTS / "demo-android.md")
 
-    def test_demo_android_testes_padrao_conta_um_por_teste(self):
+    def test_demo_android_test_pattern_counts_one_per_test(self):
         """O comando da etapa 4 com o perfil: um item por `@Test`, Kotlin e Java, sem helper nem comentário."""
-        data = project.load(PROJETOS / "demo-android.md")
+        data = project.load(PROJECTS / "demo-android.md")
         files = {
             "app/src/test/java/a/ATest.kt": "class ATest {\n    @Test\n    fun `soma dois`() {}\n\n"
                                             "    @Test\n    @Config(qualifiers = \"land\")\n    fun girado() {}\n\n"

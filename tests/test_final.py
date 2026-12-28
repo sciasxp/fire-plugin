@@ -40,7 +40,7 @@ class FinalTest(unittest.TestCase):
         for name in ("contract-r1.md", "contract-r2.md", "round-01-build.md", "round-02-build.md"):
             (self.run_dir / name).write_text("x")
 
-    def test_arquivo_fora_de_utf8_sai_2(self):
+    def test_non_utf8_file_exits_2(self):
         (self.run_dir / "run.md").write_bytes(b"# Fire PROJ-1\n- contract: contract-r2.md \xe9\n\n## Notes\n")
         error = io.StringIO()
         with contextlib.redirect_stderr(error), contextlib.redirect_stdout(io.StringIO()):
@@ -59,14 +59,14 @@ class FinalTest(unittest.TestCase):
     def journal(self, lines: str):
         (self.run_dir / "pilot.md").write_text(lines)
 
-    def test_resume_contratos_rodadas_e_ultimo_commit(self):
+    def test_summarizes_contracts_rounds_and_last_commit(self):
         output = final.assemble_request(self.run_dir)
         self.assertIn("contract revisions: 2 (contract-r1.md, contract-r2.md); in force contract-r2.md", output)
         self.assertIn("rounds: 2", output)
         self.assertIn("last validated commit: deadbeef", output)
         self.assertIn("branch: feat/PROJ-1-x", output)
 
-    def test_acoes_do_piloto_e_menor_sem_piloto_adiado(self):
+    def test_pilot_actions_and_deferred_minor_without_pilot(self):
         self.review("01", "| F1 | minor | a.swift:1 | x | y |")
         self.pilot("pilot-02.md", "review-01", "| F1 | minor | fix | reason |")
         self.review("02", "| F1 | minor | b.swift:2 | x | y |")
@@ -75,7 +75,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("deferred `minor`: F1 of review-02 (minor): no Pilot (cap)", output)
         self.assertIn("open `minor`: none", output)
 
-    def test_pendente_documental_vai_para_adiados_e_historico_para_pendentes(self):
+    def test_open_docs_only_goes_to_deferred_and_history_to_open(self):
         self.review("01", "| F1 | minor | a | x | y |\n| F2 | minor | b | x | y |")
         self.pilot("pilot-01.md", "review-01",
                     "| F1 | minor | deferred | docs-only |\n| F2 | minor | deferred | rewrites-history |")
@@ -85,7 +85,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("open history items: F2 of review-01 (minor): deferred (rewrites-history)", output)
         self.assertIn("recommended: Submit for review", output)
 
-    def test_pendente_do_teto_do_contrato_sobrevive_a_ajuste_final_sem_novo_contrato(self):
+    def test_open_contract_cap_survives_final_adjustment_without_new_contract(self):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-23T17:53:50Z approval contract-r2 [contract] (pilot): "Approve"\n'
@@ -101,7 +101,7 @@ class FinalTest(unittest.TestCase):
         self.assertNotIn("A3 de", output)
         self.assertIn("recommended: Fix", output)
 
-    def test_pendente_do_teto_com_explicacao_no_formato_do_piloto(self):
+    def test_open_cap_with_explanation_in_the_pilot_format(self):
         # PROJ-202/20261128T123450Z, pilot-14.md (aprova o contract-r11 no teto): o motivo vem como
         # `teto: <explicação>`; a 4ª abertura do gate
         # `final` saiu com "`minor` pendentes: none" e "recommended: Submit for review".
@@ -121,7 +121,7 @@ class FinalTest(unittest.TestCase):
                       f"C2 of contract-r11 (minor): deferred ({c2})", output)
         self.assertIn("recommended: Fix", output)
 
-    def test_pendente_do_teto_aceita_explicacao_entre_parenteses_e_so_o_prefixo_inteiro(self):
+    def test_open_cap_accepts_explanation_in_parentheses_and_only_the_whole_prefix(self):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-23T17:53:50Z approval contract-r2 [contract] (pilot): "Approve"\n')
@@ -131,7 +131,7 @@ class FinalTest(unittest.TestCase):
         output = final.assemble_request(self.run_dir)
         self.assertIn("open `minor`: A1 of contract-r2 (minor): deferred (cap (3ª revisão))\n", output)
 
-    def test_pendente_documental_do_contrato_vai_para_adiados_e_nao_para_pendentes(self):
+    def test_open_contract_docs_only_goes_to_deferred_and_not_to_open(self):
         # R4 (PROJ-202): o `minor` de ontologia do gate `contract` é `deferred` com o motivo `docs-only`
         # e, como no `review-NN`, vai ao gate `final` como `minor` adiado, sem tirar a recomendação de Submit for review.
         run = self.run_dir / "run.md"
@@ -146,7 +146,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("open `minor`: none", output)
         self.assertIn("recommended: Submit for review", output)
 
-    def test_contrato_aprovado_no_teto_separa_o_teto_pendente_do_documental_adiado(self):
+    def test_contract_approved_at_the_cap_separates_open_cap_from_deferred_docs_only(self):
         run = self.run_dir / "run.md"
         run.write_text(run.read_text() + '\n## Decisions\n'
                        '- 2026-11-29T10:00:00Z approval contract-r2 [contract] (pilot): "Approve"\n')
@@ -164,7 +164,7 @@ class FinalTest(unittest.TestCase):
         self.assertNotIn("C3 de", output)
         self.assertIn("recommended: Fix", output)
 
-    def test_pendente_documental_e_historico_com_explicacao(self):
+    def test_open_docs_only_and_history_with_explanation(self):
         self.review("01", "| F1 | minor | a | x | y |\n| F2 | minor | b | x | y |")
         self.pilot("pilot-01.md", "review-01",
                     "| F1 | minor | deferred | docs-only: nome do teste |\n"
@@ -176,25 +176,25 @@ class FinalTest(unittest.TestCase):
                       "commit documental))", output)
         self.assertIn("recommended: Submit for review", output)
 
-    def test_revisoes_de_contrato_em_ordem_numerica(self):
+    def test_contract_revisions_in_numeric_order(self):
         for name in ("contract-r10.md", "contract-r11.md"):
             (self.run_dir / name).write_text("x")
         self.assertIn("contract revisions: 4 (contract-r1.md, contract-r2.md, contract-r10.md, contract-r11.md)",
                       final.assemble_request(self.run_dir))
 
-    def test_revisao_sem_piloto_so_e_adiada_quando_diario_registra(self):
+    def test_review_without_pilot_is_only_deferred_when_the_journal_records_it(self):
         self.review("03", "| F1 | minor | a.swift:1 | x | y |")
-        for decision, grupo, recommended in (
+        for decision, group_name, recommended in (
             ("-", "open", "Fix"),
             ("minor deferred", "deferred", "Submit for review"),
         ):
             with self.subTest(decision=decision):
                 self.journal(f"| 2026-11-23T18:59:14Z | final | stage-start | {decision} | pronto | - |\n")
                 output = final.assemble_request(self.run_dir)
-                self.assertIn(f"{grupo} `minor`: F1 of review-03 (minor): no Pilot (cap)", output)
+                self.assertIn(f"{group_name} `minor`: F1 of review-03 (minor): no Pilot (cap)", output)
                 self.assertIn(f"recommended: {recommended}", output)
 
-    def test_recomendacao_de_falha_depende_do_motivo_do_gate_aberto(self):
+    def test_failure_recommendation_depends_on_the_open_gate_reason(self):
         fail = "| 2026-11-23T17:25:47Z | final | failure | - | cap com blocking | contract-r2-critique.md |\n"
         self.journal(fail)
         self.assertIn("result: failure (cap com blocking)", final.assemble_request(self.run_dir))
@@ -207,7 +207,7 @@ class FinalTest(unittest.TestCase):
         self.journal(fail + "| 2026-11-23T17:28:17Z | final | end | Revise the contract | answer | - |\n")
         self.assertIn("recommended: none", final.assemble_request(self.run_dir, "Revise the contract"))
 
-    def test_achado_ausente_na_revisao_seguinte_vira_corrigido(self):
+    def test_finding_absent_in_the_next_review_becomes_fixed(self):
         # PROJ-306/20261119T134013Z: pendente documental e teto corrigidos por `adjustment final`.
         self.review("01", "| F1 | minor | t.swift:659 | x | y |\n| F2 | minor | r.swift:9 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | deferred | docs-only |\n| F2 | minor | reject | outside |")
@@ -220,7 +220,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("deferred `minor`: F1 of review-03 (minor): no Pilot (cap)", output)
         self.assertNotIn("F1 of review-02", output)
 
-    def test_revisao_de_correcao_so_prova_o_achado_corrigido(self):
+    def test_fix_review_only_proves_the_fixed_finding(self):
         # A revisão de correção julga só os achados selecionados: a ausência de um não selecionado não prova nada.
         self.review("01", "| F1 | minor | a.swift:1 | x | y |\n| F2 | minor | b.swift:2 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |\n| F2 | minor | deferred | docs-only |")
@@ -236,7 +236,7 @@ class FinalTest(unittest.TestCase):
         file = self.run_dir / f"review-{number}.md"
         file.write_text(file.read_text().replace("- commit: abc\n", f"- commit: abc\n- scope: fix review-{base}\n"))
 
-    def test_revisao_completa_depois_da_de_correcao_prova_o_achado_nao_selecionado(self):
+    def test_full_review_after_a_fix_review_proves_the_unselected_finding(self):
         # review-01, review-02 de correção, review-03 completa que não repete F2: F2 foi corrigido (regressão PROJ-306).
         self.review("01", "| F1 | minor | a.swift:1 | x | y |\n| F2 | minor | b.swift:2 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |\n| F2 | minor | deferred | docs-only |")
@@ -248,7 +248,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("F2 of review-01 (minor): deferred (docs-only); absent in review-03", output)
         self.assertIn("deferred `minor`: none", output)
 
-    def test_achado_corrigir_repetido_na_revisao_de_correcao_nao_conta_como_corrigido(self):
+    def test_fix_finding_repeated_in_the_fix_review_does_not_count_as_fixed(self):
         self.review("01", "| F1 | minor | a.swift:1 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |")
         self.review("02", "| F1 | minor | a.swift:1 | x | y |")
@@ -258,7 +258,7 @@ class FinalTest(unittest.TestCase):
         self.assertNotIn("F1 of review-01", output)
         self.assertIn("deferred `minor`: F1 of review-02 (minor): no Pilot (cap)", output)
 
-    def test_correcoes_encadeadas_provam_o_achado_pela_ultima_aparicao(self):
+    def test_chained_fixes_prove_the_finding_by_its_last_appearance(self):
         # review-02 de correção repete F1; nova correção; review-03 de correção de 02 não o repete: F1 foi corrigido.
         self.review("01", "| F1 | blocking | a.swift:1 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | blocking | fix | m |")
@@ -272,21 +272,21 @@ class FinalTest(unittest.TestCase):
         self.assertNotIn("F1 of review-01", output)
         self.assertIn("open `minor`: none", output)
 
-    def test_corrigir_repetido_pela_revisao_completa_nao_conta_como_corrigido(self):
+    def test_fix_repeated_by_the_full_review_does_not_count_as_fixed(self):
         self.review("01", "| F1 | minor | a.swift:1 | x | y |")
         self.pilot("pilot-01.md", "review-01", "| F1 | minor | fix | m |")
         self.review("02", "| F1 | minor | a.swift:1 | x | y |")
         output = final.assemble_request(self.run_dir)
         self.assertIn("fixed findings: none", output)
 
-    def test_novo_pedido_da_revisao_vale_mais_que_o_nome_base(self):
+    def test_review_retry_beats_the_base_name(self):
         self.review("01", "| F9 | minor | a | x | y |", verdict="INVÁLIDO")
         self.review("01", "| F1 | minor | a | x | y |", name="review-01-retry.md")
         output = final.assemble_request(self.run_dir)
         self.assertIn("review-01: APPROVE; 1 finding(s)", output)
         self.assertNotIn("F9", output)
 
-    def test_observacoes_do_qa_da_ultima_rodada(self):
+    def test_qa_observations_of_the_last_round(self):
         (self.run_dir / "round-01-qa.md").write_text("# QA\n\n## Observations\n- antiga\n")
         (self.run_dir / "round-02-qa.md").write_text("# QA\n\n## Observations\n- teste fora do plano\n- segunda\n")
         output = final.assemble_request(self.run_dir)
@@ -294,7 +294,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("  - teste fora do plano", output)
         self.assertNotIn("antiga", output)
 
-    def test_premissas_desmentidas_de_todas_as_rodadas_no_resumo(self):
+    def test_refuted_premises_of_every_round_in_the_summary(self):
         (self.run_dir / "round-01-build.md").write_text(
             "# Build\n## Limitations\n- refuted premise: R6 flag impede vidro — sheet flutua no 27.2\n")
         (self.run_dir / "round-01-qa.md").write_text("# QA\n\n## Observations\n- refuted premise: R6 — r01-e11.txt\n")
@@ -305,7 +305,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("  - round-01-qa.md: refuted premise: R6 — r01-e11.txt", output)
         self.assertNotIn("só quando houver", output)
 
-    def test_premissas_imprime_so_as_linhas_e_nenhuma_sem_elas(self):
+    def test_premises_prints_only_the_lines_and_none_without_them(self):
         outcome = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premises"],
                                    capture_output=True, text=True)
         self.assertEqual((outcome.returncode, outcome.stdout), (0, "none\n"))
@@ -315,9 +315,9 @@ class FinalTest(unittest.TestCase):
                                    capture_output=True, text=True)
         self.assertEqual(outcome.stdout, "round-02-qa-reask.md: refuted premise: X — Y\n")
 
-    def test_sem_run_md_sai_com_2(self):
-        with tempfile.TemporaryDirectory() as vazio:
-            outcome = subprocess.run([sys.executable, str(SCRIPT), vazio], capture_output=True, text=True)
+    def test_missing_run_md_exits_2(self):
+        with tempfile.TemporaryDirectory() as empty:
+            outcome = subprocess.run([sys.executable, str(SCRIPT), empty], capture_output=True, text=True)
         self.assertEqual(outcome.returncode, 2)
         self.assertIn("unreadable run.md", outcome.stderr)
 

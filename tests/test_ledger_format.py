@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import ledger  # noqa: E402
 
 class LedgerTest(unittest.TestCase):
-    def test_append_concorrente_preserva_todas_as_linhas(self):
+    def test_concurrent_append_keeps_every_line(self):
         p = Path(tempfile.mkdtemp()) / "ledger.jsonl"
         threads = [threading.Thread(target=lambda i=i: [ledger.record_to(p, "x", i=i, j=j) for j in range(50)])
                    for i in range(8)]
@@ -17,9 +17,9 @@ class LedgerTest(unittest.TestCase):
         [t.join() for t in threads]
         self.assertEqual(len(ledger.read(p)), 400)
 
-    def test_read_de_arquivo_ausente_e_vazio(self):
+    def test_read_of_missing_file_is_empty(self):
         self.assertEqual(ledger.read(Path("/nao/existe.jsonl")), [])
-    def test_read_descarta_ultima_linha_truncada(self):
+    def test_read_discards_truncated_last_line(self):
         p = Path(tempfile.mkdtemp()) / "ledger.jsonl"
         ledger.record_to(p, "a")
         ledger.record_to(p, "b")

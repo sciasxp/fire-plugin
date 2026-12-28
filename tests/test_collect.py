@@ -20,7 +20,7 @@ ISSUE = {"number": 7, "title": "Corrige o prazo", "body": "Texto\n![tela](https:
          "comments": [{"author": {"login": "ana"}, "createdAt": "2026-12-01T00:00:00Z", "body": "Reproduzi."}]}
 
 
-class ColetarTest(unittest.TestCase):
+class CollectTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -29,7 +29,7 @@ class ColetarTest(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
 
-    def falso(self, name: str, answers: dict[str, object], code: int = 0) -> None:
+    def fake(self, name: str, answers: dict[str, object], code: int = 0) -> None:
         """Executável `name` que responde pelo último argumento e guarda os argumentos recebidos."""
         (self.tmp / f"{name}.json").write_text(json.dumps(answers))
         target = self.bin / name
@@ -54,7 +54,7 @@ class ColetarTest(unittest.TestCase):
         self.assertEqual(assemble.TICKET_TITLE.search(text).groups(), (fields["ticket"], fields["title"]))
         return text
 
-    def test_texto_sem_chave_usa_o_slug(self):
+    def test_text_without_key_uses_the_slug(self):
         fields = self.fields(self.collect_task("text", "--type", "Bug", entry="Ação não salva\n\nAo tocar em salvar."))
         self.assertEqual((fields["ticket"], fields["key"], fields["slug"], fields["type"]),
                          ("acao-nao-salva", "no", "acao-nao-salva", "Bug"))
@@ -63,7 +63,7 @@ class ColetarTest(unittest.TestCase):
         self.assertTrue(text.startswith("- source: text\n"))
         self.assertIn("## Description\nAo tocar em salvar.\n", text)
 
-    def test_arquivo_com_chave_no_titulo(self):
+    def test_file_with_key_in_the_title(self):
         file = self.tmp / "tarefa.md"
         file.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
         fields = self.fields(self.collect_task("file", str(file)))
@@ -71,7 +71,7 @@ class ColetarTest(unittest.TestCase):
         self.assertIn("## Description\nnota\ncorpo\n", self.ticket(fields))
 
     def test_github(self):
-        self.falso("gh", {"*": ISSUE})
+        self.fake("gh", {"*": ISSUE})
         fields = self.fields(self.collect_task("github", "#7"))
         self.assertEqual((fields["ticket"], fields["type"]), ("GH-7", "Bug"))
         text = self.ticket(fields)
@@ -80,9 +80,9 @@ class ColetarTest(unittest.TestCase):
             self.assertIn(excerpt, text)
         self.assertEqual(json.loads((self.tmp / "args").read_text())[:3], ["issue", "view", "7"])
 
-    def test_gitlab_por_url_ignora_nota_do_sistema(self):
+    def test_gitlab_by_url_ignores_system_note(self):
         base = "projects/g%2Fsub%2Fr/issues/3"
-        self.falso("glab", {base: {"iid": 3, "title": "Debug lento", "description": None, "labels": ["debug"],
+        self.fake("glab", {base: {"iid": 3, "title": "Debug lento", "description": None, "labels": ["debug"],
                                    "web_url": "https://gl.test/g/sub/r/-/issues/3"},
                             f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "mudou"},
                                                                     {"author": {"username": "bia"}, "created_at": "d", "body": "ok"}]})
@@ -93,29 +93,29 @@ class ColetarTest(unittest.TestCase):
         self.assertNotIn("mudou", text)
         self.assertIn('"--hostname", "gl.test"', (self.tmp / "args").read_text())
 
-    def test_falha_sai_2_com_motivo_e_sem_pasta(self):
-        self.falso("gh", {}, code=1)
-        casos = {"origem falhou": ("github", "7"), "ref que vira opção": ("github", "7 --web"),
+    def test_failure_exits_2_with_reason_and_no_folder(self):
+        self.fake("gh", {}, code=1)
+        cases = {"origem falhou": ("github", "7"), "ref que vira opção": ("github", "7 --web"),
                  "texto vazio": ("text",), "arquivo ausente": ("file", str(self.tmp / "nao-existe"))}
-        for name, args in casos.items():
+        for name, args in cases.items():
             with self.subTest(name):
                 result = self.collect_task(*args)
                 self.assertEqual(result.returncode, 2, result.stderr)
                 self.assertTrue(result.stdout.startswith("reason: "), result.stdout)
                 self.assertFalse(self.out.exists())
 
-    def test_resposta_fora_do_formato_sai_2(self):
-        self.falso("gh", {"*": {"number": 7}})
+    def test_unexpected_response_format_exits_2(self):
+        self.fake("gh", {"*": {"number": 7}})
         self.assertIn("not in the expected format", self.collect_task("github", "7").stdout)
 
-    def test_run_id_repetido_nao_sobrescreve(self):
+    def test_repeated_run_id_does_not_overwrite(self):
         self.fields(self.collect_task("text", entry="Tarefa\num"))
         result = self.collect_task("text", entry="Tarefa\ndois")
         self.assertEqual(result.returncode, 2)
         self.assertIn("already exists", result.stdout)
         self.assertIn("um", (self.out / "tarefa" / RUN_ID / "ticket.md").read_text())
 
-    def test_uso_errado_sai_1(self):
+    def test_wrong_usage_exits_1(self):
         for args in (("text", "x"), ("github",), ("jira", "PROJ-1")):
             with self.subTest(args):
                 self.assertEqual(self.collect_task(*args).returncode, 1)

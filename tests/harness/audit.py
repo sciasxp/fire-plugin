@@ -80,22 +80,22 @@ def audit(root: Path) -> list[Finding]:
         out.extend(_audit_delivery(run_dir, run, truth, events))
         out.extend(_audit_ontology(run_dir, run))
     try:
-        platform = platforms.obter(platforms.do_cenario(root))
-    except platforms.PlataformaDesconhecida:
+        platform = platforms.get_platform(platforms.from_scenario(root))
+    except platforms.UnknownPlatform:
         platform = None
-    fields = ff.ENVIRONMENT_BASE + (platform.campos_recurso if platform else ())
+    fields = ff.ENVIRONMENT_BASE + (platform.resource_fields if platform else ())
     manifest_path = run_dir / "environment.md"
     manifest = ff.fields(manifest_path.read_text(), fields) if manifest_path.exists() else {}
     if run.get("phase") == "completed" and manifest_path.exists():
         if manifest.get("environment") != run.get("environment"):
             out.append(E("M06", "identidade divergente entre run.md e environment.md"))
-    out.extend(_audit_execucao(text, run, manifest, projects.do_run(run_dir) or {}))
+    out.extend(_audit_run(text, run, manifest, projects.do_run(run_dir) or {}))
     out.extend(_audit_autodrive(text))
-    out.extend(_audit_marca(text))
-    out.extend(_audit_piloto(run_dir, text))
+    out.extend(_audit_mark(text))
+    out.extend(_audit_pilot(run_dir, text))
     if platform is None:
         return out
-    out.extend(E(code, message) for code, message in platform.auditar(root, run_dir, run, manifest))
+    out.extend(E(code, message) for code, message in platform.audit_run(root, run_dir, run, manifest))
     return out
 
 
@@ -141,10 +141,10 @@ def _audit_delivery(run_dir: Path, run: dict, truth: dict, events: list[dict]) -
     return out
 
 
-PREPARO_EXIGIDO_NAS_FASES = ("build", "qa", "awaiting-decision", "delivery", "completed")
+SETUP_REQUIRED_IN_PHASES = ("build", "qa", "awaiting-decision", "delivery", "completed")
 
 
-def _audit_execucao(text: str, run: dict, manifest: dict, profile: dict) -> list[Finding]:
+def _audit_run(text: str, run: dict, manifest: dict, profile: dict) -> list[Finding]:
     """M19: worktree criada sem `approval execution`; M20: fase além da worktree sem a nota `setup: 0`."""
     out = []
     if profile.get("execution_authorization", "-") == "contract" and manifest.get("worktree", "-") != "-" \
@@ -152,7 +152,7 @@ def _audit_execucao(text: str, run: dict, manifest: dict, profile: dict) -> list
         out.append(E("M19", "worktree criada sem approval execution in ## Decisions"))
     # `worktree` ainda `-` em `awaiting-decision` é pausa anterior à worktree (Planner, contrato): nada a preparar
     if profile.get("setup", "-") != "-" and run.get("worktree", "-") != "-" \
-            and run.get("phase") in PREPARO_EXIGIDO_NAS_FASES \
+            and run.get("phase") in SETUP_REQUIRED_IN_PHASES \
             and not re.search(r"(?m)^- \S+ setup: 0$", text):
         out.append(E("M20", f"fase {run['phase']} sem a nota setup: 0 do setup do perfil"))
     return out
@@ -172,14 +172,14 @@ def _audit_autodrive(text: str) -> list[Finding]:
     return out
 
 
-def _audit_marca(text: str) -> list[Finding]:
+def _audit_mark(text: str) -> list[Finding]:
     """M23: linha de `## Decisions` com ref `contract-rN` ou `ticket <KEY>` sem a marca `[<gate>]`."""
     return [E("M23", f"decisão {item.kind} {item.ref} de {item.at} sem a marca [<gate>]")
             for item in ff.decisions(text)
             if not item.gate and (item.ref.startswith("contract-r") or item.ref.startswith("ticket "))]
 
 
-def _audit_piloto(run_dir: Path, text: str) -> list[Finding]:
+def _audit_pilot(run_dir: Path, text: str) -> list[Finding]:
     """M22: em run com `autodrive: yes`, `pilot.md` presente, vocabulário fixo, `ref` dos gates existente e um
     `gate` de mesmo ISO para cada decisão `(pilot)`."""
     if ff.fields(text, ff.RUN_OPTIONAL_FIELDS).get("autodrive") != "yes":
@@ -188,8 +188,8 @@ def _audit_piloto(run_dir: Path, text: str) -> list[Finding]:
         journal = (run_dir / "pilot.md").read_text()
     except OSError:
         return [E("M22", "run com autodrive: sim sem pilot.md")]
-    rows = ff.piloto_rows(journal)
-    titled, malformed = ff.piloto_malformed(journal)
+    rows = ff.pilot_rows(journal)
+    titled, malformed = ff.pilot_malformed(journal)
     out = []
     if not titled:
         out.append(E("M22", "pilot.md sem o título # Pilot"))
@@ -235,15 +235,15 @@ def _audit_critique(run_dir: Path, text: str, events: list[dict], approvals: lis
         if approved.is_file():
             if trigger == "none":
                 note = f"critique {approved.stem}:"
-                dispensada = f"{note} waived (no trigger)" in text
+                waived = f"{note} waived (no trigger)" in text
                 if ff.fields(text, ff.RUN_OPTIONAL_FIELDS).get("autodrive") == "yes":
                     # Auto drive critica todo contrato; `waived` fica válida só para run antigo ou retomado.
-                    criticada = f"{note} no trigger (autodrive)" in text and \
+                    critiqued = f"{note} no trigger (autodrive)" in text and \
                         (run_dir / f"{approved.stem}-critique.md").is_file()
-                    if not (dispensada or criticada or f"{note} not run" in text):
+                    if not (waived or critiqued or f"{note} not run" in text):
                         out.append(E("M14", f"{approved.name} sem gatilho em run autodrive sem crítica "
                                             "nem nota de dispensada ou de não executada"))
-                elif not dispensada:
+                elif not waived:
                     out.append(E("M14", f"{approved.name} sem gatilho e sem a nota de crítica dispensada"))
             elif not (run_dir / f"{approved.stem}-critique.md").is_file():
                 out.append(E("M14", f"gate contract de {approved.name} com gatilho e sem crítica"))

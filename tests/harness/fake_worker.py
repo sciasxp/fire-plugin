@@ -72,7 +72,7 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         marker.write_text("ok\n")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from tests.harness import platforms
-        probe = list(platforms.obter(platforms.do_cenario(Path(os.environ["FIRE_HARNESS_SANDBOX"]))).probe)
+        probe = list(platforms.get_platform(platforms.from_scenario(Path(os.environ["FIRE_HARNESS_SANDBOX"]))).probe)
         subprocess.run(probe, check=True, capture_output=True, text=True, cwd=worktree)
         (output.parent / "sonda.txt").write_text(f"worktree, run_dir e {probe[0]} acessíveis\n")
         marker.unlink()
@@ -110,22 +110,22 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         _run_git(worktree, "add", "-A", "--", *changed)
         _run_git(worktree, "commit", "-m", f"test: implementar {truth['key']} rodada {round_id}")
         commit = _run_git(worktree, "rev-parse", "HEAD")
-        mudancas, verificacao = ["- fire-fixture.txt"], "- python3 -m unittest → 0; 1 teste"
+        changes, check_line = ["- fire-fixture.txt"], "- python3 -m unittest → 0; 1 teste"
         # só plataforma com recurso `deriveddata` (iOS) ganha o diretório de build do Xcode, no workspace do perfil
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from tests.harness import platforms, projects
         from env_fake import add_deriveddata
         root = Path(os.environ["FIRE_HARNESS_SANDBOX"])
         # o Developer não enxerga `run_dir`: o perfil vem do projeto do cenário, de que `project.md` é cópia
-        platform = platforms.obter(platforms.do_cenario(root),
-                                       projects.load(projects.do_cenario(root)))
+        platform = platforms.get_platform(platforms.from_scenario(root),
+                                       projects.load(projects.from_scenario(root)))
         if workspace := platform.fields(worktree).get("deriveddata"):
             add_deriveddata(root, workspace.removeprefix("WorkspacePath="), name=worktree.name)
         _write_report(output, [f"# Build round {round_id}", f"- run: {run_id}",
                                f"- round: {round_id}", f"- contract: {revision}", f"- commit: {commit}",
                                "## Plan", "Implementação roteirizada.", "## Changes",
-                               *mudancas, "## Red",
-                               red_line, "## Checks", verificacao,
+                               *changes, "## Red",
+                               red_line, "## Checks", check_line,
                                "## Limitations", "None."])
     elif role == "QA":
         contract = Path(request["contract_path"]).read_text()

@@ -13,10 +13,10 @@ The task can be plain text, a file, a GitHub or GitLab issue (through `gh` or `g
 ## Tests
 
 ```bash
-python3 tests/paralelo.py
+python3 tests/parallel.py
 ```
 
-`tests/test_termos_internos.py` is skipped unless you keep a private list of forbidden terms (see the file's docstring).
+`tests/test_internal_terms.py` is skipped unless you keep a private list of forbidden terms (see the file's docstring).
 
 ## License
 

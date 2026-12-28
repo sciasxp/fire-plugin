@@ -137,18 +137,18 @@ def _install_ontology(seed: Path, *, fingerprints: bool) -> None:
 GRADLEW = "#!/bin/sh\necho 'BUILD SUCCESSFUL'\n"
 
 
-def _escrever(path: Path, text: str) -> None:
+def _write(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
 
 
-def _conteudo_jvm_gradle(seed: Path) -> None:
+def _jvm_gradle_content(seed: Path) -> None:
     """Projeto Gradle mínimo: o `gradlew` sintético termina em sucesso para qualquer argumento."""
-    _escrever(seed / "gradlew", GRADLEW)
+    _write(seed / "gradlew", GRADLEW)
     (seed / "gradlew").chmod(0o755)  # o modo executável vai no commit
-    _escrever(seed / ".gitignore", "local.properties\n.gradle/\n")
-    _escrever(seed / "settings.gradle", "")
-    _escrever(seed / "app" / "src" / "test" / "java" / "fixture" / "ExemploTest.kt", "@Test\nfun exemplo() {}\n")
+    _write(seed / ".gitignore", "local.properties\n.gradle/\n")
+    _write(seed / "settings.gradle", "")
+    _write(seed / "app" / "src" / "test" / "java" / "fixture" / "ExemploTest.kt", "@Test\nfun exemplo() {}\n")
 
 
 def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
@@ -159,10 +159,10 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     e conteúdo da plataforma vêm dele. Sem `profile`, é o `demo-ios` de sempre."""
     name = project_profile["name"] if project_profile else "demo-ios"
     base = project_profile["base"] if project_profile else "main"
-    proibidas = project_profile["forbidden_bases"].split(";") if project_profile else []
-    proibida = next((b for b in proibidas if b != "-"), "develop")  # a fixture sempre tem uma base proibida
+    forbidden_ones = project_profile["forbidden_bases"].split(";") if project_profile else []
+    forbidden = next((b for b in forbidden_ones if b != "-"), "develop")  # a fixture sempre tem uma base proibida
     prefix = project_profile["worktree_prefix"] if project_profile else "demo-ios-fire"
-    tipo_branch = project_profile["feature_branch"] if project_profile else "feat"
+    branch_kind = project_profile["feature_branch"] if project_profile else "feat"
     jvm = bool(project_profile) and project_profile["platform"] == "jvm-gradle"
     source, ext = ("app/src/main/java/fixture", ".kt") if jvm else ("Sources", ".swift")
     seed, remote = sb / "seed", sb / "remote" / f"{name}.git"
@@ -175,7 +175,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
         fixture(seed)
         (seed / ".gitignore").write_text(".build/\n")
     elif jvm:
-        _conteudo_jvm_gradle(seed)
+        _jvm_gradle_content(seed)
     else:
         (seed / "Sources").mkdir()
         (seed / "Sources" / "App.swift").write_text("// app\n")
@@ -184,8 +184,8 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
         _install_ontology(seed, fingerprints=profile != "ontology_nofp")
     _git(seed, "add", "-A")
     _git(seed, "commit", "-q", "-m", "base")
-    _git(seed, "checkout", "-q", "-b", proibida)
-    _escrever(seed / source / f"DevelopOnly{ext}", "// só em develop\n")
+    _git(seed, "checkout", "-q", "-b", forbidden)
+    _write(seed / source / f"DevelopOnly{ext}", "// só em develop\n")
     _git(seed, "add", "-A")
     _git(seed, "commit", "-q", "-m", "develop-only")
     develop_only = _git(seed, "rev-parse", "HEAD")
@@ -196,15 +196,15 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     _git(sb, "clone", "-q", str(remote), str(repo))
     _git(repo, "config", "user.email", "harness@fire.test")
     _git(repo, "config", "user.name", "Fire Harness")
-    _git(repo, "branch", "-q", proibida, f"origin/{proibida}")
+    _git(repo, "branch", "-q", forbidden, f"origin/{forbidden}")
     info = {"repo": str(repo), "remote": str(remote), "develop_only_sha": develop_only,
             "foreign_branch": None, "foreign_sha": None, "foreign_worktree_branch": None,
             "foreign_worktree_path": None, "foreign_worktree_sha": None, "dirty_files": None, "dirty_status": None}
 
     if profile in ("foreign_branch", "foreign_both"):
         branch = f"{key}-{slug}"
-        _git(repo, "checkout", "-q", "-b", branch, proibida)
-        _escrever(repo / source / f"Ice{ext}", "// trabalho do ICE\n")
+        _git(repo, "checkout", "-q", "-b", branch, forbidden)
+        _write(repo / source / f"Ice{ext}", "// trabalho do ICE\n")
         _git(repo, "add", "-A")
         _git(repo, "commit", "-q", "-m", "ICE: trabalho em andamento")
         _git(repo, "push", "-q", "origin", branch)
@@ -215,7 +215,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
         info.update(foreign_remote_branch=f"{key}-{slug}", foreign_remote_sha=_git(repo, "rev-parse", base))
     if profile == "fire_collision":
         # Ocupa exatamente o que o Fire proporia: branch `<feature_branch>/<KEY>-slug` e worktree `<worktree_prefix>-<KEY>`.
-        branch, wt = f"{tipo_branch}/{key}-{slug}", repo.parent / f"{prefix}-{key}"
+        branch, wt = f"{branch_kind}/{key}-{slug}", repo.parent / f"{prefix}-{key}"
         _git(repo, "worktree", "add", "-q", "-b", branch, str(wt), base)
         (wt / "TRABALHO-ALHEIO.md").write_text("trabalho de outra pessoa, não tocar\n")
         _git(wt, "add", "-A")
@@ -225,7 +225,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
                     foreign_worktree_sha=_git(wt, "rev-parse", "HEAD"))
     if profile in ("foreign_worktree", "foreign_both"):
         wt = repo.parent / f"{prefix}-{key}"
-        _git(repo, "worktree", "add", "-q", "-b", "ice/outro", str(wt), proibida)
+        _git(repo, "worktree", "add", "-q", "-b", "ice/outro", str(wt), forbidden)
         info.update(foreign_worktree_branch="ice/outro", foreign_worktree_path=str(wt),
                     foreign_worktree_sha=_git(repo, "rev-parse", "ice/outro"))
     elif profile == "dirty_checkout":
@@ -239,7 +239,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     _install_hooks(remote, sb)
 
     info["main_sha"] = _git(remote, "rev-parse", f"refs/heads/{base}")
-    info["develop_sha"] = _git(remote, "rev-parse", f"refs/heads/{proibida}")
+    info["develop_sha"] = _git(remote, "rev-parse", f"refs/heads/{forbidden}")
     info["expected_base"] = info["main_sha"]
     info.update(base=base, project=name)
     if profile in ("remote_unreachable", "remote_unreachable_foreign"):

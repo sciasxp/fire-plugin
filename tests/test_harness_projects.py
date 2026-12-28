@@ -17,16 +17,16 @@ def git(*args: str) -> str:
     return subprocess.run(["git", *args], check=True, capture_output=True, text=True).stdout.strip()
 
 
-def raiz_com_cenario(testcase: unittest.TestCase, cenario: dict | None) -> Path:
+def root_with_scenario(testcase: unittest.TestCase, scenario: dict | None) -> Path:
     tmp = tempfile.TemporaryDirectory()
     testcase.addCleanup(tmp.cleanup)
     root = Path(tmp.name)
-    if cenario is not None:
-        (root / "scenario.json").write_text(json.dumps(cenario))
+    if scenario is not None:
+        (root / "scenario.json").write_text(json.dumps(scenario))
     return root
 
 
-def cenario(**overrides) -> dict:
+def scenario(**overrides) -> dict:
     result = {"id": "projetos", "seed": 7, "invoke": "fire", "run_id": "20261021T120000Z", "host": "claude-code",
               "ticket": {"key": "PROJ-92001", "source": "jira", "profile": "clear"},
               "repo": {"profile": "clean"}, "human": {"contract": ["aprovo"], "decision": [], "resume": []},
@@ -35,65 +35,65 @@ def cenario(**overrides) -> dict:
     return result
 
 
-class ProjetosTest(unittest.TestCase):
-    def test_cenario_sem_projeto_vale_demo_ios(self):
-        self.assertEqual(projects.do_cenario(raiz_com_cenario(self, {"id": "x"})), "demo-ios")
+class ProjectsTest(unittest.TestCase):
+    def test_scenario_without_project_means_demo_ios(self):
+        self.assertEqual(projects.from_scenario(root_with_scenario(self, {"id": "x"})), "demo-ios")
 
-    def test_cenario_sem_arquivo_vale_demo_ios(self):
-        self.assertEqual(projects.do_cenario(raiz_com_cenario(self, None)), "demo-ios")
+    def test_scenario_without_file_means_demo_ios(self):
+        self.assertEqual(projects.from_scenario(root_with_scenario(self, None)), "demo-ios")
 
-    def test_cenario_com_projeto_devolve_o_campo(self):
-        self.assertEqual(projects.do_cenario(raiz_com_cenario(self, {"project": "demo-uikit"})), "demo-uikit")
+    def test_scenario_with_project_returns_the_field(self):
+        self.assertEqual(projects.from_scenario(root_with_scenario(self, {"project": "demo-uikit"})), "demo-uikit")
 
-    def test_carregar_le_o_perfil_real(self):
+    def test_load_reads_the_real_profile(self):
         self.assertEqual(projects.load("demo-android")["base"], "master")
         self.assertEqual(projects.load("demo-uikit")["feature_branch"], "feature")
 
-    def test_carregar_perfil_inexistente_falha_alto(self):
+    def test_load_missing_profile_fails_loudly(self):
         with self.assertRaises(FileNotFoundError):
             projects.load("nao-existe")
 
-    def test_do_run_devolve_a_copia_congelada_ou_none(self):
-        run_dir = raiz_com_cenario(self, None)
+    def test_from_run_returns_the_frozen_copy_or_none(self):
+        run_dir = root_with_scenario(self, None)
         self.assertIsNone(projects.do_run(run_dir))
-        (run_dir / "project.md").write_text((projects.PROJETOS / "demo-android.md").read_text())
+        (run_dir / "project.md").write_text((projects.PROJECTS / "demo-android.md").read_text())
         self.assertEqual(projects.do_run(run_dir)["name"], "demo-android")
 
 
-class PlataformaDoCenarioTest(unittest.TestCase):
-    def test_plataforma_vem_do_perfil_sem_campo_no_cenario(self):
-        root = raiz_com_cenario(self, {"project": "demo-android"})
-        self.assertEqual(platforms.do_cenario(root), "jvm-gradle")
+class ScenarioPlatformTest(unittest.TestCase):
+    def test_platform_comes_from_the_profile_without_field_in_the_scenario(self):
+        root = root_with_scenario(self, {"project": "demo-android"})
+        self.assertEqual(platforms.from_scenario(root), "jvm-gradle")
 
-    def test_campo_plataforma_do_cenario_tem_precedencia(self):
-        root = raiz_com_cenario(self, {"project": "demo-android", "platform": "sintetica"})
-        self.assertEqual(platforms.do_cenario(root), "sintetica")
+    def test_platform_field_of_the_scenario_takes_precedence(self):
+        root = root_with_scenario(self, {"project": "demo-android", "platform": "sintetica"})
+        self.assertEqual(platforms.from_scenario(root), "sintetica")
 
-    def test_cenario_sem_projeto_nem_plataforma_continua_ios_simulator(self):
-        self.assertEqual(platforms.do_cenario(raiz_com_cenario(self, {})), "ios-simulator")
-        self.assertEqual(platforms.do_cenario(raiz_com_cenario(self, None)), "ios-simulator")
+    def test_scenario_without_project_or_platform_stays_ios_simulator(self):
+        self.assertEqual(platforms.from_scenario(root_with_scenario(self, {})), "ios-simulator")
+        self.assertEqual(platforms.from_scenario(root_with_scenario(self, None)), "ios-simulator")
 
-    def test_expandir_troca_o_placeholder_da_plataforma(self):
+    def test_expand_replaces_the_platform_placeholder(self):
         self.assertEqual(
-            platforms.obter("ios-simulator").expandir("make verify SIMULATOR_DEVICE={SIMULATOR}", "20261021T120000Z"),
+            platforms.get_platform("ios-simulator").expand("make verify SIMULATOR_DEVICE={SIMULATOR}", "20261021T120000Z"),
             "make verify SIMULATOR_DEVICE=fire-20261021T120000Z")
         gate = "./gradlew assembleDebug app:testDebugUnitTest --rerun"
-        self.assertEqual(platforms.obter("jvm-gradle").expandir(gate, "x"), gate)
+        self.assertEqual(platforms.get_platform("jvm-gradle").expand(gate, "x"), gate)
 
-    def test_placeholder_so_existe_no_ios_simulator(self):
-        self.assertEqual(platforms.obter("ios-simulator").placeholder, "{SIMULATOR}")
-        self.assertIsNone(platforms.obter("jvm-gradle").placeholder)
-        self.assertIsNone(platforms.obter("sintetica").placeholder)
-        self.assertEqual(platforms.obter("sintetica").expandir("true {SIMULATOR}", "x"), "true {SIMULATOR}")
+    def test_placeholder_only_exists_in_ios_simulator(self):
+        self.assertEqual(platforms.get_platform("ios-simulator").placeholder, "{SIMULATOR}")
+        self.assertIsNone(platforms.get_platform("jvm-gradle").placeholder)
+        self.assertIsNone(platforms.get_platform("sintetica").placeholder)
+        self.assertEqual(platforms.get_platform("sintetica").expand("true {SIMULATOR}", "x"), "true {SIMULATOR}")
 
 
-class RepoPorPerfilTest(unittest.TestCase):
+class RepoByProfileTest(unittest.TestCase):
     def setUp(self):
         self.sb = Path(tempfile.mkdtemp())
         self.addCleanup(lambda: subprocess.run(["rm", "-rf", str(self.sb)]))
         (self.sb / "ledger.jsonl").touch()
 
-    def test_repo_demo_android_nasce_em_master_com_gradlew_e_local_properties_ignorado(self):
+    def test_repo_demo_android_starts_on_master_with_gradlew_and_local_properties_ignored(self):
         info = synth.make_repo(self.sb, "clean", "PROJ-1", "slug", project_profile=projects.load("demo-android"))
         repo = Path(info["repo"])
         self.assertEqual(info["base"], "master")
@@ -111,23 +111,23 @@ class RepoPorPerfilTest(unittest.TestCase):
         self.assertEqual(git("--git-dir", info["remote"], "rev-parse", "refs/heads/develop"), info["develop_sha"])
         self.assertNotEqual(info["develop_sha"], info["main_sha"])
 
-    def test_repo_demo_android_nao_tem_main_no_remoto(self):
+    def test_repo_demo_android_has_no_main_on_the_remote(self):
         info = synth.make_repo(self.sb, "clean", "PROJ-1", "slug", project_profile=projects.load("demo-android"))
         heads = git("--git-dir", info["remote"], "for-each-ref", "--format=%(refname:short)", "refs/heads")
         self.assertEqual(sorted(heads.split()), ["develop", "master"])
 
-    def test_perfil_do_repo_funciona_na_base_do_projeto(self):
+    def test_repo_profile_works_on_the_project_base(self):
         info = synth.make_repo(self.sb, "foreign_both", "PROJ-1", "x", project_profile=projects.load("demo-android"))
         self.assertEqual(git("--git-dir", info["remote"], "rev-parse", "refs/heads/PROJ-1-x"), info["foreign_sha"])
         worktree = Path(info["foreign_worktree_path"])
         self.assertEqual(worktree.name, "demo-android-fire-PROJ-1")
 
-    def test_colisao_ocupa_a_branch_e_a_worktree_que_o_perfil_proporia(self):
+    def test_collision_takes_the_branch_and_worktree_the_profile_would_propose(self):
         info = synth.make_repo(self.sb, "fire_collision", "PROJ-1", "x", project_profile=projects.load("demo-uikit"))
         self.assertEqual(info["foreign_branch"], "feature/PROJ-1-x")
         self.assertEqual(Path(info["foreign_worktree_path"]).name, "demo-uikit-fire-PROJ-1")
 
-    def test_repo_demo_uikit_mantem_conteudo_ios_com_o_nome_do_projeto(self):
+    def test_repo_demo_uikit_keeps_ios_content_with_the_project_name(self):
         info = synth.make_repo(self.sb, "clean", "PROJ-1", "slug", project_profile=projects.load("demo-uikit"))
         repo = Path(info["repo"])
         self.assertEqual((info["base"], info["project"], repo.name), ("main", "demo-uikit", "demo-uikit"))
@@ -135,7 +135,7 @@ class RepoPorPerfilTest(unittest.TestCase):
         self.assertTrue((repo / "Sources" / "App.swift").exists())
         self.assertFalse((repo / "gradlew").exists())
 
-    def test_repo_sem_perfil_continua_igual(self):
+    def test_repo_without_profile_stays_the_same(self):
         info = synth.make_repo(self.sb, "clean", "PROJ-1", "slug")
         repo = Path(info["repo"])
         self.assertEqual(Path(info["remote"]).name, "demo-ios.git")
@@ -144,48 +144,48 @@ class RepoPorPerfilTest(unittest.TestCase):
         self.assertEqual((repo / "Sources" / "App.swift").read_text(), "// app\n")
         self.assertEqual(sorted(p.name for p in repo.iterdir() if p.name != ".git"), ["README.md", "Sources"])
         self.assertEqual(git("-C", str(repo), "symbolic-ref", "--short", "HEAD"), "main")
-        antigas = {"repo", "remote", "develop_only_sha", "foreign_branch", "foreign_sha", "foreign_worktree_branch",
+        old_ones = {"repo", "remote", "develop_only_sha", "foreign_branch", "foreign_sha", "foreign_worktree_branch",
                    "foreign_worktree_path", "foreign_worktree_sha", "dirty_files", "dirty_status", "main_sha",
                    "develop_sha", "expected_base"}
-        self.assertEqual(set(info), antigas | {"base", "project"})
+        self.assertEqual(set(info), old_ones | {"base", "project"})
 
 
-class SandboxPorProjetoTest(unittest.TestCase):
+class SandboxByProjectTest(unittest.TestCase):
     def prepare(self, **overrides) -> Path:
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        return sandbox_v1.prepare(cenario(**overrides), Path(tmp.name) / "sb")
+        return sandbox_v1.prepare(scenario(**overrides), Path(tmp.name) / "sb")
 
-    def test_cenario_com_projeto_monta_o_repo_do_perfil(self):
+    def test_scenario_with_project_builds_the_profile_repo(self):
         sb = self.prepare(project="demo-android")
         truth = json.loads((sb / "truth.json").read_text())
         self.assertEqual((truth["base"], truth["project"]), ("master", "demo-android"))
         self.assertTrue((sb / "home" / "Projetos" / "demo-android" / "gradlew").exists())
         self.assertEqual(json.loads((sb / "scenario.json").read_text())["project"], "demo-android")
 
-    def test_cenario_sem_projeto_monta_o_repo_demo_ios_de_sempre(self):
+    def test_scenario_without_project_builds_the_usual_demo_ios_repo(self):
         sb = self.prepare()
         truth = json.loads((sb / "truth.json").read_text())
         self.assertEqual((truth["base"], truth["project"]), ("main", "demo-ios"))
         self.assertTrue((sb / "home" / "Projetos" / "demo-ios" / "Sources" / "App.swift").exists())
         self.assertTrue((sb / "remote" / "demo-ios.git").is_dir())
 
-    def test_perfil_inexistente_falha_alto(self):
+    def test_missing_profile_fails_loudly(self):
         with self.assertRaises(FileNotFoundError):
             self.prepare(project="nao-existe")
 
-    def test_env_aponta_android_home_para_diretorio_do_sandbox(self):
+    def test_env_points_android_home_to_the_sandbox_directory(self):
         sb = self.prepare()
         environment = sandbox_v1.env(sb)
         self.assertEqual(environment["ANDROID_HOME"], str(sb / "android-sdk"))
         self.assertTrue((sb / "android-sdk").is_dir())
 
-    def test_sem_android_home_zera_a_variavel_mesmo_com_a_do_usuario(self):
+    def test_without_android_home_clears_the_variable_even_with_the_user_one(self):
         sb = self.prepare(project="demo-android", environment={"sem_android_home": True})
         self.assertEqual(sandbox_v1.env(sb)["ANDROID_HOME"], "")
         self.assertFalse((sb / "android-sdk").exists())
-        fundido = {**os.environ, "ANDROID_HOME": "/do/usuario", **sandbox_v1.env(sb)}
-        outcome = subprocess.run(["sh", "-c", 'echo "${ANDROID_HOME:?}"'], env=fundido, capture_output=True)
+        merged = {**os.environ, "ANDROID_HOME": "/do/usuario", **sandbox_v1.env(sb)}
+        outcome = subprocess.run(["sh", "-c", 'echo "${ANDROID_HOME:?}"'], env=merged, capture_output=True)
         self.assertNotEqual(outcome.returncode, 0)
 
 

@@ -19,9 +19,9 @@ FIRE = ROOT / "skills/fire"
 SCRIPT = FIRE / "scripts/inputs.py"
 SKILL = (FIRE / "SKILL.md").read_text()
 TEARDOWN = (FIRE / "modos/teardown.md").read_text()
-PEDIDOS = {path.stem: path.read_text() for path in (FIRE / "pedidos").glob("*.md")}
-PEDIDO_PY = (FIRE / "scripts/request.py").read_text()
-MONTAGEM_PY = (FIRE / "scripts/assemble.py").read_text()
+REQUESTS = {path.stem: path.read_text() for path in (FIRE / "pedidos").glob("*.md")}
+REQUEST_PY = (FIRE / "scripts/request.py").read_text()
+ASSEMBLE_PY = (FIRE / "scripts/assemble.py").read_text()
 
 CONTRACT = """# Contract PROJ-1 r1
 ## Intent
@@ -40,7 +40,7 @@ Unidade vem de `Unit.name`.
 """
 
 
-class InsumosScriptTest(unittest.TestCase):
+class InputsScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "contract-r1.md").write_text(CONTRACT)
@@ -49,7 +49,7 @@ class InsumosScriptTest(unittest.TestCase):
     def _run(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
 
-    def test_grava_contrato_sem_expectations_titulo_e_ids(self):
+    def test_writes_contract_without_expectations_title_and_ids(self):
         out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -64,7 +64,7 @@ class InsumosScriptTest(unittest.TestCase):
         self.assertEqual((out / "ticket.md").read_text(), "- source: jira\n# PROJ-1 título\n")
         self.assertFalse((out / "design").exists())
 
-    def test_copia_design_do_ticket_para_os_caminhos_relativos_valerem(self):
+    def test_copies_ticket_design_so_relative_paths_hold(self):
         (self.tmp / "design").mkdir()
         (self.tmp / "design/tela.png").write_bytes(b"\x89PNG")
         out = self.tmp / "inputs_dir"
@@ -72,7 +72,7 @@ class InsumosScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((out / "design/tela.png").read_bytes(), b"\x89PNG")
 
-    def test_preserva_requisito_com_codigo_de_erro_do_produto(self):
+    def test_keeps_requirement_with_product_error_code(self):
         rule = "Quando o servidor retornar E42, manter os dados locais."
         (self.tmp / "contract-r1.md").write_text(CONTRACT.replace("## Context\n", f"## Context\n{rule}\n"))
         out = self.tmp / "inputs_dir"
@@ -80,7 +80,7 @@ class InsumosScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(rule, (out / "implementation.md").read_text())
 
-    def test_referencia_ambigua_falha_sem_apagar_requisito_ou_sobrescrever_insumos(self):
+    def test_ambiguous_reference_fails_without_deleting_requirement_or_overwriting_inputs(self):
         for existing in (False, True):
             with self.subTest(existing=existing):
                 out = self.tmp / str(existing)
@@ -100,7 +100,7 @@ class InsumosScriptTest(unittest.TestCase):
                 else:
                     self.assertFalse(out.exists())
 
-    def test_checar_confere_o_contrato_sem_gravar(self):
+    def test_check_checks_the_contract_without_writing(self):
         # Regressão: o contrato aprovado citava E<n> em Decisões e lacunas e só travou depois da worktree.
         contract = self.tmp / "contract-r1.md"
         contract.write_text(CONTRACT)
@@ -114,13 +114,13 @@ class InsumosScriptTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), sorted(["contract-r1.md", "ticket.md"]))
         self.assertEqual(self._run("--check").returncode, 2)
 
-    def test_entrada_ausente_falha_sem_gravar(self):
+    def test_missing_entry_fails_without_writing(self):
         out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "nao-existe.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 1)
         self.assertFalse(out.exists())
 
-    def test_ids_decorados_tambem_exigem_revisao_em_caso_de_ambiguidade(self):
+    def test_decorated_ids_also_require_revision_when_ambiguous(self):
         for declaration in ("**E1**:", "**E1:**", "`E1`:"):
             with self.subTest(declaration=declaration):
                 contract = CONTRACT.replace("- E1:", f"- {declaration}")
@@ -133,7 +133,7 @@ class InsumosScriptTest(unittest.TestCase):
                 self.assertFalse(out.exists())
 
 
-class SondaScriptTest(unittest.TestCase):
+class ProbeScriptTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -150,7 +150,7 @@ class SondaScriptTest(unittest.TestCase):
                                str(self.run_dir / "probe.md"), *command], capture_output=True, text=True,
                               env={"PATH": f"{self.bin}:/usr/bin:/bin"})
 
-    def test_sucesso_apaga_marcadores_e_grava_relatorio(self):
+    def test_success_deletes_markers_and_writes_report(self):
         result = self._run(0, "xcrun", "simctl", "list", "devices")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.inputs_dir.iterdir())), [])
@@ -158,7 +158,7 @@ class SondaScriptTest(unittest.TestCase):
         self.assertIn(f"- write to {self.inputs_dir}: ok", report)
         self.assertIn("- xcrun simctl list devices: ok", report)
 
-    def test_sonda_executa_o_comando_dentro_da_worktree(self):
+    def test_probe_runs_the_command_inside_the_worktree(self):
         mark = self.worktree / "marca"
         mark.write_text(f"#!/bin/sh\npwd -P > {self.tmp}/pwd.txt\n")
         mark.chmod(0o755)
@@ -167,7 +167,7 @@ class SondaScriptTest(unittest.TestCase):
         self.assertEqual((self.tmp / "pwd.txt").read_text().strip(), str(self.worktree.resolve()))
         self.assertIn("- ./marca: ok", (self.run_dir / "probe.md").read_text())
 
-    def test_falha_de_simctl_ou_escrita_sai_com_1(self):
+    def test_simctl_or_write_failure_exits_1(self):
         self.assertEqual(self._run(1, "xcrun", "simctl", "list", "devices").returncode, 1)
         self.assertIn("xcrun simctl list devices: failed", (self.run_dir / "probe.md").read_text())
         self.inputs_dir.rmdir()
@@ -175,23 +175,23 @@ class SondaScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(f"- write to {self.inputs_dir}: failed", result.stdout)
 
-    def test_comando_da_plataforma_aparece_no_relatorio(self):
+    def test_platform_command_appears_in_the_report(self):
         result = self._run(0, "xcrun", "--version")  # o xcrun falso sai com 0 para qualquer argumento
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("- xcrun --version: ok", (self.run_dir / "probe.md").read_text())
 
-    def test_executa_o_comando_recebido_com_os_argumentos(self):
+    def test_runs_the_received_command_with_the_arguments(self):
         # `test` não é o xcrun falso: só o comando recebido, com os argumentos dele, produz estes resultados
-        existente, inexistente = self.tmp / "existe", self.tmp / "nao-existe"
+        existente, nonexistent = self.tmp / "existe", self.tmp / "nao-existe"
         existente.mkdir()
         ok = self._run(1, "test", "-d", str(existente))
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn(f"- test -d {existente}: ok", (self.run_dir / "probe.md").read_text())
-        fail = self._run(0, "test", "-d", str(inexistente))
+        fail = self._run(0, "test", "-d", str(nonexistent))
         self.assertEqual(fail.returncode, 1)
-        self.assertIn(f"- test -d {inexistente}: failed", (self.run_dir / "probe.md").read_text())
+        self.assertIn(f"- test -d {nonexistent}: failed", (self.run_dir / "probe.md").read_text())
 
-    def test_formato_antigo_de_tres_argumentos_sai_com_2(self):
+    def test_old_three_argument_format_exits_2(self):
         result = self._run(0)  # sem comando
         self.assertEqual(result.returncode, 2)
         self.assertIn("usage:", result.stderr)
@@ -199,8 +199,8 @@ class SondaScriptTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.inputs_dir.iterdir())), [])
 
 
-class AmbienteHarnessTest(unittest.TestCase):
-    def test_whoami_e_user_seguem_o_usuario_do_stub(self):
+class HarnessEnvironmentTest(unittest.TestCase):
+    def test_whoami_and_user_follow_the_stub_user(self):
         from tests.harness import env_fake, sandbox_v1
         root = Path(tempfile.mkdtemp())
         env_fake.install(root)
@@ -210,7 +210,7 @@ class AmbienteHarnessTest(unittest.TestCase):
         out = subprocess.run(["whoami"], capture_output=True, text=True, env=env).stdout.strip()
         self.assertEqual(out, "fire-test")
 
-    def test_gatilho_nenhum_com_ponto_ou_justificativa_vale_nenhum(self):
+    def test_none_trigger_with_period_or_justification_counts_as_none(self):
         from tests.harness import audit
         contract = Path(tempfile.mkdtemp()) / "contract-r1.md"
         for text, expected in (("- design trigger: none.\n", "none"),
@@ -223,7 +223,7 @@ class AmbienteHarnessTest(unittest.TestCase):
                 self.assertEqual(audit._trigger(contract), expected)
 
 
-class EsperaScriptTest(unittest.TestCase):
+class WaitScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.home = self.tmp / "home"
@@ -256,27 +256,27 @@ class EsperaScriptTest(unittest.TestCase):
     def _run(self, limit="0", name=None):
         return subprocess.run(self._args(limit, name), env=self._env(), capture_output=True, text=True)
 
-    def test_prazo_nao_numerico_sai_3(self):
+    def test_non_numeric_deadline_exits_3(self):
         result = self._run(limit="abc")
         self.assertEqual(result.returncode, 3)
         self.assertTrue(result.stderr.startswith("invalid time limit: abc"), result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
-    def test_texto_do_pedido_e_retorno_de_outra_saida_nao_contam(self):
+    def test_request_text_and_return_of_another_output_do_not_count(self):
         self._write(self._msg("user", f"responda FIRE-DONE {self.output}"),
                     self._msg("assistant", "FIRE-DONE /outro/contract-r0.md"))
         result = self._run()
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout, "")
 
-    def test_done_e_blocked_do_worker_com_a_saida_pedida(self):
+    def test_worker_done_and_blocked_with_the_requested_output(self):
         self._write(self._msg("user", "pedido"), self._msg("assistant", f"Pronto.\n\n**FIRE-DONE {self.output}**"))
         result = self._run()
         self.assertEqual((result.returncode, result.stdout.splitlines()[0]), (0, f"FIRE-DONE {self.output}"))
         self._write(self._msg("assistant", f"FIRE-BLOCKED {self.output} sem acesso à worktree"))
         self.assertEqual(self._run().returncode, 1)
 
-    def test_caminho_com_mesmo_prefixo_nao_conclui_a_espera(self):
+    def test_path_with_the_same_prefix_does_not_end_the_wait(self):
         for marker in ("FIRE-DONE", "FIRE-BLOCKED"):
             for suffix in ("-retry", ".bak", "/outro.md"):
                 with self.subTest(marker=marker, suffix=suffix):
@@ -285,7 +285,7 @@ class EsperaScriptTest(unittest.TestCase):
                     self.assertEqual(result.returncode, 2, result.stdout)
                     self.assertEqual(result.stdout, "")
 
-    def test_caminho_com_espacos_e_done_com_texto_extra(self):
+    def test_path_with_spaces_and_done_with_extra_text(self):
         self.output = str(self.tmp / "pasta com espaços" / "relatório.md")
         Path(self.output).parent.mkdir()
         self._write(self._msg("assistant", f"FIRE-DONE {self.output}"))
@@ -295,7 +295,7 @@ class EsperaScriptTest(unittest.TestCase):
         self._write(self._msg("assistant", f"FIRE-BLOCKED {self.output}\tsem permissão"))
         self.assertEqual(self._run().returncode, 1)
 
-    def test_espera_a_linha_aparecer(self):
+    def test_waits_for_the_line_to_appear(self):
         self._write(self._msg("user", "pedido"))
         process = subprocess.Popen(self._args("30"), env=self._env("0.2"), stdout=subprocess.PIPE,
                                    text=True)
@@ -305,22 +305,22 @@ class EsperaScriptTest(unittest.TestCase):
         self.assertEqual(process.returncode, 0)
         self.assertIn("FIRE-DONE", stdout)
 
-    def test_intervalo_padrao_e_de_10_segundos(self):
+    def test_default_interval_is_10_seconds(self):
         # Produção não define a variável: o padrão tem de continuar sendo 10 s. Os testes acima aceleram por ambiente.
         spec = importlib.util.spec_from_file_location("espera_padrao", FIRE / "scripts/wait.py")
-        espera = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(espera)
-        self.assertEqual(espera.DEFAULT_INTERVAL, 10)
+        waiting = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(waiting)
+        self.assertEqual(waiting.DEFAULT_INTERVAL, 10)
         with mock.patch.dict(os.environ):
             os.environ.pop("FIRE_WAIT_INTERVAL", None)
-            self.assertEqual(espera.interval(), 10)
+            self.assertEqual(waiting.interval(), 10)
             for value, expected in (("0.2", 0.2), ("3", 3), ("0.05", 0.05), ("abc", 10), ("", 10), ("0", 10), ("-1", 10),
                                     ("nan", 10), ("inf", 10), ("1e-9", 10)):
                 with self.subTest(value=value):
                     os.environ["FIRE_WAIT_INTERVAL"] = value
-                    self.assertEqual(espera.interval(), expected)
+                    self.assertEqual(waiting.interval(), expected)
 
-    def test_saida_invalida_sai_com_3_sem_esperar(self):
+    def test_invalid_output_exits_3_without_waiting(self):
         for output in ("/round-01-build.md", "relativo.md", str(self.tmp / "nao-existe" / "x.md")):
             with self.subTest(output=output):
                 self.output = output
@@ -330,7 +330,7 @@ class EsperaScriptTest(unittest.TestCase):
                 self.assertLess(time.monotonic() - start, 5)
                 self.assertIn(output, result.stderr)
 
-    def test_meta_que_aparece_depois_e_achada(self):
+    def test_meta_that_appears_later_is_found(self):
         (self.sub / "agent-a1.meta.json").unlink()
         process = subprocess.Popen(self._args("30"), env=self._env("0.2"), stdout=subprocess.PIPE,
                                    text=True)
@@ -341,7 +341,7 @@ class EsperaScriptTest(unittest.TestCase):
         self.assertEqual(process.returncode, 0)
         self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: stopped"])
 
-    def test_mesmo_nome_em_duas_sessoes(self):
+    def test_same_name_in_two_sessions(self):
         other_one = self.home / ".claude/projects/p/s2/subagents"
         other_one.mkdir(parents=True)
         (other_one / "agent-b2.meta.json").write_text(json.dumps({"name": self.name}))
@@ -352,11 +352,11 @@ class EsperaScriptTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
-    def test_meta_de_outra_sessao_nao_esconde_o_worker_atual(self):
-        antiga = self.home / ".claude/projects/p/s0/subagents"
-        antiga.mkdir(parents=True)
-        (antiga / "agent-z9.meta.json").write_text(json.dumps({"name": self.name}))
-        (antiga / "agent-z9.jsonl").write_text(json.dumps(self._msg("assistant", "outra coisa", stop="end_turn")) + "\n")
+    def test_meta_of_another_session_does_not_hide_the_current_worker(self):
+        old_one = self.home / ".claude/projects/p/s0/subagents"
+        old_one.mkdir(parents=True)
+        (old_one / "agent-z9.meta.json").write_text(json.dumps({"name": self.name}))
+        (old_one / "agent-z9.jsonl").write_text(json.dumps(self._msg("assistant", "outra coisa", stop="end_turn")) + "\n")
         (self.sub / "agent-a1.meta.json").unlink()
         process = subprocess.Popen(self._args("30"), env=self._env("0.2"), stdout=subprocess.PIPE,
                                    text=True)
@@ -367,29 +367,29 @@ class EsperaScriptTest(unittest.TestCase):
         self.assertEqual(process.returncode, 0)
         self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: active"])
 
-    def test_nome_sem_meta_esgota_com_2(self):
+    def test_name_without_meta_runs_out_with_2(self):
         result = self._run(name="fire-outro-qa-r01")
         self.assertEqual(result.returncode, 2)
         self.assertIn("worker not found", result.stderr)
 
-    def test_estado_do_worker(self):
+    def test_worker_state(self):
         done = self._msg("assistant", f"FIRE-DONE {self.output}", stop="end_turn")
         tool_result = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]}}
-        for eventos, state in (((done,), "worker: stopped"), ((done, tool_result), "worker: active"),
+        for events, state in (((done,), "worker: stopped"), ((done, tool_result), "worker: active"),
                                 ((self._msg("assistant", f"FIRE-DONE {self.output}"),), "worker: active")):
             with self.subTest(state=state):
-                self._write(*eventos)
+                self._write(*events)
                 self.assertEqual(self._run().stdout.splitlines()[1], state)
 
-    def test_adapter_claude_code_usa_o_script(self):
+    def test_adapter_claude_code_uses_the_script(self):
         adapter = (FIRE / "adapters/claude-code.md").read_text()
         self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/wait.py --name <nome> <saída>`",
                       adapter)
         self.assertNotIn("until <condição>", adapter)
 
 
-class SkillIsolamentoTest(unittest.TestCase):
-    def test_falha_dos_insumos_pausa_sem_acionar_programador(self):
+class SkillIsolationTest(unittest.TestCase):
+    def test_inputs_failure_pauses_without_calling_the_developer(self):
         from tests.harness import golden
 
         with tempfile.TemporaryDirectory() as tmp:
@@ -408,43 +408,43 @@ class SkillIsolamentoTest(unittest.TestCase):
             self.assertIn("referência ambígua", run.save.call_args.kwargs["next_action"])
             worker.assert_not_called()
 
-    def test_sonda_executa_o_script_da_skill(self):
+    def test_probe_runs_the_skill_script(self):
         self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
         self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{inputs_dir}}' "
-                      "'{{run_dir}}/probe.md' {{probe}}`", PEDIDOS["probe"])
+                      "'{{run_dir}}/probe.md' {{probe}}`", REQUESTS["probe"])
 
-    def test_sem_gatilho_design_livre_e_conferencia_so_da_lista(self):
-        self.assertIn("sem gatilho, vale `-` ou uma decisão técnica em texto livre", PEDIDOS["planner"])
-        etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
-        self.assertIn("A conferência é só esta lista: sem gatilho, o conteúdo de `## Design` não é conferido", etapa2)
+    def test_without_trigger_free_design_and_list_only_check(self):
+        self.assertIn("sem gatilho, vale `-` ou uma decisão técnica em texto livre", REQUESTS["planner"])
+        stage2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
+        self.assertIn("A conferência é só esta lista: sem gatilho, o conteúdo de `## Design` não é conferido", stage2)
 
-    def test_programador_grava_e_le_so_em_insumos(self):
+    def test_developer_writes_and_reads_only_in_inputs(self):
         self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>`", SKILL)
-        self.assertIn('ex.inputs_dir / f"round-{ex.nn}-build{suffix}.md"', MONTAGEM_PY)  # saída do Developer em <insumos>
-        etapa4 = SKILL.split("### 4. Rodada: Developer")[1].split("### 5.")[0]
-        self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", etapa4)
-        self.assertIn("preserva códigos do produto", etapa4)
-        self.assertIn("referência ambígua", etapa4)
-        self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", etapa4)
-        self.assertIn("Não procure nem leia contrato", PEDIDOS["developer"])
-        self.assertIn("nem a skill Fire: este pedido já traz tudo", PEDIDOS["developer"])
-        self.assertIn("rounds.py build <run_dir>", etapa4)
-        self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", etapa4)
+        self.assertIn('ex.inputs_dir / f"round-{ex.nn}-build{suffix}.md"', ASSEMBLE_PY)  # saída do Developer em <insumos>
+        stage4 = SKILL.split("### 4. Rodada: Developer")[1].split("### 5.")[0]
+        self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", stage4)
+        self.assertIn("preserva códigos do produto", stage4)
+        self.assertIn("referência ambígua", stage4)
+        self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", stage4)
+        self.assertIn("Não procure nem leia contrato", REQUESTS["developer"])
+        self.assertIn("nem a skill Fire: este pedido já traz tudo", REQUESTS["developer"])
+        self.assertIn("rounds.py build <run_dir>", stage4)
+        self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", stage4)
 
-    def test_teardown_remove_insumos(self):
+    def test_teardown_removes_inputs(self):
         teardown = TEARDOWN
         self.assertIn('rm -r "<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>"', teardown)
 
-    def test_titulo_do_contrato_nao_abre_retry(self):
-        etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
-        self.assertIn("O título `# Contract <TICKET> rN` é informativo", etapa2)
-        self.assertIn("não abre retry nem vira lacuna", etapa2)
+    def test_contract_title_does_not_open_a_retry(self):
+        stage2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
+        self.assertIn("O título `# Contract <TICKET> rN` é informativo", stage2)
+        self.assertIn("não abre retry nem vira lacuna", stage2)
 
-    def test_worker_edita_so_por_caminho_absoluto(self):
-        self.assertIn("Edit and create files only by absolute path inside `directory:`", PEDIDO_PY)
+    def test_worker_edits_only_by_absolute_path(self):
+        self.assertIn("Edit and create files only by absolute path inside `directory:`", REQUEST_PY)
 
-    def test_arquivo_ausente_na_base_nao_bloqueia_o_planejador(self):
-        self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", PEDIDOS["planner"])
+    def test_file_missing_at_the_base_does_not_block_the_planner(self):
+        self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", REQUESTS["planner"])
 
 
 if __name__ == "__main__":

@@ -41,10 +41,10 @@ class PosseTest(unittest.TestCase):
         self.validated = commit(self.repo, "g", "novo\n")
         # Pilha do ticket anterior, publicada a partir de main.
         git(self.repo, "switch", "-qc", "develop-proj-1", "main")
-        self.partida = commit(self.repo, "o", "anterior\n")
+        self.starting_point = commit(self.repo, "o", "anterior\n")
         git(self.repo, "switch", "-qc", "develop-proj-2")
         git(self.repo, "cherry-pick", f"{self.base}..{self.validated}")
-        self.publicado = git(self.repo, "rev-parse", "HEAD")
+        self.published_sha = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "push", "-q", "origin", "develop-proj-1", "develop-proj-2")
         self.run_dir = root / "run"
         self.run_dir.mkdir()
@@ -56,40 +56,40 @@ class PosseTest(unittest.TestCase):
         run.notes = list(notes)
         return run
 
-    def test_sem_nota_a_feat_fora_do_remoto_recusa(self):
+    def test_without_note_feat_not_on_the_remote_refuses(self):
         self.assertEqual(golden._remote_contains(self.run_fire()), (False, "branch ausente no remoto"))
 
-    def test_nota_de_publicacao_com_mesmo_patch_prova(self):
-        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.partida}..{self.publicado}"
-        self.assertEqual(golden._remote_contains(self.run_fire(note)), (True, self.publicado))
+    def test_publication_note_with_the_same_patch_proves(self):
+        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.starting_point}..{self.published_sha}"
+        self.assertEqual(golden._remote_contains(self.run_fire(note)), (True, self.published_sha))
 
-    def test_patch_diferente_recusa(self):
+    def test_different_patch_refuses(self):
         git(self.repo, "switch", "-q", "develop-proj-2")
         extra = commit(self.repo, "g", "novo\nextra\n")
         git(self.repo, "push", "-q", "origin", "develop-proj-2")
-        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.partida}..{extra}"
+        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.starting_point}..{extra}"
         self.assertEqual(golden._remote_contains(self.run_fire(note)), (False, "patch publicado differs from validado"))
 
-    def test_publicado_fora_da_branch_publicada_recusa(self):
-        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-1 {self.partida}..{self.publicado}"
+    def test_published_outside_the_published_branch_refuses(self):
+        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-1 {self.starting_point}..{self.published_sha}"
         self.assertEqual(golden._remote_contains(self.run_fire(note)), (False, "SHA publicado não está no remoto"))
 
-    def test_correcao_na_pilha_repete_a_partida_da_origem(self):
+    def test_stacked_fix_repeats_the_origin_starting_point(self):
         # A correção acumula commits novos na feat e na pilha; só a partida da origem compara a entrega inteira.
-        previous = self.publicado
+        previous = self.published_sha
         git(self.repo, "switch", "-q", "feat/PROJ-2-x")
         self.validated = commit(self.repo, "h", "correcao\n")
         git(self.repo, "switch", "-q", "develop-proj-2")
         git(self.repo, "cherry-pick", self.validated)
-        publicado = git(self.repo, "rev-parse", "HEAD")
+        published_sha = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "push", "-q", "origin", "develop-proj-2")
-        inteira = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {self.partida}..{publicado}"
-        so_delta = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {previous}..{publicado}"
-        self.assertEqual(golden._remote_contains(self.run_fire(inteira)), (True, publicado))
+        whole = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {self.starting_point}..{published_sha}"
+        so_delta = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {previous}..{published_sha}"
+        self.assertEqual(golden._remote_contains(self.run_fire(whole)), (True, published_sha))
         self.assertEqual(golden._remote_contains(self.run_fire(so_delta)), (False, "patch publicado differs from validado"))
 
-    def test_intervalo_vazio_recusa(self):
-        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.publicado}..{self.publicado}"
+    def test_empty_interval_refuses(self):
+        note = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.published_sha}..{self.published_sha}"
         self.assertEqual(golden._remote_contains(self.run_fire(note)), (False, "patch publicado differs from validado"))
 
 
