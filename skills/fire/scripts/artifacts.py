@@ -15,6 +15,7 @@ from pathlib import Path
 
 DERIVED_DATA: Path | None = None  # None: ~/Library/Developer/Xcode/DerivedData, read at call time
 XCRUN = "xcrun"
+CLOCK_SLACK = 0.05  # seconds: a new file may be stamped a few ms before `time.time()` (kernel tick, on Linux)
 DERIVEDDATA = re.compile(r"^- deriveddata: `?WorkspacePath=(.+?)`?\s*$", re.M)
 
 
@@ -42,7 +43,7 @@ def _xcresults(workspace: str, start: float) -> list[Path]:
                 mtime = xcresult.stat().st_mtime
             except OSError:
                 continue
-            if mtime >= start:
+            if mtime >= start - CLOCK_SLACK:
                 findings.append((mtime, xcresult))
     return [path for _, path in sorted(findings)]
 

@@ -978,6 +978,11 @@ class ArtifactsTest(unittest.TestCase):
         self.xcresult(_derived(self.root, "owner", self.workspace), "a.xcresult", self.START - 1)
         self.assertEqual(self.copy_artifacts(), "artifacts: none")
 
+    def test_xcresult_stamped_just_before_the_start_is_copied(self):
+        """The file system clock may run a few ms behind `time.time()` (kernel tick, on Linux)."""
+        self.xcresult(_derived(self.root, "owner", self.workspace), "a.xcresult", self.START - 0.01)
+        self.assertEqual(self.copy_artifacts(), f"artifacts: {self.evidence / 'r01-gate-xcresult-1.json'}")
+
     def test_unreadable_info_plist_is_ignored(self):
         (self.root / "junk").mkdir(parents=True)
         (self.root / "junk" / "info.plist").write_bytes(b"\x00nao e plist")
