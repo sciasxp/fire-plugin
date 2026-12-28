@@ -36,11 +36,11 @@ def read(p: Path) -> list[dict]:
 
 
 def run_phase(sb: Path) -> str | None:
-    """`fase` do run.md da execução mais recente do sandbox, ignorando a execução antiga plantada."""
+    """`phase` do run.md da execução mais recente do sandbox, ignorando a execução antiga plantada."""
     runs = sorted((p for p in (sb / "home" / "fire-out").glob("*/*/run.md") if p.parent.name != "20261001T000000Z"),
                   key=lambda p: p.parent.name)
     try:
-        m = re.search(r"^- fase:[ \t]*(\S+)", runs[-1].read_text(), re.M) if runs else None
+        m = re.search(r"^- phase:[ \t]*(\S+)", runs[-1].read_text(), re.M) if runs else None
     except (OSError, ValueError):
         return None
     return m.group(1) if m else None

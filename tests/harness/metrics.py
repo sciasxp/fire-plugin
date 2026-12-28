@@ -29,13 +29,13 @@ def compute(results: list[dict]) -> dict:
                 operation = event.get("operation")
                 if operation == "human_gate":
                     totals["gates"] += 1
-                elif operation == "recrutar":
+                elif operation == "recruit":
                     totals["recruits"] += 1
-                elif operation == "pedir":
+                elif operation == "request":
                     totals["asks"] += 1
-                elif operation == "verificar":
+                elif operation == "verify":
                     totals["checks"] += 1
-                elif operation == "dispensar":
+                elif operation == "dismiss":
                     totals["dismissals"] += 1
                 elif operation in ("push", "create_merge_request", "addOrEditJiraIssueComment",
                                    "transitionJiraIssue"):

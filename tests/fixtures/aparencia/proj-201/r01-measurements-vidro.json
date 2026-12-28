@@ -1,0 +1,128 @@
+{
+ "format": "fire-measurements/1",
+ "commit": "775d61b151ee3ec67252783050b2de8bbc75add8",
+ "platform": "ios",
+ "variant": {
+  "mode": "vidro",
+  "system": "iOS 27.2"
+ },
+ "capture": "evidence/r01-e20-vidro-alta-ios27.png",
+ "screen": {
+  "width": 402,
+  "height": 874
+ },
+ "safe_area": {
+  "top": 62,
+  "bottom": 34,
+  "left": 0,
+  "right": 0
+ },
+ "elements": {
+  "container": {
+   "frame": [
+    8.0,
+    365.7363184079602,
+    386.0,
+    500.2636815920398
+   ],
+   "role": "container",
+   "safe_area": {
+    "top": 0,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+   }
+  },
+  "Prioridade": {
+   "frame": [
+    163.3922056384743,
+    388.78109452736317,
+    75.21558872305144,
+    18.563847429519114
+   ],
+   "role": "text",
+   "parent": "container",
+   "truncated": false
+  },
+  "Urgente": {
+   "frame": [
+    23.363184079601993,
+    422.70812603648426,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Alta": {
+   "frame": [
+    23.363184079601993,
+    474.8789386401327,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Normal": {
+   "frame": [
+    23.363184079601993,
+    527.0497512437811,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Baixa": {
+   "frame": [
+    23.363184079601993,
+    579.2205638474295,
+    355.27363184079604,
+    51.850746268656735
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Selecionar": {
+   "frame": [
+    23.363184079601993,
+    646.7545605306799,
+    355.27363184079604,
+    48.97014925373139
+   ],
+   "role": "control",
+   "parent": "container",
+   "color": [
+    12,
+    163,
+    82
+   ]
+  },
+  "Limpar Seleção": {
+   "frame": [
+    23.363184079601993,
+    711.0878938640133,
+    355.27363184079604,
+    48.97014925373128
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "check": {
+   "frame": [
+    363.3,
+    494.3,
+    12.7,
+    12.4
+   ],
+   "role": "image",
+   "parent": "Alta",
+   "color": [
+    13,
+    166,
+    84
+   ]
+  }
+ }
+}

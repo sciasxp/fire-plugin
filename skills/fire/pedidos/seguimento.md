@@ -1,12 +1,12 @@
-papel: {{papel}}
-execução: {{execucao}}
-fase: {{fase}}
-rodada: {{rodada}}
-contrato: {{contrato}}
-diretório: {{diretorio}}
-saída: {{saida}}
+role: {{role}}
+run: {{run}}
+phase: {{phase}}
+round: {{round}}
+contract: {{contract}}
+directory: {{directory}}
+output: {{output}}
 {{#commit}}commit: {{commit}}
-{{/commit}}critério: {{criterio}}
+{{/commit}}criteria: {{criteria}}
 
 {{nota}}
 

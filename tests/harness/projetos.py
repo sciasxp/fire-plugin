@@ -21,12 +21,12 @@ def _perfil_py():
 
 
 def do_cenario(root: Path) -> str:
-    """`projeto` do cenário; o campo ou o arquivo ausente valem o padrão (cenários anteriores à F5)."""
+    """`project` do cenário; o campo ou o arquivo ausente valem o padrão (cenários anteriores à F5)."""
     try:
         cenario = json.loads((root / "scenario.json").read_text())
     except FileNotFoundError:
         return PADRAO
-    return cenario.get("projeto", PADRAO)
+    return cenario.get("project", PADRAO)
 
 
 @functools.cache
@@ -44,6 +44,6 @@ def congelar(nome: str, run_dir: Path) -> None:
 
 
 def do_run(run_dir: Path) -> dict[str, str] | None:
-    """Perfil da cópia que a execução congelou em `projeto.md`, ou `None` quando não há cópia."""
-    copia = run_dir / "projeto.md"
+    """Perfil da cópia que a execução congelou em `project.md`, ou `None` quando não há cópia."""
+    copia = run_dir / "project.md"
     return _perfil_py().carregar(copia) if copia.exists() else None

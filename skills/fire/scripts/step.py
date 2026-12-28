@@ -1,37 +1,37 @@
 #!/usr/bin/env python3
 """Wrapper por etapa do Fire: junta em um comando o que o SKILL pedia em vários passos soltos.
 Uso: python3 step.py open --cwd <dir> [--name <projeto>] [--profiles <dir>]
-`open`, na etapa 1 e antes de criar `<run_dir>`: imprime `identidade: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
--rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`) ou `identidade: linux:<machine-id>:<usuário>` (de
-`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `project.py select`) e a ficha: `raízes:`
-(absolutas, padrão só para variável vazia), `repositório:`, `confiança:` (`dispensada`, com o perfil fora do
-repositório; `aprovada`; ou `pendente <hash>`, seguida de uma linha `comando: <campo>: <valor>` por comando do
-perfil), `origin:`, `permissão:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil com todos os campos; só
+`open`, na etapa 1 e antes de criar `<run_dir>`: imprime `identity: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
+-rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`) ou `identity: linux:<machine-id>:<usuário>` (de
+`/etc/machine-id`), `profile: <caminho absoluto>` (a seleção de `project.py select`) e a ficha: `roots:`
+(absolutas, padrão só para variável vazia), `plugin:` (a versão do manifesto do plugin, ou `-` sem manifesto), `repository:`, `trust:` (`waived`, com o perfil fora do
+repositório; `approved`; ou `pending <hash>`, seguida de uma linha `command: <campo>: <valor>` por comando do
+perfil), `origin:`, `permission:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil com todos os campos; só
 lê, não grava nada, e sai com 0. A identidade vem antes de qualquer consulta a perfis: se ela não está disponível, sai com 2 e imprime só
-`motivo: identidade indisponível: <detalhe>`. Sem perfil único e válido, sai com 2 e imprime em stdout `motivo:
-<texto>`, `candidatos: <a;b>`, como o `project.py select`, e uma linha `candidato: <nome> | <repositório>` por
+`reason: identidade indisponível: <detalhe>`. Sem perfil único e válido, sai com 2 e imprime em stdout `reason:
+<texto>`, `candidates: <a;b>`, como o `project.py select`, e uma linha `candidate: <nome> | <repositório>` por
 candidato (`-` se o perfil não se lê). `--profiles` tem o padrão do `project.py select`.
-`identity`, na retomada e no teardown: imprime só a linha `identidade:`; saída 2 como no `open`.
+`identity`, na retomada, na correção e no teardown: imprime só as linhas `identity:` e `plugin:`; saída 2 como no `open`.
 `worktree <run_dir>`, na etapa 3: cria a worktree a partir do SHA de `base` (ou confere a já registrada), grava
-`branch` e `worktree` em `run.md` e `ambiente.md`, cria `<insumos>` e roda o `preparo_worktree` de `projeto.md`.
-Imprime `branch:`, `worktree:`, `insumos:` e `preparo:` (`<código>` ou `-`). Saída 1: colisão de branch ou de
+`branch` e `worktree` em `run.md` e `environment.md`, cria `<insumos>` e roda o `setup` de `project.md`.
+Imprime `branch:`, `worktree:`, `inputs:` e `setup:` (`<código>` ou `-`). Saída 1: colisão de branch ou de
 worktree (`colisão: ...`), manifesto divergente (`manifesto divergente: <campo> ...`) ou preparo diferente de 0
-(`preparo: <código>` e `erro: <primeira linha>`). Saída 2: `motivo: <texto>` em stderr.
+(`setup: <código>` e `erro: <primeira linha>`). Saída 2: `reason: <texto>` em stderr.
 `build <run_dir> [--report <nome>]`, na etapa 4 (passo 3): roda `rounds.py build` (saídas 1 e 2 voltam como
 estão, sem nota) e grava a nota `build rNN: rounds.py 0`. Não roda o gate. Com a nota e o relatório já em `<run_dir>`
-(retomada, reask) não repete o `rounds.py build` (`build rNN: rounds.py 0 (já registrado)`). Saída 2, `motivo:
+(retomada, reask) não repete o `rounds.py build` (`build rNN: rounds.py 0 (já registrado)`). Saída 2, `reason:
 <texto>` em stderr: `HEAD` diferente do `commit` que o build aceitou.
-`gate <run_dir> [--rerun] [--fix]`, só na revisão (`modos/revisao.md`): com `fase: revisao`, o `HEAD` igual ao
-`último commit validado` e a worktree limpa, roda o gate do Orquestrador (`rodada.comando_do_gate`) na worktree, com a
-evidência em `evidence/rNN-gate-orquestrador.txt` e a nota `gate rNN: <código>`. Antes, apaga os `rNN-gate-*` de um
-gate anterior (menos o log); depois, copia os artefatos (`artefatos.copiar`, linha `artefatos:`). Imprime `gate rNN:
-<código>` e `evidência: <caminho>`; sai 0 com qualquer código do gate. Com evidência do `HEAD` atual e do comando, mais
+`gate <run_dir> [--rerun] [--fix]`, só na revisão (`modos/revisao.md`): com `phase: review`, o `HEAD` igual ao
+`last validated commit` e a worktree limpa, roda o gate do Orchestrator (`rodada.comando_do_gate`) na worktree, com a
+evidência em `evidence/rNN-gate-orchestrator.txt` e a nota `gate rNN: <código>`. Antes, apaga os `rNN-gate-*` de um
+gate anterior (menos o log); depois, copia os artefatos (`artefatos.copiar`, linha `artifacts:`). Imprime `gate rNN:
+<código>` e `evidence: <caminho>`; sai 0 com qualquer código do gate. Com evidência do `HEAD` atual e do comando, mais
 a nota, não repete o gate (`gate rNN: <código> (já registrado)`), salvo com `--rerun` (falha de ambiente).
-`--fix`, depois de uma correção rápida: copia `gate-rNN-correcao-*.md` de `<insumos>` para `<run_dir>`; o `HEAD` é um commit novo que descende do `último commit validado`; com o
-gate em 0, grava a nota `correção rápida rNN: <anterior>..<HEAD>` e troca o `último commit validado`. Saída 2, `motivo:
+`--fix`, depois de uma correção rápida: copia `gate-rNN-fix-*.md` de `<insumos>` para `<run_dir>`; o `HEAD` é um commit novo que descende do `last validated commit`; com o
+gate em 0, grava a nota `quick fix rNN: <anterior>..<HEAD>` e troca o `last validated commit`. Saída 2, `reason:
 <texto>` em stderr: pré-condição não atendida (sem gate) ou worktree alterada pelo gate (nota gravada); nunca saída 1.
-Saída: uma linha `chave: valor` por resultado, em stdout. Erro de uso (do argparse) e de I/O vão para stderr, sem
-linha `motivo:` em stdout: é a linha `motivo:` que separa, na saída 2, a identidade e o perfil indefinidos do erro de
+Saída: uma linha `key: valor` por resultado, em stdout. Erro de uso (do argparse) e de I/O vão para stderr, sem
+linha `reason:` em stdout: é a linha `reason:` que separa, na saída 2, a identidade e o perfil indefinidos do erro de
 uso. Sai com 0 (ok), 1 (problema) ou 2 (uso errado, identidade ou perfil indisponível, erro de I/O)."""
 from __future__ import annotations
 import argparse
@@ -52,11 +52,12 @@ import project  # noqa: E402
 import record  # noqa: E402
 import rounds  # noqa: E402
 
+MANIFESTO = Path(__file__).resolve().parents[3] / ".claude-plugin" / "plugin.json"
 PLATAFORMA_UUID = re.compile(r'"IOPlatformUUID"\s*=\s*"([^"]+)"')
 
 
 class Indisponivel(Exception):
-    """Dado da máquina que o `step.py` não conseguiu obter; `motivo` é uma linha só."""
+    """Dado da máquina que o `step.py` não conseguiu obter; `reason` é uma linha só."""
     def __init__(self, motivo: str):
         super().__init__(motivo)
         self.motivo = motivo
@@ -103,20 +104,29 @@ RAIZES_PADRAO = (("FIRE_OUT", "~/.fire-out"), ("FIRE_WORKTREE_ROOT", "~/.fire-wo
 
 
 def raizes(ambiente=None) -> str:
-    """Linha `raízes:` pronta para `## Notas`: cada raiz absoluta, com o padrão só para a variável vazia."""
+    """Linha `roots:` pronta para `## Notes`: cada raiz absoluta, com o padrão só para a variável vazia."""
     ambiente = os.environ if ambiente is None else ambiente
     partes = [f"{nome}={Path(ambiente.get(nome) or padrao).expanduser().resolve()}" for nome, padrao in RAIZES_PADRAO]
-    return "raízes: " + " ".join(partes)
+    return "roots: " + " ".join(partes)
+
+
+def plugin() -> str:
+    """Linha `plugin:` para `run.md`: a versão do manifesto; `-` quando a skill roda fora do plugin."""
+    try:
+        versao = json.loads(MANIFESTO.read_text(encoding="utf-8")).get("version")
+    except (OSError, ValueError):
+        versao = None
+    return f"plugin: {versao or '-'}"
 
 
 def confianca(caminho: Path, dados: dict[str, str]) -> list[str]:
-    """Linha `confiança:` e, com a aprovação pendente, os comandos que o humano precisa ver."""
+    """Linha `trust:` e, com a aprovação pendente, os comandos que o humano precisa ver."""
     if not project.do_repositorio(caminho):
-        return ["confiança: dispensada (perfil fora do repositório)"]
+        return ["trust: waived (perfil fora do repositório)"]
     if project.aprovado(caminho, dados):
-        return ["confiança: aprovada"]
-    return [f"confiança: pendente {project.impressao(dados)}",
-            *(f"comando: {campo}: {valor}" for campo, valor in project.comandos(dados).items())]
+        return ["trust: approved"]
+    return [f"trust: pending {project.impressao(dados)}",
+            *(f"command: {campo}: {valor}" for campo, valor in project.comandos(dados).items())]
 
 
 def origin(repositorio: Path) -> str:
@@ -136,7 +146,7 @@ MODOS_CONTRARIOS = ("bypassPermissions", "auto")
 
 
 def permissao(ambiente=None, ps: str | None = None, settings: Path | None = None) -> str | None:
-    """Linha `permissão: ok|contraria|não conferida (...)` para a sessão do Claude Code; `None` sem `CLAUDE_PID`."""
+    """Linha `permission: ok|contraria|não conferida (...)` para a sessão do Claude Code; `None` sem `CLAUDE_PID`."""
     ambiente = os.environ if ambiente is None else ambiente
     pid = ambiente.get("CLAUDE_PID", "").strip()
     if not pid:
@@ -144,82 +154,82 @@ def permissao(ambiente=None, ps: str | None = None, settings: Path | None = None
     try:
         feito = subprocess.run([ps or PS, "-o", "args=", "-p", pid], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.TimeoutExpired) as erro:
-        return f"permissão: não conferida (ps: {_uma_linha(str(erro))})"
+        return f"permission: not checked (ps: {_uma_linha(str(erro))})"
     if feito.returncode != 0:
-        return f"permissão: não conferida ({_uma_linha(feito.stderr or feito.stdout) or 'ps falhou'})"
+        return f"permission: not checked ({_uma_linha(feito.stderr or feito.stdout) or 'ps falhou'})"
     args = []
     for arg in feito.stdout.split():  # `--permission-mode=<modo>` vale como `--permission-mode <modo>`
         args += arg.split("=", 1) if arg.startswith("--permission-mode=") else [arg]
     if not args or os.path.basename(args[0]) != "claude":
-        return "permissão: não conferida (processo não é claude)"
+        return "permission: not checked (processo não é claude)"
     if "--dangerously-skip-permissions" in args:
-        return "permissão: contraria (--dangerously-skip-permissions)"
+        return "permission: conflicting (--dangerously-skip-permissions)"
     if "--permission-mode" in args[:-1]:
         modo = args[args.index("--permission-mode") + 1]
-        return (f"permissão: contraria (--permission-mode {modo})" if modo in MODOS_CONTRARIOS
-                else f"permissão: ok ({modo} por argumentos)")
+        return (f"permission: conflicting (--permission-mode {modo})" if modo in MODOS_CONTRARIOS
+                else f"permission: ok ({modo} por argumentos)")
     caminho = settings or Path.home() / ".claude" / "settings.json"
     try:
         modo = json.loads(caminho.read_text(encoding="utf-8")).get("permissions", {}).get("defaultMode")
     except FileNotFoundError:
         modo = None
     except (OSError, ValueError, AttributeError) as erro:
-        return f"permissão: não conferida (settings.json: {_uma_linha(str(erro))})"
+        return f"permission: not checked (settings.json: {_uma_linha(str(erro))})"
     if not modo:
-        return "permissão: ok (default por padrão)"
+        return "permission: ok (default por padrão)"
     if modo in MODOS_CONTRARIOS:
-        return f"permissão: contraria (settings.json defaultMode={modo})"
-    return f"permissão: ok ({modo} por settings.json)"
+        return f"permission: conflicting (settings.json defaultMode={modo})"
+    return f"permission: ok ({modo} por settings.json)"
 
 
 def _cli_abrir(cwd: Path, nome: str | None, perfis: Path) -> int:
     try:
         quem = identidade()
     except Indisponivel as erro:
-        print(f"motivo: identidade indisponível: {erro.motivo}")
+        print(f"reason: identidade indisponível: {erro.motivo}")
         return 2
     try:
         escolhido = project.selecionar(perfis, cwd, nome)
     except project.SelecaoIndefinida as erro:
-        print(f"motivo: {erro.motivo}")
-        print(f"candidatos: {';'.join(erro.candidatos)}")
+        print(f"reason: {erro.motivo}")
+        print(f"candidates: {';'.join(erro.candidatos)}")
         for candidato in erro.candidatos:
             print(_candidato(perfis, candidato))
         return 2
     dados = project.carregar_perfil(escolhido)
-    repositorio = Path(dados["repositório"]).expanduser()
-    linhas = [f"identidade: {quem}", f"perfil: {escolhido}", raizes(), f"repositório: {repositorio}",
+    repositorio = Path(dados["repository"]).expanduser()
+    linhas = [f"identity: {quem}", f"profile: {escolhido}", raizes(), plugin(), f"repository: {repositorio}",
               *confianca(escolhido, dados), origin(repositorio), permissao(), "--- perfil ---",
               *(f"- {campo}: {dados[campo]}" for campo in (*project.CAMPOS, *project.CAMPOS_OPCIONAIS)),
-              "## Pilha", dados["pilha"]]
+              "## Stack", dados["pilha"]]
     print("\n".join(linha for linha in linhas if linha is not None))
     return 0
 
 
 def _cli_identidade() -> int:
     try:
-        print(f"identidade: {identidade()}")
+        print(f"identity: {identidade()}\n{plugin()}")
     except Indisponivel as erro:
-        print(f"motivo: identidade indisponível: {erro.motivo}")
+        print(f"reason: identidade indisponível: {erro.motivo}")
         return 2
     return 0
 
 
 def _candidato(perfis: Path, nome: str) -> str:
-    """`candidato: <nome> | <repositório>` para o gate `projeto`; perfil ilegível sai com `-`."""
+    """`candidate: <nome> | <repositório>` para o gate `project`; perfil ilegível sai com `-`."""
     try:
         dados = project.carregar(perfis / f"{nome}.md")
     except (OSError, UnicodeDecodeError, ValueError, project.PerfilInvalido):
-        return f"candidato: {nome} | -"
-    repositorio = Path(dados.get("repositório", "-")).expanduser()
-    return f"candidato: {nome} | {repositorio}"
+        return f"candidate: {nome} | -"
+    repositorio = Path(dados.get("repository", "-")).expanduser()
+    return f"candidate: {nome} | {repositorio}"
 
 
 def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
     """Troca o valor das linhas `- campo: valor` antes do primeiro `## `; campo ausente levanta `pedido.Uso`.
-    Escrita atômica (temporário próprio no mesmo diretório e `os.replace`), sob o lock `.registro.lock` do
+    Escrita atômica (temporário próprio no mesmo diretório e `os.replace`), sob o lock `.record.lock` do
     `registro.anotar`, para as duas escritas em `run.md` não se atropelarem."""
-    with (arquivo.parent / ".registro.lock").open("a") as trava:
+    with (arquivo.parent / ".record.lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
         texto = arquivo.read_text(encoding="utf-8")
         cabecalho, separador, resto = texto.partition("\n## ")
@@ -228,7 +238,7 @@ def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
                                         cabecalho, count=1)
             if not trocas:
                 raise request.Uso(f"campo {campo!r} ausente em {arquivo}")
-        temporario = arquivo.with_name(arquivo.name + ".campos.tmp")
+        temporario = arquivo.with_name(arquivo.name + ".fields.tmp")
         with temporario.open("w", encoding="utf-8") as saida:
             saida.write(cabecalho + separador + resto)
             saida.flush()
@@ -237,9 +247,9 @@ def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
 
 
 def rodar_no_shell(comando: str, cwd: Path, saida=subprocess.PIPE, envoltorio: str = "-") -> subprocess.CompletedProcess:
-    """`/bin/sh -c <comando>` em `cwd`, sem `GIT_*` do ambiente, stdout e stderr juntos em `saida` (arquivo aberto
-    ou `subprocess.PIPE`). `stdout` do resultado é o texto, ou `None` quando `saida` é arquivo.
-    `envoltorio` é o do perfil (`rodada.envolver`)."""
+    """`/bin/sh -c <comando>` em `cwd`, sem `GIT_*` do ambiente, stdout e stderr juntos em `output` (arquivo aberto
+    ou `subprocess.PIPE`). `stdout` do resultado é o texto, ou `None` quando `output` é arquivo.
+    `command_wrapper` é o do perfil (`rodada.envolver`)."""
     ambiente = {chave: valor for chave, valor in os.environ.items() if chave not in project.GIT_DO_AMBIENTE}
     return subprocess.run(rounds.envolver(["/bin/sh", "-c", comando], envoltorio), cwd=cwd, env=ambiente, text=True,
                           encoding="utf-8", errors="replace", stdout=saida, stderr=subprocess.STDOUT)
@@ -294,10 +304,10 @@ def _colisoes(repo: Path, remoto: str, branch: str, worktree: Path, existentes: 
 
 
 def _preparo(run_dir: Path, comando: str, worktree: Path) -> int:
-    """Roda o `preparo_worktree` na worktree e grava a nota `preparo: <código>`; imprime o código e, se não é 0, o `erro:`."""
+    """Roda o `setup` na worktree e grava a nota `setup: <código>`; imprime o código e, se não é 0, o `erro:`."""
     feito = rodar_no_shell(comando.replace("{WORKTREE}", str(worktree)), worktree)
-    record.anotar(run_dir, f"preparo: {feito.returncode}")
-    print(f"preparo: {feito.returncode}")
+    record.anotar(run_dir, f"setup: {feito.returncode}")
+    print(f"setup: {feito.returncode}")
     if feito.returncode != 0:
         primeira = next((linha.strip() for linha in feito.stdout.splitlines() if linha.strip()), "-")
         print(f"erro: {primeira}")
@@ -307,51 +317,51 @@ def _preparo(run_dir: Path, comando: str, worktree: Path) -> int:
 
 def _cli_worktree(run_dir: Path) -> int:
     """Etapa 3, passos 4 e 5; levanta `pedido.Uso` nos casos de saída 2."""
-    for nome in ("run.md", "ambiente.md", "projeto.md"):
+    for nome in ("run.md", "environment.md", "project.md"):
         if not (run_dir / nome).is_file():
             raise request.Uso(f"{nome} ausente: {run_dir / nome}")
     run, texto = request.ler_run(run_dir)
-    _exigir(run, ("repositório", "remoto", "base", "branch", "worktree", "ambiente"), "run.md")
+    _exigir(run, ("repository", "remote", "base", "branch", "worktree", "environment"), "run.md")
     base = rounds.BASE.fullmatch(run["base"])
     if base is None:
         raise request.Uso(f"base de run.md sem SHA completo: {run['base']!r}")
     try:
-        projeto = project.carregar(run_dir / "projeto.md")
+        projeto = project.carregar(run_dir / "project.md")
     except project.PerfilInvalido as erro:
-        raise request.Uso(f"projeto.md inválido: {erro}") from erro
-    comando_preparo = projeto.get("preparo_worktree", "-")
-    repo = Path(run["repositório"]).expanduser()
+        raise request.Uso(f"project.md inválido: {erro}") from erro
+    comando_preparo = projeto.get("setup", "-")
+    repo = Path(run["repository"]).expanduser()
     branch, worktree = run["branch"], run["worktree"]
     if (branch == "-") != (worktree == "-"):
         raise request.Uso(f"run.md com branch {branch} e worktree {worktree}: estado misto; registre os dois ou nenhum")
 
     if branch == "-":
-        _exigir(run, ("branch proposta", "worktree proposta"), "run.md")
-        branch, worktree = run["branch proposta"], run["worktree proposta"]
+        _exigir(run, ("proposed branch", "proposed worktree"), "run.md")
+        branch, worktree = run["proposed branch"], run["proposed worktree"]
         existentes = _worktrees(repo)
         if (os.path.realpath(worktree), branch) in existentes:
             raise request.Uso(
                 f"worktree {worktree} já existe na branch proposta {branch}, mas run.md tem branch e worktree '-': "
-                "estado parcial; confira a worktree e registre branch e worktree em run.md e ambiente.md antes de "
+                "estado parcial; confira a worktree e registre branch e worktree em run.md e environment.md antes de "
                 "rodar de novo")
-        colisoes = _colisoes(repo, run["remoto"], branch, Path(worktree), existentes)
+        colisoes = _colisoes(repo, run["remote"], branch, Path(worktree), existentes)
         if colisoes:
             print("\n".join(colisoes))
             return 1
-        _exigir(_campos_de(run_dir / "ambiente.md"), ("branch", "worktree"), "ambiente.md")
+        _exigir(_campos_de(run_dir / "environment.md"), ("branch", "worktree"), "environment.md")
         criada = rounds.git(repo, "worktree", "add", "-b", branch, worktree, base[1])
         if criada.returncode != 0:
             raise request.Uso(f"git worktree add falhou: {_uma_linha(criada.stderr)}")
         # o manifesto primeiro: o teardown o lê, e run.md só aponta para a worktree depois que ele a registra
-        gravar_campos(run_dir / "ambiente.md", {"branch": branch, "worktree": worktree})
+        gravar_campos(run_dir / "environment.md", {"branch": branch, "worktree": worktree})
         gravar_campos(run_dir / "run.md", {"branch": branch, "worktree": worktree})
         run, texto = request.ler_run(run_dir)
         refazer_preparo = True
     else:
-        ambiente = _campos_de(run_dir / "ambiente.md")
-        _exigir(ambiente, ("branch", "worktree", "ambiente"), "ambiente.md")
-        divergentes = [f"manifesto divergente: {campo} run.md={run[campo]} ambiente.md={ambiente[campo]}"
-                       for campo in ("branch", "worktree", "ambiente") if ambiente[campo] != run[campo]]
+        ambiente = _campos_de(run_dir / "environment.md")
+        _exigir(ambiente, ("branch", "worktree", "environment"), "environment.md")
+        divergentes = [f"manifesto divergente: {campo} run.md={run[campo]} environment.md={ambiente[campo]}"
+                       for campo in ("branch", "worktree", "environment") if ambiente[campo] != run[campo]]
         atual = rounds.git(worktree, "rev-parse", "--abbrev-ref", "HEAD")
         if atual.returncode != 0 or atual.stdout.strip() != branch:
             divergentes.append(f"manifesto divergente: branch run.md={branch} worktree "
@@ -359,19 +369,19 @@ def _cli_worktree(run_dir: Path) -> int:
         if divergentes:
             print("\n".join(divergentes))
             return 1
-        notas = re.findall(r"(?m)^- \S+ preparo: (\S+)\s*$", texto)
+        notas = re.findall(r"(?m)^- \S+ setup: (\S+)\s*$", texto)
         refazer_preparo = not notas or notas[-1] != "0"
 
     insumos = request.pasta_insumos(run, texto)
     insumos.mkdir(parents=True, exist_ok=True)
     print(f"branch: {branch}")
     print(f"worktree: {worktree}")
-    print(f"insumos: {insumos}")
+    print(f"inputs: {insumos}")
     if comando_preparo == "-":
-        print("preparo: -")
+        print("setup: -")
         return 0
     if not refazer_preparo:
-        print("preparo: 0")
+        print("setup: 0")
         return 0
     return _preparo(run_dir, comando_preparo, Path(worktree))
 
@@ -395,16 +405,16 @@ def _evidencia_vale(evidencia: Path, head: str, comando: str) -> bool:
 
 
 def _gate(run_dir: Path, ex: rounds.Execucao, repetir: bool = False) -> int:
-    """O gate do Orquestrador na worktree limpa, com evidência e nota; devolve o código do gate e levanta `pedido.Uso`
+    """O gate do Orchestrator na worktree limpa, com evidência e nota; devolve o código do gate e levanta `pedido.Uso`
     se ele altera a worktree. Já registrado para o mesmo `HEAD` e comando, só roda de novo com `repetir`."""
     nn, worktree = ex.nn, Path(ex.worktree)
     comando = rounds.comando_do_gate(ex)
     antes = rounds.head(worktree)
-    evidencia = (run_dir / "evidence" / f"r{nn}-gate-orquestrador.txt").absolute()
+    evidencia = (run_dir / "evidence" / f"r{nn}-gate-orchestrator.txt").absolute()
     notas = re.findall(rf"(?m)^- \S+ gate r{nn}: (\S+)\s*$", ex.texto)
     if notas and not repetir and _evidencia_vale(evidencia, antes, comando):
         print(f"gate r{nn}: {notas[-1]} (já registrado)")
-        print(f"evidência: {evidencia}")
+        print(f"evidence: {evidencia}")
         return int(notas[-1])
     evidencia.parent.mkdir(parents=True, exist_ok=True)
     artifacts.limpar(evidencia.parent, nn)
@@ -415,7 +425,7 @@ def _gate(run_dir: Path, ex: rounds.Execucao, repetir: bool = False) -> int:
     with temporario.open("w", encoding="utf-8") as saida:
         saida.write(f"commit: {antes}\n$ {comando}\n")
         saida.flush()
-        feito = rodar_no_shell(comando, worktree, saida=saida, envoltorio=ex.perfil.get("envoltorio", "-"))
+        feito = rodar_no_shell(comando, worktree, saida=saida, envoltorio=ex.perfil.get("command_wrapper", "-"))
     # sem vaga nada rodou: não é gate reprovado, então não há nota nem evidência
     if rounds.sem_vaga(feito.returncode, temporario.read_text(encoding="utf-8", errors="replace")):
         temporario.unlink()
@@ -435,43 +445,43 @@ def _gate(run_dir: Path, ex: rounds.Execucao, repetir: bool = False) -> int:
     if linha is not None:
         print(linha)
     print(f"gate r{nn}: {feito.returncode}")
-    print(f"evidência: {evidencia}")
+    print(f"evidence: {evidencia}")
     return feito.returncode
 
 
 def _cli_gate(run_dir: Path, repetir: bool, correcao: bool) -> int:
     """`modos/revisao.md`, gate e correção rápida; levanta `pedido.Uso` nos casos de saída 2."""
     ex = _execucao(run_dir)
-    if ex.run.get("fase") != "revisao":
-        raise request.Uso(f"gate só roda em fase: revisao, e run.md está em {ex.run.get('fase')!r}")
-    if not (validado := ex.run.get("último commit validado")):
-        raise request.Uso("run.md sem último commit validado")
-    if correcao:  # o relatório de cada tentativa fica no run_dir: o Revisor lê a causa e o teardown apaga <insumos>
-        for relatorio in ex.insumos.glob(f"gate-r{ex.nn}-correcao-*.md"):
+    if ex.run.get("phase") != "review":
+        raise request.Uso(f"gate só roda em phase: review, e run.md está em {ex.run.get('phase')!r}")
+    if not (validado := ex.run.get("last validated commit")):
+        raise request.Uso("run.md sem last validated commit")
+    if correcao:  # o relatório de cada tentativa fica no run_dir: o Reviewer lê a causa e o teardown apaga <insumos>
+        for relatorio in ex.insumos.glob(f"gate-r{ex.nn}-fix-*.md"):
             request.gravar_atomico(run_dir / relatorio.name, relatorio.read_bytes())
     atual = rounds.head(ex.worktree)
     if correcao and atual == validado:
-        raise request.Uso(f"correção sem commit novo: HEAD é o último commit validado {validado}")
+        raise request.Uso(f"correção sem commit novo: HEAD é o last validated commit {validado}")
     descende = correcao and atual and rounds.git(
         ex.worktree, "merge-base", "--is-ancestor", validado, atual).returncode == 0
     if atual != validado and not descende:
         relacao = "não descende do" if correcao else "diferente do"
-        raise request.Uso(f"HEAD {atual or 'ilegível'} {relacao} último commit validado {validado}")
+        raise request.Uso(f"HEAD {atual or 'ilegível'} {relacao} last validated commit {validado}")
     if sujo := rounds.git(ex.worktree, "status", "--porcelain").stdout.splitlines():
         raise request.Uso(f"worktree suja antes do gate: {sujo[0]}")
     if _gate(run_dir, ex, repetir) == 0 and correcao:
-        nota = f"correção rápida r{ex.nn}: {validado}..{atual}"
+        nota = f"quick fix r{ex.nn}: {validado}..{atual}"
         record.anotar(run_dir, nota, unica=True)
-        gravar_campos(run_dir / "run.md", {"último commit validado": atual})
+        gravar_campos(run_dir / "run.md", {"last validated commit": atual})
         print(nota)
     return 0
 
 
 def _execucao(run_dir: Path) -> rounds.Execucao:
     try:
-        return rounds.Execucao(run_dir, "gate_canônico")
+        return rounds.Execucao(run_dir, "gate")
     except project.PerfilInvalido as erro:
-        raise request.Uso(f"projeto.md inválido: {erro}") from erro
+        raise request.Uso(f"project.md inválido: {erro}") from erro
 
 
 def _cli_build(run_dir: Path, relatorio: str | None) -> int:
@@ -509,7 +519,7 @@ def main(argv: list[str]) -> int:
     build_parser = comandos.add_parser("build", help="confere a entrega e grava a nota do build")
     build_parser.add_argument("run_dir", type=Path)
     build_parser.add_argument("--report")
-    gate_parser = comandos.add_parser("gate", help="na revisão, roda o gate do Orquestrador e grava a evidência")
+    gate_parser = comandos.add_parser("gate", help="na revisão, roda o gate do Orchestrator e grava a evidência")
     gate_parser.add_argument("run_dir", type=Path)
     gate_parser.add_argument("--rerun", action="store_true", help="roda de novo no mesmo HEAD")
     gate_parser.add_argument("--fix", action="store_true", help="o HEAD é o commit de uma correção rápida")
@@ -525,7 +535,7 @@ def main(argv: list[str]) -> int:
             return _cli_gate(args.run_dir, args.rerun, args.fix)
         return _cli_build(args.run_dir, args.report)
     except (request.Uso, OSError, ValueError) as erro:
-        print(f"motivo: {_uma_linha(str(erro))}", file=sys.stderr)
+        print(f"reason: {_uma_linha(str(erro))}", file=sys.stderr)
         return 2
 
 

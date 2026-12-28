@@ -1,0 +1,231 @@
+{
+ "format": "fire-measurements/1",
+ "commit": "95ec06abfeddcbf52c969cac1d3807932c33132d",
+ "platform": "ios",
+ "variant": {
+  "mode": "compatibilidade",
+  "system": "iOS 26.5",
+  "screen": "iPhone 17 Pro",
+  "language": "es"
+ },
+ "view": "prioridade",
+ "capture": "evidence/r01-compatibilidade-ios26-iphone17pro-es-prioridade.png",
+ "screen": {
+  "width": 402,
+  "height": 874
+ },
+ "safe_area": {
+  "top": 62,
+  "bottom": 34,
+  "left": 0,
+  "right": 0
+ },
+ "elements": {
+  "sheet de Prioridade": {
+   "frame": [
+    0.0,
+    394.0,
+    402.0,
+    480.0
+   ],
+   "role": "container",
+   "safe_area": {
+    "bottom": 34.0
+   },
+   "content": [
+    402.0,
+    411.67
+   ]
+  },
+  "grabber": {
+   "frame": [
+    163,
+    389,
+    76,
+    25
+   ],
+   "role": "system",
+   "parent": "sheet de Prioridade"
+  },
+  "Prioridade": {
+   "frame": [
+    164.67,
+    418,
+    72.67,
+    20.33
+   ],
+   "role": "text",
+   "parent": "sheet de Prioridade",
+   "truncated": false,
+   "text_color": [
+    33,
+    33,
+    33
+   ]
+  },
+  "Urgente": {
+   "frame": [
+    16,
+    454.33,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade"
+  },
+  "urgent-icon": {
+   "frame": [
+    16,
+    469.33,
+    24,
+    24
+   ],
+   "role": "image",
+   "parent": "Urgente (staticText)"
+  },
+  "Urgente (staticText)": {
+   "frame": [
+    16,
+    454.33,
+    370,
+    54
+   ],
+   "role": "text",
+   "parent": "Urgente",
+   "truncated": false
+  },
+  "Alta": {
+   "frame": [
+    16,
+    508.67,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade"
+  },
+  "high-icon": {
+   "frame": [
+    16,
+    523.67,
+    24,
+    24
+   ],
+   "role": "image",
+   "parent": "Alta"
+  },
+  "Alta (staticText)": {
+   "frame": [
+    48,
+    527.17,
+    25.33,
+    17
+   ],
+   "role": "text",
+   "parent": "Alta",
+   "truncated": false
+  },
+  "Seleccionado": {
+   "frame": [
+    369.67,
+    528.67,
+    14.33,
+    14.33
+   ],
+   "role": "image",
+   "parent": "Alta"
+  },
+  "Normal": {
+   "frame": [
+    16,
+    563,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade"
+  },
+  "normal-icon": {
+   "frame": [
+    16,
+    578,
+    24,
+    24
+   ],
+   "role": "image",
+   "parent": "Normal (staticText)"
+  },
+  "Normal (staticText)": {
+   "frame": [
+    16,
+    563,
+    370,
+    54
+   ],
+   "role": "text",
+   "parent": "Normal",
+   "truncated": false
+  },
+  "Baixa": {
+   "frame": [
+    16,
+    617.33,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade"
+  },
+  "low-icon": {
+   "frame": [
+    16,
+    632.33,
+    24,
+    24
+   ],
+   "role": "image",
+   "parent": "Baixa (staticText)"
+  },
+  "Baixa (staticText)": {
+   "frame": [
+    16,
+    617.33,
+    370,
+    54
+   ],
+   "role": "text",
+   "parent": "Baixa",
+   "truncated": false
+  },
+  "Selecionar": {
+   "frame": [
+    16,
+    687.67,
+    370,
+    51
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade"
+  },
+  "Limpar seleção": {
+   "frame": [
+    16,
+    754.67,
+    370,
+    51
+   ],
+   "role": "control",
+   "parent": "sheet de Prioridade",
+   "text_color": [
+    0,
+    0,
+    0
+   ],
+   "color": [
+    255,
+    255,
+    255
+   ]
+  }
+ }
+}

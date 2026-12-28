@@ -1,0 +1,147 @@
+{
+ "format": "fire-measurements/1",
+ "commit": "95ec06abfeddcbf52c969cac1d3807932c33132d",
+ "platform": "ios",
+ "variant": {
+  "mode": "vidro",
+  "system": "iOS 27.2",
+  "screen": "iPhone 17",
+  "language": "pt-BR"
+ },
+ "view": "informacoes",
+ "capture": "evidence/r01-vidro-ios27-iphone17-ptbr-informacoes.png",
+ "screen": {
+  "width": 402,
+  "height": 874
+ },
+ "safe_area": {
+  "top": 62,
+  "bottom": 34,
+  "left": 0,
+  "right": 0
+ },
+ "elements": {
+  "sheet de Informações": {
+   "frame": [
+    8.0,
+    235.79,
+    386.0,
+    630.21
+   ],
+   "role": "container",
+   "safe_area": {
+    "bottom": 26.0
+   }
+  },
+  "grabber": {
+   "frame": [
+    152.99,
+    231.95,
+    96.02,
+    23.04
+   ],
+   "role": "system",
+   "parent": "sheet de Informações"
+  },
+  "Fechar": {
+   "frame": [
+    305.34,
+    251.15,
+    73.3,
+    55.69
+   ],
+   "role": "control",
+   "parent": "sheet de Informações"
+  },
+  "título de Informações": {
+   "frame": [
+    158.75,
+    269.24,
+    84.5,
+    19.52
+   ],
+   "role": "text",
+   "parent": "sheet de Informações",
+   "truncated": false,
+   "text_color": [
+    30,
+    30,
+    30
+   ]
+  },
+  "introdução": {
+   "frame": [
+    72.97,
+    314.53,
+    256.05,
+    38.73
+   ],
+   "role": "text",
+   "parent": "sheet de Informações",
+   "truncated": false
+  },
+  "texto do número": {
+   "frame": [
+    28.96,
+    430.39,
+    344.07,
+    36.49
+   ],
+   "role": "text",
+   "parent": "sheet de Informações",
+   "truncated": false
+  },
+  "texto do check": {
+   "frame": [
+    32.97,
+    544.01,
+    336.07,
+    36.49
+   ],
+   "role": "text",
+   "parent": "sheet de Informações",
+   "truncated": false
+  },
+  "texto da porcentagem": {
+   "frame": [
+    23.36,
+    638.97,
+    355.27,
+    36.49
+   ],
+   "role": "text",
+   "parent": "sheet de Informações",
+   "truncated": false
+  },
+  "Área 1": {
+   "frame": [
+    361.33,
+    376.33,
+    17.34,
+    28.0
+   ],
+   "role": "image",
+   "parent": "sheet de Informações"
+  },
+  "Área 4": {
+   "frame": [
+    348.0,
+    490.0,
+    30.67,
+    30.67
+   ],
+   "role": "image",
+   "parent": "sheet de Informações"
+  },
+  "barra de exemplo": {
+   "frame": [
+    23.33,
+    596.0,
+    35.34,
+    3.67
+   ],
+   "role": "image",
+   "parent": "sheet de Informações"
+  }
+ }
+}

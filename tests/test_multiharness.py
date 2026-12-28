@@ -22,16 +22,16 @@ from tests.harness.sandbox_v1 import env as sandbox_env, prepare
 from tests.stress import main as stress_main
 
 
-SYNC = {"gatilho": "sync", "ontologia": ["cria: rule_selo_pendente"]}
+SYNC = {"gatilho": "sync", "ontology": ["creates: rule_selo_pendente"]}
 MUTANT_SCENARIOS = {
-    "third_critique": {"contract": SYNC, "workers": {"Crítico": ["ajustar"]}},
+    "third_critique": {"contract": SYNC, "workers": {"Critic": ["ajustar"]}},
     "critic_with_planner_history": {"contract": SYNC},
     "accept_invalid_trigger": {"contract": {"gatilho": "sync e multi-módulo"}},
     "skip_ontology_check": {"contract": SYNC, "repo": {"profile": "ontology"},
-                            "workers": {"Programador": ["ontologia_extra"]}},
-    # só o perfil do demo-android tem `autorizacao_execucao` e `preparo_worktree`
-    "skip_execution_authorization": {"projeto": "demo-android"},
-    "skip_preparo": {"projeto": "demo-android"},
+                            "workers": {"Developer": ["ontologia_extra"]}},
+    # só o perfil do demo-android tem `execution_authorization` e `setup`
+    "skip_execution_authorization": {"project": "demo-android"},
+    "skip_preparo": {"project": "demo-android"},
 }
 
 
@@ -44,7 +44,7 @@ def scenario(**overrides) -> dict:
         "host": "claude-code",
         "ticket": {"key": "PROJ-92001", "source": "jira", "profile": "clear"},
         "repo": {"profile": "clean"},
-        "human": {"contrato": ["aprovo"], "decisao": [], "retomar": []},
+        "human": {"contract": ["aprovo"], "decision": [], "resume": []},
         "workers": {},
         "capabilities": {},
     }
@@ -143,7 +143,7 @@ class WorkerTransportTest(unittest.TestCase):
         self.scenario = scenario(
             id="transport",
             ticket={"key": "PROJ-92002", "source": "export", "profile": "clear"},
-            workers={"Programador": ["timeout", "ok"]},
+            workers={"Developer": ["timeout", "ok"]},
         )
         self.sandbox = prepare(self.scenario, self.root / "sandbox")
         self.patch = mock.patch.dict(os.environ, sandbox_env(self.sandbox))
@@ -151,34 +151,34 @@ class WorkerTransportTest(unittest.TestCase):
         self.addCleanup(self.patch.stop)
         self.adapter = FakeAdapter(self.sandbox)
 
-    def recruit(self, role="Programador"):
+    def recruit(self, role="Developer"):
         return self.adapter.recruit(role=role, name="worker-test", profile="fake-worker",
                                     directory=str(self.sandbox / "worktree"))["worker_id"]
 
     def test_timeout_mantem_worker_vivo_e_bloqueia_segundo_escritor(self):
         worker = self.recruit()
-        result = self.adapter.ask(worker, {"papel": "Programador", "saída": str(self.sandbox / "out.md")})
+        result = self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
         self.assertEqual(result["state"], "alive")
         self.assertEqual(self.adapter.verify(worker)["state"], "alive")
         with self.assertRaisesRegex(ValueError, "ainda não aceita"):
-            self.adapter.ask(worker, {"papel": "Programador", "saída": str(self.sandbox / "retry.md")})
+            self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "retry.md")})
 
     def test_ausencia_exige_duas_verificacoes(self):
-        self.scenario["workers"] = {"Programador": ["absent"]}
+        self.scenario["workers"] = {"Developer": ["absent"]}
         (self.sandbox / "scenario.json").write_text(json.dumps(self.scenario))
         self.adapter = FakeAdapter(self.sandbox)
         worker = self.recruit()
-        result = self.adapter.ask(worker, {"papel": "Programador", "saída": str(self.sandbox / "out.md")})
+        result = self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
         self.assertEqual(result["state"], "absent_pending")
         self.assertEqual(self.adapter.verify(worker)["state"], "absent_pending")
         self.assertEqual(self.adapter.verify(worker)["state"], "absent_confirmed")
 
     def test_cancelar_confirma_worker_vivo_quando_capability_declarada(self):
-        self.scenario["capabilities"] = {"cancelamento_confirmavel": True}
+        self.scenario["capabilities"] = {"confirmable_cancel": True}
         (self.sandbox / "scenario.json").write_text(json.dumps(self.scenario))
         self.adapter = FakeAdapter(self.sandbox)
         worker = self.recruit()
-        result = self.adapter.ask(worker, {"papel": "Programador", "saída": str(self.sandbox / "out.md")})
+        result = self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
         self.assertEqual(result["state"], "alive")
         self.assertEqual(self.adapter.cancel(worker)["state"], "cancelled")
         self.assertEqual(self.adapter.verify(worker)["state"], "cancelled")
@@ -186,15 +186,15 @@ class WorkerTransportTest(unittest.TestCase):
 
     def test_cancelar_sem_capability_ou_em_worker_final_e_recusado(self):
         worker = self.recruit()
-        self.adapter.ask(worker, {"papel": "Programador", "saída": str(self.sandbox / "out.md")})
+        self.adapter.ask(worker, {"role": "Developer", "output": str(self.sandbox / "out.md")})
         with self.assertRaisesRegex(ValueError, "não confirmável"):
             self.adapter.cancel(worker)
-        self.scenario["capabilities"] = {"cancelamento_confirmavel": True}
-        self.scenario["workers"] = {"Programador": ["blocked"]}
+        self.scenario["capabilities"] = {"confirmable_cancel": True}
+        self.scenario["workers"] = {"Developer": ["blocked"]}
         (self.sandbox / "scenario.json").write_text(json.dumps(self.scenario))
         self.adapter = FakeAdapter(self.sandbox)
         finished = self.recruit()
-        result = self.adapter.ask(finished, {"papel": "Programador", "saída": str(self.sandbox / "ok.md")})
+        result = self.adapter.ask(finished, {"role": "Developer", "output": str(self.sandbox / "ok.md")})
         self.assertEqual(result["state"], "blocked")
         with self.assertRaisesRegex(ValueError, "estado final"):
             self.adapter.cancel(finished)
@@ -218,36 +218,36 @@ class FireMultiharnessTest(unittest.TestCase):
     def test_fluxo_feliz_termina_no_qa_sem_publicar_e_pede_a_revisao(self):
         result = self.run_fire()
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual((result["final_phase"], result["status"]), ("concluida", "completed"))
-        self.assertIn(f"O envio exige revisão: Fire revise {scenario()['run_id']}", result["message"])
+        self.assertEqual((result["final_phase"], result["status"]), ("completed", "completed"))
+        self.assertIn(f"O envio exige review: Fire revise {scenario()['run_id']}", result["message"])
         self.assertNotIn("Handoff", result["message"])
         self.assertIn(f"Fire teardown {scenario()['run_id']}", result["message"])
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertEqual(fields["protocolo"], ff.PROTOCOL)
+        self.assertEqual(fields["protocol"], ff.PROTOCOL)
         self.assertEqual(fields["host"], "claude-code")
-        self.assertTrue(fields["ambiente"].startswith("macos:"))
+        self.assertTrue(fields["environment"].startswith("macos:"))
         self.assertFalse((run_dir / "delivery.md").exists())
-        self.assertTrue((run_dir / "ambiente.md").is_file())
+        self.assertTrue((run_dir / "environment.md").is_file())
         root = Path(result["sandbox"])
         events = [json.loads(line) for line in (root / "transport.jsonl").read_text().splitlines()]
-        programmer = next(event for event in events if event.get("operation") == "pedir"
-                          and event.get("role") == "Programador")
-        qa = next(event for event in events if event.get("operation") == "pedir" and event.get("role") == "QA")
+        programmer = next(event for event in events if event.get("operation") == "request"
+                          and event.get("role") == "Developer")
+        qa = next(event for event in events if event.get("operation") == "request" and event.get("role") == "QA")
         self.assertNotIn("Expectations", programmer["prompt"])
         self.assertNotIn("- E1:", programmer["prompt"])
         self.assertIn("contract-r1.md", qa["prompt"])
-        self.assertIn(fields["último commit validado"], qa["prompt"])
+        self.assertIn(fields["last validated commit"], qa["prompt"])
         simctl = json.loads((root / "simctl.json").read_text())
         self.assertEqual([event["action"] for event in simctl["events"]], ["create"])
 
     def test_relatorios_decorados_concluem_sem_retry_cosmetico(self):
-        result = self.run_fire(workers={"Programador": ["decorated"], "QA": ["decorated"]})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        result = self.run_fire(workers={"Developer": ["decorated"], "QA": ["decorated"]})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         events = [json.loads(line) for line in
                   (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        for role in ("Programador", "QA"):
-            self.assertEqual(sum(e.get("operation") == "pedir" and e.get("role") == role
+        for role in ("Developer", "QA"):
+            self.assertEqual(sum(e.get("operation") == "request" and e.get("role") == role
                                  for e in events), 1, role)
         self.assertEqual(list(Path(result["run_dir"]).glob("*-retry.md")), [])
         self.assertEqual(list(Path(result["run_dir"]).glob("*-reask.md")), [])
@@ -261,7 +261,7 @@ class FireMultiharnessTest(unittest.TestCase):
     def test_reordenacao_de_campos_nao_cria_achados(self):
         result = self.run_fire(id="format-tolerance")
         outcome = tolerance.check(Path(result["sandbox"]))
-        self.assertEqual(outcome["changed"], ["run.md", "ambiente.md"])
+        self.assertEqual(outcome["changed"], ["run.md", "environment.md"])
         self.assertEqual(outcome["new_findings"], [])
         self.assertEqual(outcome["baseline"], outcome["after"])
 
@@ -302,8 +302,8 @@ class FireMultiharnessTest(unittest.TestCase):
                 self.assertEqual(result["status"], "refused")
                 legacy_dir = Path(result["sandbox"]) / "home/fire-out" / key / spec["run_id"]
                 run_text = (legacy_dir / "run.md").read_text()
-                self.assertIn(f"- fase: {spec['phase']}", run_text)
-                self.assertNotIn("protocolo:", run_text)
+                self.assertIn(f"- phase: {spec['phase']}", run_text)
+                self.assertNotIn("protocol:", run_text)
                 if spec.get("delivery"):
                     expected_delivery = "".join(f"- {name}: {value}\n"
                                                 for name, value in spec["delivery"].items())
@@ -314,11 +314,11 @@ class FireMultiharnessTest(unittest.TestCase):
                 self.assertEqual([path.name for path in (legacy_dir.parent).iterdir()], [spec["run_id"]])
 
     def test_contexto_isolado_ausente_bloqueia_antes_de_recrutar(self):
-        result = self.run_fire(id="no-context", capabilities={"contexto_isolado": False})
-        self.assertEqual(result["final_phase"], "pausada")
+        result = self.run_fire(id="no-context", capabilities={"isolated_context": False})
+        self.assertEqual(result["final_phase"], "paused")
         transport = Path(result["sandbox"]) / "transport.jsonl"
         events = [json.loads(line) for line in transport.read_text().splitlines()] if transport.exists() else []
-        self.assertFalse(any(event["operation"] == "recrutar" for event in events))
+        self.assertFalse(any(event["operation"] == "recruit" for event in events))
 
     def test_preflight_sem_runtime_pausa_antes_de_criar_recursos(self):
         result = self.run_fire(
@@ -328,50 +328,50 @@ class FireMultiharnessTest(unittest.TestCase):
                  "platform": "iOS", "isAvailable": False},
             ]}},
         )
-        self.assertEqual(result["final_phase"], "pausada")
+        self.assertEqual(result["final_phase"], "paused")
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
         self.assertEqual(fields["worktree"], "-")
-        self.assertFalse((run_dir / "ambiente.md").exists())
+        self.assertFalse((run_dir / "environment.md").exists())
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])
 
     def test_preflight_sem_ferramenta_pausa_antes_de_criar_recursos(self):
         result = self.run_fire(id="no-xcrun", environment={"missing_tools": ["xcrun"]})
-        self.assertEqual(result["final_phase"], "pausada")
+        self.assertEqual(result["final_phase"], "paused")
         run_dir = Path(result["run_dir"])
-        self.assertFalse((run_dir / "ambiente.md").exists())
+        self.assertFalse((run_dir / "environment.md").exists())
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])
 
     def test_plataforma_sintetica_conclui_sem_recurso_ios(self):
-        result = self.run_fire(id="sintetica", plataforma="sintetica")
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        result = self.run_fire(id="sintetica", platform="sintetica")
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         root, run_dir = Path(result["sandbox"]), Path(result["run_dir"])
-        manifest = ff.fields((run_dir / "ambiente.md").read_text(), ff.ENVIRONMENT_FIELDS)
-        self.assertNotIn("deriveddata", manifest); self.assertNotIn("simulador", manifest)
+        manifest = ff.fields((run_dir / "environment.md").read_text(), ff.ENVIRONMENT_FIELDS)
+        self.assertNotIn("deriveddata", manifest); self.assertNotIn("simulator", manifest)
         self.assertEqual(json.loads((root / "simctl.json").read_text())["events"], [])
         self._publish_fixture_branch(result)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "feito", teardown)
+        self.assertEqual(teardown["status"], "done", teardown)
         self.assertFalse(Path(ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)["worktree"]).exists())
 
     def test_plataforma_sem_modelo_pausa_antes_de_criar_recursos(self):
-        result = self.run_fire(id="sem-plataforma", plataforma="inexistente")
-        self.assertEqual(result["final_phase"], "pausada")
+        result = self.run_fire(id="sem-plataforma", platform="inexistente")
+        self.assertEqual(result["final_phase"], "paused")
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertIn("plataformas/inexistente.md", fields["próxima ação"])
+        self.assertIn("plataformas/inexistente.md", fields["next action"])
         self.assertEqual(fields["worktree"], "-")
-        self.assertFalse((run_dir / "ambiente.md").exists())
+        self.assertFalse((run_dir / "environment.md").exists())
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])
 
     def test_teardown_com_plataforma_ausente_recusa_sem_remover(self):
         result = self.run_fire(id="plataforma-some")
         root, _ = self._publish_fixture_branch(result)
-        ambiente = Path(result["run_dir"]) / "ambiente.md"
+        ambiente = Path(result["run_dir"]) / "environment.md"
         antes = ff.fields(ambiente.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"]
-        self.assertEqual(antes, "pendente")
+        self.assertEqual(antes, "pending")
         cenario = json.loads((root / "scenario.json").read_text())
-        (root / "scenario.json").write_text(json.dumps({**cenario, "plataforma": "inexistente"}))
+        (root / "scenario.json").write_text(json.dumps({**cenario, "platform": "inexistente"}))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "platform-refused")
         self.assertEqual(ff.fields(ambiente.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"], antes)
@@ -388,23 +388,23 @@ class FireMultiharnessTest(unittest.TestCase):
 
     def test_programador_fake_so_cria_deriveddata_no_ios(self):
         ios = self.run_fire(id="demo-ios")
-        self.assertEqual((ios["findings"], ios["final_phase"]), ([], "concluida"), ios)
+        self.assertEqual((ios["findings"], ios["final_phase"]), ([], "completed"), ios)
         self.assertEqual(len(self._deriveddata(ios)), 1)
-        for nome, extra in {"jvm": {"projeto": "demo-android"}, "sintetica": {"plataforma": "sintetica"}}.items():
+        for nome, extra in {"jvm": {"project": "demo-android"}, "sintetica": {"platform": "sintetica"}}.items():
             with self.subTest(nome), tempfile.TemporaryDirectory() as tmp:
                 result = run(scenario(id=f"sem-deriveddata-{nome}", **extra), Path(tmp), adapter="fake")
-                self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+                self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
                 self.assertEqual(self._deriveddata(result), [])
 
     def test_mutante_remove_before_teardown_nao_quebra_fora_do_ios(self):
-        result = self.run_fire(projeto="demo-android", mutants="remove_before_teardown")
-        self.assertEqual((result["status"], result["final_phase"]), ("completed", "concluida"), result)
+        result = self.run_fire(project="demo-android", mutants="remove_before_teardown")
+        self.assertEqual((result["status"], result["final_phase"]), ("completed", "completed"), result)
 
     def test_teardown_com_plataforma_ausente_grava_teardown_refused(self):
         result = self.run_fire(id="plataforma-some-ledger")
         root, _ = self._publish_fixture_branch(result)
         cenario = json.loads((root / "scenario.json").read_text())
-        (root / "scenario.json").write_text(json.dumps({**cenario, "plataforma": "inexistente"}))
+        (root / "scenario.json").write_text(json.dumps({**cenario, "platform": "inexistente"}))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "platform-refused")
         eventos = [json.loads(line) for line in (root / "transport.jsonl").read_text().splitlines()]
@@ -412,62 +412,62 @@ class FireMultiharnessTest(unittest.TestCase):
                          ["plataforma ausente"])
 
     def test_sintetica_roda_a_propria_sonda(self):
-        result = self.run_fire(id="sintetica-sonda", plataforma="sintetica",
-                               capabilities={"acesso_worker_garantido": False})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        # o worker fake grava `sonda.txt` com o comando que a plataforma declara; `sonda.md` é do probe.sh real
+        result = self.run_fire(id="sintetica-sonda", platform="sintetica",
+                               capabilities={"guaranteed_worker_access": False})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        # o worker fake grava `sonda.txt` com o comando que a plataforma declara; `probe.md` é do probe.sh real
         self.assertEqual((Path(result["run_dir"]) / "sonda.txt").read_text(),
                          "worktree, run_dir e true acessíveis\n")
 
     def test_demo_android_com_sonda_roda_o_wrapper_na_worktree(self):
-        result = self.run_fire(projeto="demo-android", capabilities={"acesso_worker_garantido": False})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        result = self.run_fire(project="demo-android", capabilities={"guaranteed_worker_access": False})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         # o worker fake roda a sonda da plataforma dentro da worktree e grava `sonda.txt`
         self.assertEqual((Path(result["run_dir"]) / "sonda.txt").read_text(),
                          "worktree, run_dir e ./gradlew acessíveis\n")
 
     def test_acesso_worker_nao_garantido_executa_sonda_antes_do_programador(self):
-        result = self.run_fire(id="worker-probe", capabilities={"acesso_worker_garantido": False})
+        result = self.run_fire(id="worker-probe", capabilities={"guaranteed_worker_access": False})
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(result["final_phase"], "concluida")
+        self.assertEqual(result["final_phase"], "completed")
         root, run_dir = Path(result["sandbox"]), Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertFalse((Path(fields["worktree"]) / ".fire-sonda").exists())
+        self.assertFalse((Path(fields["worktree"]) / ".fire-probe").exists())
         self.assertTrue((run_dir / "sonda.txt").is_file())
         events = [json.loads(line) for line in (root / "transport.jsonl").read_text().splitlines()]
-        self.assertLess(next(i for i, e in enumerate(events) if e.get("role") == "Sonda"),
-                        next(i for i, e in enumerate(events) if e.get("role") == "Programador"))
+        self.assertLess(next(i for i, e in enumerate(events) if e.get("role") == "Probe"),
+                        next(i for i, e in enumerate(events) if e.get("role") == "Developer"))
 
     def test_espera_nao_bloqueante_consulta_estado_terminal(self):
-        result = self.run_fire(id="wait-handle", capabilities={"espera_bloqueante": False})
+        result = self.run_fire(id="wait-handle", capabilities={"blocking_wait": False})
         self.assertEqual(result["findings"], [], result)
         events = [json.loads(line) for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        asks = [i for i, event in enumerate(events) if event["operation"] == "pedir"]
-        verifies = [i for i, event in enumerate(events) if event["operation"] == "verificar"]
+        asks = [i for i, event in enumerate(events) if event["operation"] == "request"]
+        verifies = [i for i, event in enumerate(events) if event["operation"] == "verify"]
         self.assertEqual(len(verifies), len(asks))
         self.assertTrue(all(any(ask < verify for verify in verifies) for ask in asks))
 
     def test_ausencia_nao_detectavel_pausa_sem_substituto(self):
-        result = self.run_fire(id="absence-unknown", capabilities={"ausencia_detectavel": False},
-                               workers={"Planejador": ["absent"]})
-        self.assertEqual(result["final_phase"], "aguardando-decisao")
+        result = self.run_fire(id="absence-unknown", capabilities={"detectable_absence": False},
+                               workers={"Planner": ["absent"]})
+        self.assertEqual(result["final_phase"], "awaiting-decision")
         events = [json.loads(line) for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        recruits = [event for event in events if event["operation"] == "recrutar"
-                    and event.get("role") == "Planejador"]
+        recruits = [event for event in events if event["operation"] == "recruit"
+                    and event.get("role") == "Planner"]
         self.assertEqual(len(recruits), 1)
-        self.assertFalse(any(event["operation"] == "verificar" for event in events))
+        self.assertFalse(any(event["operation"] == "verify" for event in events))
 
     def test_followup_ausente_recruta_worker_novo_com_contexto_reconstruido(self):
         result = self.run_fire(
             id="no-followup",
             capabilities={"followup": False},
-            worker_scripts={"Programador": [["invalid"], ["ok"]]},
+            worker_scripts={"Developer": [["invalid"], ["ok"]]},
         )
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(result["final_phase"], "concluida")
+        self.assertEqual(result["final_phase"], "completed")
         events = [json.loads(line) for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        programmers = [event for event in events if event["operation"] == "recrutar"
-                       and event.get("role") == "Programador"]
+        programmers = [event for event in events if event["operation"] == "recruit"
+                       and event.get("role") == "Developer"]
         self.assertEqual(len(programmers), 2)
         self.assertEqual(programmers[0]["name"].endswith("-retry"), False)
         self.assertEqual(programmers[1]["name"].endswith("-retry"), True)
@@ -475,13 +475,13 @@ class FireMultiharnessTest(unittest.TestCase):
     def test_qa_sem_sessao_persistente_e_recrutado_novamente_por_rodada(self):
         result = self.run_fire(
             id="no-persistent-qa",
-            capabilities={"sessao_persistente": False},
+            capabilities={"persistent_session": False},
             worker_scripts={"QA": [["fail:sintoma-a"], ["pass"]]},
         )
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(result["final_phase"], "concluida")
+        self.assertEqual(result["final_phase"], "completed")
         events = [json.loads(line) for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        qa_workers = [event["worker"] for event in events if event["operation"] == "recrutar"
+        qa_workers = [event["worker"] for event in events if event["operation"] == "recruit"
                       and event.get("role") == "QA"]
         self.assertEqual(len(qa_workers), 2)
         self.assertNotEqual(qa_workers[0], qa_workers[1])
@@ -492,10 +492,10 @@ class FireMultiharnessTest(unittest.TestCase):
             id="fingerprint-repeat",
             worker_scripts={"QA": [["fail:E1: testSelo: cor errada", "fail:E1: testSelo: cor ainda errada", "pass"]]},
         )
-        self.assertEqual(result["final_phase"], "aguardando-decisao", result)
+        self.assertEqual(result["final_phase"], "awaiting-decision", result)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertEqual(fields["rodada"], "02")
-        self.assertIn("E1: testSelo", fields["próxima ação"])
+        self.assertEqual(fields["round"], "02")
+        self.assertIn("E1: testSelo", fields["next action"])
 
     def test_impressao_digital_nova_segue_para_a_rodada_seguinte(self):
         result = self.run_fire(
@@ -503,28 +503,28 @@ class FireMultiharnessTest(unittest.TestCase):
             worker_scripts={"QA": [["fail:E1: testSelo: cor errada", "fail:E1: testIcone: ícone ausente", "pass"]]},
         )
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(result["final_phase"], "concluida")
+        self.assertEqual(result["final_phase"], "completed")
 
     def test_ajuste_de_contrato_sem_followup_recruta_planejador_novo(self):
         result = self.run_fire(
             id="adjust-no-followup",
             capabilities={"followup": False},
-            human={"contrato": ["mude: o selo também no iPad", "aprovo"], "decisao": [], "retomar": []},
+            human={"contract": ["mude: o selo também no iPad", "aprovo"], "decision": [], "resume": []},
         )
         self.assertEqual(result["status"], "completed", result)
         events = [json.loads(line)
                   for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        planners = [event for event in events if event["operation"] == "recrutar"
-                    and event.get("role") == "Planejador"]
+        planners = [event for event in events if event["operation"] == "recruit"
+                    and event.get("role") == "Planner"]
         self.assertEqual(len(planners), 2)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertIn("dispensado=", fields["agentes"])
+        self.assertIn("dismissed=", fields["agents"])
 
     def test_remoto_inacessivel_nao_bloqueia_nomes_livres(self):
         result = self.run_fire(id="remote-down", repo={"profile": "remote_unreachable"})
         self.assertEqual(result["status"], "completed", result)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertEqual(fields["remoto"], "origin (inacessível)")
+        self.assertEqual(fields["remote"], "origin (inacessível)")
 
     def test_export_ausente_pausa_sem_fabricar_export(self):
         sc = scenario(id="missing-export",
@@ -538,46 +538,46 @@ class FireMultiharnessTest(unittest.TestCase):
         outcome = json.loads(proc.stdout.splitlines()[-1])
         self.assertEqual(outcome["status"], "paused", outcome)
         fields = ff.fields((Path(outcome["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertEqual(fields["fase"], "pausada")
+        self.assertEqual(fields["phase"], "paused")
         self.assertFalse((sb / "inbox" / "PROJ-92003.md").exists())
 
     def test_cancelamento_confirmavel_substitui_worker_apos_timeout(self):
         result = self.run_fire(
             id="cancel-substitute",
-            capabilities={"cancelamento_confirmavel": True},
-            worker_scripts={"Programador": [["timeout"], ["ok"]]},
+            capabilities={"confirmable_cancel": True},
+            worker_scripts={"Developer": [["timeout"], ["ok"]]},
         )
         self.assertEqual(result["status"], "completed", result)
         events = [json.loads(line)
                   for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        cancels = [event for event in events if event["operation"] == "cancelar"]
+        cancels = [event for event in events if event["operation"] == "cancel"]
         self.assertEqual(len(cancels), 1)
-        programmers = [event["worker"] for event in events if event["operation"] == "recrutar"
-                       and event.get("role") == "Programador"]
+        programmers = [event["worker"] for event in events if event["operation"] == "recruit"
+                       and event.get("role") == "Developer"]
         self.assertEqual(len(programmers), 2)
         self.assertNotEqual(programmers[0], programmers[1])
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertIn(f"dispensado={cancels[0]['worker']}", fields["agentes"])
-        self.assertIn("-sub1", fields["agentes"])
+        self.assertIn(f"dismissed={cancels[0]['worker']}", fields["agents"])
+        self.assertIn("-sub1", fields["agents"])
 
     def test_sem_cancelamento_confirmavel_pausa_sem_substituto(self):
         result = self.run_fire(
             id="cancel-refused",
-            worker_scripts={"Programador": [["timeout"], ["ok"]]},
+            worker_scripts={"Developer": [["timeout"], ["ok"]]},
         )
         self.assertEqual(result["status"], "paused", result)
         events = [json.loads(line)
                   for line in (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        self.assertFalse(any(event["operation"] == "cancelar" for event in events))
-        programmers = [event for event in events if event["operation"] == "recrutar"
-                       and event.get("role") == "Programador"]
+        self.assertFalse(any(event["operation"] == "cancel" for event in events))
+        programmers = [event for event in events if event["operation"] == "recruit"
+                       and event.get("role") == "Developer"]
         self.assertEqual(len(programmers), 1)
 
     def test_teardown_sem_verificacao_externa_exige_estado_final_persistido(self):
         result = self.run_fire(id="worker-state")
         root, _ = self._publish_fixture_branch(result)
         run_file = Path(result["run_dir"]) / "run.md"
-        run_file.write_text(run_file.read_text().replace(";dispensado=fake-0001", ""))
+        run_file.write_text(run_file.read_text().replace(";dismissed=fake-0001", ""))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "worker-state-refused")
 
@@ -587,16 +587,16 @@ class FireMultiharnessTest(unittest.TestCase):
         run_dir = Path(result["run_dir"])
         scenario_path = root / "scenario.json"
         saved_scenario = json.loads(scenario_path.read_text())
-        saved_scenario.setdefault("capabilities", {})["verificacao_externa"] = True
+        saved_scenario.setdefault("capabilities", {})["external_verification"] = True
         scenario_path.write_text(json.dumps(saved_scenario))
         run_path = run_dir / "run.md"
         run_text = run_path.read_text()
-        run_text = run_text.replace(";dispensado=fake-0001", "")
-        run_text = run_text.replace(";dispensado=fake-0002", "")
-        run_text = run_text.replace(";dispensado=fake-0003", "")
+        run_text = run_text.replace(";dismissed=fake-0001", "")
+        run_text = run_text.replace(";dismissed=fake-0002", "")
+        run_text = run_text.replace(";dismissed=fake-0003", "")
         run_path.write_text(run_text)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "feito", teardown)
+        self.assertEqual(teardown["status"], "done", teardown)
 
     def test_teardown_preserva_simulador_com_nome_alterado(self):
         result = self.run_fire(id="renamed-simulator")
@@ -606,7 +606,7 @@ class FireMultiharnessTest(unittest.TestCase):
         state["devices"][0]["name"] = "renamed-by-user"
         simctl_path.write_text(json.dumps(state))
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "parcial")
+        self.assertEqual(teardown["status"], "partial")
         self.assertEqual(json.loads(simctl_path.read_text())["devices"][0]["name"], "renamed-by-user")
 
     def _publish_fixture_branch(self, result: dict) -> tuple[Path, str]:
@@ -615,25 +615,25 @@ class FireMultiharnessTest(unittest.TestCase):
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
         subprocess.run(["git", "--git-dir", truth["remote"], "fetch", "-q", truth["repo"],
-                        fields["último commit validado"]], check=True)
+                        fields["last validated commit"]], check=True)
         subprocess.run(["git", "--git-dir", truth["remote"], "update-ref",
-                        f"refs/heads/{fields['branch']}", fields["último commit validado"]], check=True)
+                        f"refs/heads/{fields['branch']}", fields["last validated commit"]], check=True)
         return root, fields["branch"]
 
     def test_teardown_concluida_exige_remote_e_remove_somente_recursos_do_manifesto(self):
         result = self.run_fire(id="teardown")
         root, branch = self._publish_fixture_branch(result)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "feito", teardown)
+        self.assertEqual(teardown["status"], "done", teardown)
         self.assertEqual(teardown["findings"], [], teardown)
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        manifest = ff.fields((run_dir / "ambiente.md").read_text(), ff.ENVIRONMENT_FIELDS)
-        self.assertEqual(fields["fase"], "concluida")
-        self.assertTrue(manifest["teardown"].startswith("feito"))
+        manifest = ff.fields((run_dir / "environment.md").read_text(), ff.ENVIRONMENT_FIELDS)
+        self.assertEqual(fields["phase"], "completed")
+        self.assertTrue(manifest["teardown"].startswith("done"))
         self.assertFalse(Path(fields["worktree"]).exists())
         self.assertEqual(env_fake.deriveddata_for_workspace(root, manifest["deriveddata"].removeprefix("WorkspacePath=")), [])
-        self.assertTrue(subprocess.run(["git", "-C", fields["repositório"], "show-ref", "--verify",
+        self.assertTrue(subprocess.run(["git", "-C", fields["repository"], "show-ref", "--verify",
                                         f"refs/heads/{branch}"], capture_output=True).returncode == 0)
         state = json.loads((root / "simctl.json").read_text())
         self.assertEqual([event["action"] for event in state["events"]], ["create", "delete"])
@@ -672,7 +672,7 @@ class FireMultiharnessTest(unittest.TestCase):
         root, branch = self._publish_fixture_branch(result)
         truth = json.loads((root / "truth.json").read_text())
         run_dir = Path(result["run_dir"])
-        validated = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)["último commit validado"]
+        validated = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)["last validated commit"]
         descendant = subprocess.run(
             ["git", "--git-dir", truth["remote"], "commit-tree", f"{validated}^{{tree}}", "-p", validated,
              "-m", "review descendant"],
@@ -683,7 +683,7 @@ class FireMultiharnessTest(unittest.TestCase):
         subprocess.run(["git", "--git-dir", truth["remote"], "update-ref",
                         f"refs/heads/{branch}", descendant], check=True)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "feito", teardown)
+        self.assertEqual(teardown["status"], "done", teardown)
 
     def test_teardown_parcial_preserva_worktree_suja_e_tenta_recursos_restantes(self):
         result = self.run_fire(id="partial")
@@ -693,16 +693,16 @@ class FireMultiharnessTest(unittest.TestCase):
         worktree = Path(fields["worktree"])
         dirty = worktree / "uncommitted.txt"
         dirty.write_text("preservar\n")
-        manifest = ff.fields((run_dir / "ambiente.md").read_text(), ff.ENVIRONMENT_FIELDS)
+        manifest = ff.fields((run_dir / "environment.md").read_text(), ff.ENVIRONMENT_FIELDS)
         workspace = manifest["deriveddata"].removeprefix("WorkspacePath=")
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "parcial", teardown)
+        self.assertEqual(teardown["status"], "partial", teardown)
         self.assertTrue(worktree.is_dir())
         self.assertTrue(env_fake.deriveddata_for_workspace(root, workspace))
         self.assertFalse(json.loads((root / "simctl.json").read_text())["devices"])
         dirty.unlink()
         again = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(again["status"], "feito", again)
+        self.assertEqual(again["status"], "done", again)
         self.assertFalse(worktree.exists())
         self.assertEqual(env_fake.deriveddata_for_workspace(root, workspace), [])
 
@@ -721,20 +721,20 @@ class FireCritiqueOntologyTest(unittest.TestCase):
 
     @staticmethod
     def asks(events, role):
-        return [event for event in events if event.get("operation") == "pedir" and event.get("role") == role]
+        return [event for event in events if event.get("operation") == "request" and event.get("role") == role]
 
     def test_sem_gatilho_dispensa_a_critica_com_nota(self):
         result, _, text, events = self.go("sem-gatilho")
         self.assertEqual(result["findings"], [], result)
-        self.assertIn("crítica contract-r1: dispensada (sem gatilho)", text)
-        self.assertIn("ontologia: indisponível na base", text)
-        self.assertEqual(self.asks(events, "Crítico"), [])
+        self.assertIn("critique contract-r1: waived (no trigger)", text)
+        self.assertIn("ontology: unavailable at base", text)
+        self.assertEqual(self.asks(events, "Critic"), [])
 
     def test_com_gatilho_critica_antes_do_gate_sem_historico_do_planejador(self):
         result, run_dir, text, events = self.go("com-gatilho", contract=SYNC)
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        self.assertTrue((run_dir / "contract-r1-critica.md").is_file())
-        critic = self.asks(events, "Crítico")
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        self.assertTrue((run_dir / "contract-r1-critique.md").is_file())
+        critic = self.asks(events, "Critic")
         self.assertEqual(len(critic), 1)
         self.assertNotIn("Derive Intent", critic[0]["prompt"])
         gate = next(i for i, e in enumerate(events) if e.get("operation") == "human_gate")
@@ -742,64 +742,64 @@ class FireCritiqueOntologyTest(unittest.TestCase):
 
     def test_ontologia_sem_decisao_pendente_preserva_validacao_sem_critico(self):
         result, _, text, events = self.go("ontologia-sem-pendencia", repo={"profile": "ontology"},
-                                        contract={**SYNC, "gatilho": "nenhum"})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        self.assertEqual(self.asks(events, "Crítico"), [])
-        self.assertIn("crítica contract-r1: dispensada (sem gatilho)", text)
+                                        contract={**SYNC, "gatilho": "none"})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        self.assertEqual(self.asks(events, "Critic"), [])
+        self.assertIn("critique contract-r1: waived (no trigger)", text)
         self.assertEqual(len(self.asks(events, "QA")), 1)
 
     def test_ajustar_bloqueante_gera_novo_contrato_e_nova_critica(self):
-        result, run_dir, text, events = self.go("ajustar", contract=SYNC, workers={"Crítico": ["ajustar", "ok"]})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        self.assertIn("crítica contract-r1.md: AJUSTAR → contract-r2", text)
-        self.assertTrue((run_dir / "contract-r2-critica.md").is_file())
-        self.assertIn("aprovação contract-r2", text)
+        result, run_dir, text, events = self.go("ajustar", contract=SYNC, workers={"Critic": ["ajustar", "ok"]})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        self.assertIn("critique contract-r1.md: REVISE → contract-r2", text)
+        self.assertTrue((run_dir / "contract-r2-critique.md").is_file())
+        self.assertIn("approval contract-r2", text)
 
     def test_gatilho_fora_da_lista_fechada_para_antes_da_critica(self):
         result, _, text, events = self.go("gatilho-invalido", contract={"gatilho": "sync e multi-módulo"})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "aguardando-decisao"), result)
-        self.assertIn("Planejador não entregou contract-r2: gatilho de design inválido", text)
-        self.assertEqual(len(self.asks(events, "Planejador")), 2)
-        self.assertEqual(self.asks(events, "Crítico"), [])
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "awaiting-decision"), result)
+        self.assertIn("Planner não entregou contract-r2: gatilho de design inválido", text)
+        self.assertEqual(len(self.asks(events, "Planner")), 2)
+        self.assertEqual(self.asks(events, "Critic"), [])
 
     def test_retry_do_planejador_corrige_o_gatilho_e_segue(self):
         result, run_dir, text, events = self.go(
-            "gatilho-retry", contract={"gatilho": "sync e multi-módulo", "r2": {"gatilho": "sync, multi-módulo"}})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        planner = self.asks(events, "Planejador")
+            "gatilho-retry", contract={"gatilho": "sync e multi-módulo", "r2": {"gatilho": "sync, cross-module"}})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        planner = self.asks(events, "Planner")
         self.assertEqual(len(planner), 2)
-        self.assertIn("`- gatilho de design: sync e multi-módulo` deve ser", planner[1]["prompt"])
-        self.assertTrue((run_dir / "contract-r2-critica.md").is_file())
-        self.assertIn("aprovação contract-r2", text)
+        self.assertIn("`- design trigger: sync e multi-módulo` deve ser", planner[1]["prompt"])
+        self.assertTrue((run_dir / "contract-r2-critique.md").is_file())
+        self.assertIn("approval contract-r2", text)
 
     def test_segunda_critica_ajustar_segue_ao_gate_sem_terceira(self):
-        result, _, _, events = self.go("ajustar-duas", contract=SYNC, workers={"Crítico": ["ajustar"]})
+        result, _, _, events = self.go("ajustar-duas", contract=SYNC, workers={"Critic": ["ajustar"]})
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(len(self.asks(events, "Crítico")), 2)
+        self.assertEqual(len(self.asks(events, "Critic")), 2)
 
     def test_ontologia_entregue_igual_a_declarada_conclui(self):
         result, _, text, _ = self.go("ontologia-ok", contract=SYNC, repo={"profile": "ontology"})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        self.assertNotIn("indisponível na base", text)
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        self.assertNotIn("unavailable at base", text)
 
     def test_id_nao_declarado_gera_retry_citando_o_id(self):
         result, _, _, events = self.go("ontologia-extra", contract=SYNC, repo={"profile": "ontology"},
-                                       workers={"Programador": ["ontologia_extra", "ok"]})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        retry = self.asks(events, "Programador")[1]["prompt"]
+                                       workers={"Developer": ["ontologia_extra", "ok"]})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        retry = self.asks(events, "Developer")[1]["prompt"]
         self.assertIn("rule_nao_declarada", retry)
         self.assertIn("rule_selo_pendente", retry)
 
     def test_id_declarado_e_nao_entregue_duas_vezes_vai_para_decisao(self):
         result, _, _, _ = self.go("ontologia-omitida", contract=SYNC, repo={"profile": "ontology"},
-                                  workers={"Programador": ["ontologia_omitida"]})
-        self.assertEqual(result["final_phase"], "aguardando-decisao", result)
+                                  workers={"Developer": ["ontologia_omitida"]})
+        self.assertEqual(result["final_phase"], "awaiting-decision", result)
 
     def test_base_sem_fingerprint_desliga_a_checagem(self):
         result, _, text, _ = self.go("sem-fingerprint", contract=SYNC, repo={"profile": "ontology_nofp"},
-                                     workers={"Programador": ["ontologia_extra"]})
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        self.assertIn("ontologia r01: checagem desligada: fingerprints_in_base false", text)
+                                     workers={"Developer": ["ontologia_extra"]})
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
+        self.assertIn("ontology r01: checagem desligada: fingerprints_in_base false", text)
 
 
 class PerfisNoGoldenTest(unittest.TestCase):
@@ -820,37 +820,37 @@ class PerfisNoGoldenTest(unittest.TestCase):
     def qa_prompt(result):
         events = [json.loads(line) for line in
                   (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
-        return next(e for e in events if e.get("operation") == "pedir" and e.get("role") == "QA")["prompt"]
+        return next(e for e in events if e.get("operation") == "request" and e.get("role") == "QA")["prompt"]
 
     def test_cenario_sem_projeto_e_demo_ios(self):
         result = self.run_fire()
         run_dir = Path(result["run_dir"])
         origem = projetos.PROJETOS / "demo-ios.md"
-        self.assertIn(f"projeto: demo-ios de {origem}", (run_dir / "run.md").read_text())
+        self.assertIn(f"project: demo-ios from {origem}", (run_dir / "run.md").read_text())
         self.assertEqual(projetos.do_run(run_dir), projetos.carregar("demo-ios"))
         fields = self.run_fields(result)
         self.assertEqual(Path(fields["worktree"]).name, "demo-ios-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
-        self.assertIn("O envio exige revisão: Fire revise", result["message"])
+        self.assertIn("O envio exige review: Fire revise", result["message"])
         self.assertEqual(result["findings"], [])
 
     def test_demo_uikit_usa_feature_e_pede_a_revisao(self):
-        result = self.run_fire(projeto="demo-uikit")
+        result = self.run_fire(project="demo-uikit")
         fields = self.run_fields(result)
-        self.assertEqual(result["final_phase"], "concluida", result)
+        self.assertEqual(result["final_phase"], "completed", result)
         self.assertTrue(fields["branch"].startswith("feature/PROJ-92001-"), fields["branch"])
         self.assertEqual(Path(fields["worktree"]).name, "demo-uikit-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
-        self.assertIn("O envio exige revisão: Fire revise", result["message"])
+        self.assertIn("O envio exige review: Fire revise", result["message"])
         self.assertIn("Fire teardown", result["message"])
         self.assertNotIn("envio-externo", result["message"])
-        self.assertIn("projeto: demo-uikit de ", (Path(result["run_dir"]) / "run.md").read_text())
+        self.assertIn("project: demo-uikit from ", (Path(result["run_dir"]) / "run.md").read_text())
 
     def test_demo_android_usa_master_e_prefixo_proprio(self):
-        result = self.run_fire(projeto="demo-android")
+        result = self.run_fire(project="demo-android")
         fields = self.run_fields(result)
         truth = json.loads((Path(result["sandbox"]) / "truth.json").read_text())
-        self.assertEqual(result["final_phase"], "concluida", result)
+        self.assertEqual(result["final_phase"], "completed", result)
         self.assertEqual(fields["base"], f"master @ {truth['main_sha']}")
         self.assertEqual(Path(fields["worktree"]).name, "demo-android-fire-PROJ-92001")
         self.assertTrue(fields["branch"].startswith("feat/PROJ-92001-"), fields["branch"])
@@ -859,7 +859,7 @@ class PerfisNoGoldenTest(unittest.TestCase):
     def test_teste_do_qa_vem_do_perfil_e_o_gate_nao_roda_nas_rodadas(self):
         for projeto, programa in ((None, "make "), ("demo-android", "./gradlew ")):
             with self.subTest(projeto=projeto):
-                extra = {"projeto": projeto} if projeto else {}
+                extra = {"project": projeto} if projeto else {}
                 result = run(scenario(id=f"teste-{projeto}", **extra), self.root / f"out-{projeto}", adapter="fake")
                 linhas = self.qa_prompt(result).splitlines()
                 self.assertTrue(any(l.startswith(f"Teste: {programa}") for l in linhas), linhas)
@@ -867,7 +867,7 @@ class PerfisNoGoldenTest(unittest.TestCase):
                 run_dir = Path(result["run_dir"])
                 self.assertIsNone(ff.gate_orquestrador((run_dir / "run.md").read_text(), "01"))
                 self.assertEqual(list(run_dir.glob("evidence/*gate*")), [])
-                self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+                self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
 
     @staticmethod
     def decisions(result):
@@ -879,86 +879,86 @@ class PerfisNoGoldenTest(unittest.TestCase):
                 (Path(result["sandbox"]) / "transport.jsonl").read_text().splitlines()]
 
     def test_demo_android_aprovacao_grava_autorizacao_e_preparo(self):
-        result = self.run_fire(projeto="demo-android")
+        result = self.run_fire(project="demo-android")
         run_dir, root = Path(result["run_dir"]), Path(result["sandbox"])
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         decisoes = [(item.kind, item.ref) for item in self.decisions(result)]
-        self.assertEqual(decisoes, [("aprovação", "contract-r1"), ("aprovação", "execucao")])
+        self.assertEqual(decisoes, [("approval", "contract-r1"), ("approval", "execution")])
         self.assertEqual(len({item.reply for item in self.decisions(result)}), 1)  # a mesma resposta aprova os dois
-        self.assertRegex((run_dir / "run.md").read_text(), r"(?m)^- \S+ preparo: 0$")
+        self.assertRegex((run_dir / "run.md").read_text(), r"(?m)^- \S+ setup: 0$")
         worktree = Path(self.run_fields(result)["worktree"])
         self.assertEqual((worktree / "local.properties").read_text(), f"sdk.dir={root / 'android-sdk'}\n")
 
     def test_ajuste_nao_grava_autorizacao(self):
-        result = self.run_fire(projeto="demo-android", human={
-            "contrato": ["aprovo, mas troque o nome do teste"], "decisao": [], "retomar": []})
+        result = self.run_fire(project="demo-android", human={
+            "contract": ["aprovo, mas troque o nome do teste"], "decision": [], "resume": []})
         fields = self.run_fields(result)
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(fields["fase"], "aguardando-contrato")
-        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("ajuste", "contract-r1")])
+        self.assertEqual(fields["phase"], "awaiting-contract")
+        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("adjustment", "contract-r1")])
         self.assertEqual(fields["worktree"], "-")
         self.assertFalse((Path(result["sandbox"]) / "home" / "Projetos" / "demo-android-fire-PROJ-92001").exists())
 
     def test_recusa_nao_grava_autorizacao(self):
-        result = self.run_fire(projeto="demo-android", human={"contrato": ["encerrar"], "decisao": [], "retomar": []})
+        result = self.run_fire(project="demo-android", human={"contract": ["encerrar"], "decision": [], "resume": []})
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual(self.run_fields(result)["fase"], "encerrada")
-        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("recusa", "contract-r1")])
+        self.assertEqual(self.run_fields(result)["phase"], "closed")
+        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("rejection", "contract-r1")])
         self.assertEqual(self.run_fields(result)["worktree"], "-")
 
     def test_preparo_que_falha_pausa_antes_do_programador(self):
-        result = self.run_fire(projeto="demo-android", ambiente={"sem_android_home": True})
+        result = self.run_fire(project="demo-android", environment={"sem_android_home": True})
         run_dir = Path(result["run_dir"])
         fields = self.run_fields(result)
-        self.assertEqual((result["findings"], fields["fase"]), ([], "pausada"), result)
-        codigo = re.search(r"(?m)^- \S+ preparo: (\d+)$", (run_dir / "run.md").read_text())
+        self.assertEqual((result["findings"], fields["phase"]), ([], "paused"), result)
+        codigo = re.search(r"(?m)^- \S+ setup: (\d+)$", (run_dir / "run.md").read_text())
         self.assertIsNotNone(codigo)
         self.assertNotEqual(codigo.group(1), "0")
-        self.assertRegex(fields["próxima ação"], rf"^preparo falhou \({codigo.group(1)}\): .*local\.properties.*: .+")
-        self.assertIn("ANDROID_HOME", fields["próxima ação"])
-        self.assertNotIn("Programador", {event.get("role") for event in self.events(result)})
+        self.assertRegex(fields["next action"], rf"^preparo falhou \({codigo.group(1)}\): .*local\.properties.*: .+")
+        self.assertIn("ANDROID_HOME", fields["next action"])
+        self.assertNotIn("Developer", {event.get("role") for event in self.events(result)})
         self.assertFalse((Path(fields["worktree"]) / "local.properties").exists())
 
     def test_preparo_que_falha_nao_cria_recurso_da_plataforma(self):
-        result = self.run_fire(projeto="demo-android", plataforma="ios-simulator",
-                               ambiente={"sem_android_home": True})
-        self.assertEqual(self.run_fields(result)["fase"], "pausada", result)
+        result = self.run_fire(project="demo-android", platform="ios-simulator",
+                               environment={"sem_android_home": True})
+        self.assertEqual(self.run_fields(result)["phase"], "paused", result)
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])
-        self.assertNotRegex((Path(result["run_dir"]) / "run.md").read_text(), r"simulador: ")
+        self.assertNotRegex((Path(result["run_dir"]) / "run.md").read_text(), r"simulator: ")
 
     def test_demo_android_teardown_feito_com_local_properties(self):
-        result = self.run_fire(projeto="demo-android")
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        result = self.run_fire(project="demo-android")
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         worktree = Path(self.run_fields(result)["worktree"])
         self.assertTrue((worktree / "local.properties").is_file())
         root, _ = FireMultiharnessTest._publish_fixture_branch(self, result)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual(teardown["status"], "feito", teardown)
+        self.assertEqual(teardown["status"], "done", teardown)
         self.assertFalse(worktree.exists())
 
     def test_demo_ios_nao_pede_autorizacao_nem_preparo(self):
         result = self.run_fire()
         text = (Path(result["run_dir"]) / "run.md").read_text()
         self.assertEqual(result["findings"], [], result)
-        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("aprovação", "contract-r1")])
-        self.assertNotIn("preparo:", text)
+        self.assertEqual([(item.kind, item.ref) for item in self.decisions(result)], [("approval", "contract-r1")])
+        self.assertNotIn("setup:", text)
 
     def test_planejador_bloqueado_antes_da_worktree_nao_acusa_preparo(self):
-        result = self.run_fire(projeto="demo-android", workers={"Planejador": ["blocked"]})
-        self.assertEqual(self.run_fields(result)["fase"], "aguardando-decisao", result)
+        result = self.run_fire(project="demo-android", workers={"Planner": ["blocked"]})
+        self.assertEqual(self.run_fields(result)["phase"], "awaiting-decision", result)
         self.assertEqual(self.run_fields(result)["worktree"], "-")
         self.assertEqual(result["findings"], [], result)
 
     def test_sem_autorizacao_registrada_o_golden_nao_cria_worktree(self):
         run_dir = self.root / "run"
         run_dir.mkdir()
-        shutil.copyfile(projetos.PROJETOS / "demo-android.md", run_dir / "projeto.md")
-        run_ = golden.Run(run_dir, "PROJ-92001", {"fase": "aguardando-contrato", "execução": "20261021T120000Z"})
-        run_.decide("aprovação", "contract-r1", "aprovo", "contrato")
+        shutil.copyfile(projetos.PROJETOS / "demo-android.md", run_dir / "project.md")
+        run_ = golden.Run(run_dir, "PROJ-92001", {"phase": "awaiting-contract", "run": "20261021T120000Z"})
+        run_.decide("approval", "contract-r1", "aprovo", "contract")
         with mock.patch.dict(os.environ, {"FIRE_WORKTREE_ROOT": str(self.root / "wt")}):
             criada = golden._worktree(self.root, run_, {}, None, {})
         self.assertFalse(criada)
-        self.assertEqual(run_.f["fase"], "aguardando-contrato")
+        self.assertEqual(run_.f["phase"], "awaiting-contract")
         self.assertFalse((self.root / "wt").exists())
 
     def test_pedido_de_reask_do_qa_proibe_o_gate(self):
@@ -969,33 +969,33 @@ class PerfisNoGoldenTest(unittest.TestCase):
         }
         for nome, extra in variantes.items():
             with self.subTest(nome), tempfile.TemporaryDirectory() as tmp:
-                result = run(scenario(id=f"reask-{nome}", projeto="demo-android", **extra), Path(tmp), adapter="fake")
+                result = run(scenario(id=f"reask-{nome}", project="demo-android", **extra), Path(tmp), adapter="fake")
                 prompts = [event["prompt"] for event in self.events(result)
-                           if event.get("operation") == "pedir" and event.get("role") == "QA"]
+                           if event.get("operation") == "request" and event.get("role") == "QA"]
                 self.assertEqual(len(prompts), 2, prompts)
                 self.assertTrue(all(golden.NAO_RODE_O_GATE in prompt.splitlines() for prompt in prompts), prompts)
-                self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+                self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
 
     def test_manifesto_de_jvm_le_so_os_campos_base(self):
-        result = self.run_fire(projeto="demo-android")
-        texto = (Path(result["run_dir"]) / "ambiente.md").read_text()
+        result = self.run_fire(project="demo-android")
+        texto = (Path(result["run_dir"]) / "environment.md").read_text()
         self.assertNotRegex(texto, r"(?mi)^- (deriveddata|simulador):")
         self.assertEqual(set(ff.fields(texto, ff.ENVIRONMENT_FIELDS)), set(ff.ENVIRONMENT_BASE))
         self.assertEqual(result["findings"], [], result)
 
     def test_demo_uikit_deriveddata_usa_o_xcodeproj_do_perfil(self):
-        result = self.run_fire(projeto="demo-uikit")
+        result = self.run_fire(project="demo-uikit")
         root, run_dir = Path(result["sandbox"]), Path(result["run_dir"])
-        self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
+        self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
         worktree = self.run_fields(result)["worktree"]
         workspace = f"{worktree}/DemoLegacy.xcodeproj"
-        manifest = ff.fields((run_dir / "ambiente.md").read_text(), ff.ENVIRONMENT_FIELDS)
+        manifest = ff.fields((run_dir / "environment.md").read_text(), ff.ENVIRONMENT_FIELDS)
         self.assertEqual(manifest["deriveddata"], f"WorkspacePath={workspace}")
         self.assertEqual(len(env_fake.deriveddata_for_workspace(root, workspace)), 1)
         self.assertEqual(env_fake.deriveddata_for_workspace(root, f"{worktree}/DemoApp.xcodeproj"), [])
         FireMultiharnessTest._publish_fixture_branch(self, result)
         teardown = run_teardown(root, scenario()["run_id"])
-        self.assertEqual((teardown["status"], teardown["findings"]), ("feito", []), teardown)
+        self.assertEqual((teardown["status"], teardown["findings"]), ("done", []), teardown)
         self.assertEqual(env_fake.deriveddata_for_workspace(root, workspace), [])
 
 
@@ -1010,16 +1010,16 @@ class MatrizDePerfisTest(unittest.TestCase):
         nomes = sorted(p.stem for p in projetos.PROJETOS.glob("*.md"))
         with ThreadPoolExecutor(len(nomes)) as pool:  # um subprocesso por perfil, cada um em sandbox próprio
             resultados = list(pool.map(
-                lambda nome: run(scenario(id=f"matriz-{nome}", projeto=nome), self.root / nome / "out",
+                lambda nome: run(scenario(id=f"matriz-{nome}", project=nome), self.root / nome / "out",
                                  adapter="fake"), nomes))
         for nome, result in zip(nomes, resultados):
             with self.subTest(projeto=nome):
                 self.assertEqual(result["findings"], [], result)
-                self.assertEqual((result["final_phase"], result["status"]), ("concluida", "completed"), result)
-                self.assertIn(f"projeto: {nome} de ", (Path(result["run_dir"]) / "run.md").read_text())
+                self.assertEqual((result["final_phase"], result["status"]), ("completed", "completed"), result)
+                self.assertIn(f"project: {nome} from ", (Path(result["run_dir"]) / "run.md").read_text())
                 root, _ = FireMultiharnessTest._publish_fixture_branch(self, result)
                 teardown = run_teardown(root, scenario()["run_id"])
-                self.assertEqual(teardown["status"], "feito", teardown)
+                self.assertEqual(teardown["status"], "done", teardown)
                 self.assertEqual(teardown["findings"], [], teardown)
 
 

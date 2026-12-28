@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Monta os insumos do Programador fora do run_dir: o contrato sem Expectations e uma cópia do ticket.
+"""Monta os insumos do Developer fora do run_dir: o contrato sem Expectations e uma cópia do ticket.
 
 Uso: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>
      python3 inputs.py --check <run_dir>/contract-rN.md
 
-Grava <insumos>/implementacao.md e <insumos>/ticket.md e imprime o caminho de implementacao.md.
+Grava <insumos>/implementation.md e <insumos>/ticket.md e imprime o caminho de implementation.md.
 Copia também <run_dir>/design/, quando existe, para <insumos>/design/: os caminhos relativos de
-`## Anexos` do ticket valem nas duas cópias.
+`## Attachments` do ticket valem nas duas cópias.
 Com --check, só confere o contrato, sem gravar nada: o passo 4 da etapa 2 o roda antes do gate.
 Sai com 1 se uma entrada não existe ou há referência ambígua a Expectations fora da seção privada."""
 from __future__ import annotations
@@ -41,7 +41,7 @@ def split_contract(contract: str) -> tuple[list[str], set[str]]:
 def implementation_text(contract: str) -> str:
     """Remove a seção privada; referências aos IDs dela fora da seção exigem revisão do contrato."""
     lines, private_ids = split_contract(contract)
-    text = "\n".join(["# Insumos do Programador", *lines]).rstrip() + "\n"
+    text = "\n".join(["# Developer inputs", *lines]).rstrip() + "\n"
     ambiguous = private_ids.intersection(EXPECTATION_ID.findall(text))
     if ambiguous:
         raise ValueError(f"referência ambígua fora de Expectations: {', '.join(sorted(ambiguous))}; "
@@ -69,7 +69,7 @@ def main(argv: list[str]) -> int:
         return 0
     ticket, out = paths[1:]
     out.mkdir(parents=True, exist_ok=True)
-    target = out / "implementacao.md"
+    target = out / "implementation.md"
     target.write_text(text)
     shutil.copyfile(ticket, out / "ticket.md")
     if (design := ticket.parent / "design").is_dir():

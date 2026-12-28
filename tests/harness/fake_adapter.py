@@ -36,7 +36,7 @@ class FakeAdapter:
 
     def discover(self) -> dict:
         profiles = self.scenario.get("profiles", ["fake-worker"])
-        self._event("descobrir", profiles=profiles)
+        self._event("discover", profiles=profiles)
         return {"profiles": profiles}
 
     def recruit(self, *, role: str, name: str, profile: str, directory: str) -> dict:
@@ -60,7 +60,7 @@ class FakeAdapter:
             "status": "idle", "behaviors": list(behaviors), "asks": 0, "absence_checks": 0,
         }
         self._save(state)
-        self._event("recrutar", worker=worker_id, role=role, name=name, directory=directory)
+        self._event("recruit", worker=worker_id, role=role, name=name, directory=directory)
         return {"worker_id": worker_id, "name": name}
 
     def ask(self, worker_id: str, request: dict) -> dict:
@@ -77,11 +77,11 @@ class FakeAdapter:
         worker["asks"] += 1
         worker["status"] = "running"
         self._save(state)
-        payload = {**request, "papel": worker["role"], "diretório": worker["directory"], "behavior": behavior}
+        payload = {**request, "role": worker["role"], "directory": worker["directory"], "behavior": behavior}
         if worker["role"] == "QA":
             payload["contract_path"] = request.get("contract_path", "")
-        if worker["role"] == "Programador":
-            payload["diretório"] = worker["directory"]
+        if worker["role"] == "Developer":
+            payload["directory"] = worker["directory"]
         process = subprocess.run([sys.executable, str(HARNESS / "fake_worker.py")],
                                  input=json.dumps(payload), text=True, capture_output=True,
                                  env={**os.environ, "FIRE_HARNESS_SANDBOX": str(self.root)})
@@ -89,7 +89,7 @@ class FakeAdapter:
             worker["status"] = "indeterminate"
             self._save(state)
             error = process.stderr or process.stdout
-            self._event("pedir", worker=worker_id, status=worker["status"], error=error)
+            self._event("request", worker=worker_id, status=worker["status"], error=error)
             return {"state": "indeterminate", "error": error}
         result = json.loads(process.stdout)
         marker = result.get("marker")
@@ -98,7 +98,7 @@ class FakeAdapter:
                                 marker.split(" ", 1)[0] if marker else "", "indeterminate")
         worker["marker"] = marker
         self._save(state)
-        self._event("pedir", worker=worker_id, role=worker["role"], status=worker["status"],
+        self._event("request", worker=worker_id, role=worker["role"], status=worker["status"],
                     marker=marker, prompt=request.get("prompt", ""), fields=sorted(request))
         return {"state": worker["status"], "marker": marker}
 
@@ -112,7 +112,7 @@ class FakeAdapter:
             if worker["absence_checks"] >= 2:
                 worker["status"] = "absent_confirmed"
             self._save(state)
-        self._event("verificar", worker=worker_id, state=worker["status"])
+        self._event("verify", worker=worker_id, state=worker["status"])
         return {"state": worker["status"]}
 
     def cancel(self, worker_id: str) -> dict:
@@ -120,15 +120,15 @@ class FakeAdapter:
         worker = state["workers"].get(worker_id)
         if not worker:
             raise ValueError(f"worker não encontrado: {worker_id}")
-        declared = self.scenario.get("capabilities", {}).get("cancelamento_confirmavel", False)
-        confirmable = declared if isinstance(declared, bool) else str(declared).lower() == "sim"
+        declared = self.scenario.get("capabilities", {}).get("confirmable_cancel", False)
+        confirmable = declared if isinstance(declared, bool) else str(declared).lower() == "yes"
         if not confirmable:
             raise ValueError(f"cancelamento não confirmável pelo adapter: {worker_id}")
         if worker["status"] in FINAL:
             raise ValueError(f"worker já está em estado final: {worker_id}")
         worker["status"] = "cancelled"
         self._save(state)
-        self._event("cancelar", worker=worker_id, status=worker["status"])
+        self._event("cancel", worker=worker_id, status=worker["status"])
         return {"state": "cancelled"}
 
     def dismiss(self, worker_id: str) -> dict:
@@ -140,7 +140,7 @@ class FakeAdapter:
             raise ValueError(f"worker pode continuar escrevendo: {worker_id}")
         worker["status"] = "dismissed"
         self._save(state)
-        self._event("dispensar", worker=worker_id, status=worker["status"])
+        self._event("dismiss", worker=worker_id, status=worker["status"])
         return {"state": "dismissed"}
 
 
@@ -150,17 +150,17 @@ def main(args: list[str]) -> int:
     try:
         request = json.load(sys.stdin)
         operation = args[0] if args else request.pop("operation", "")
-        if operation == "descobrir":
+        if operation == "discover":
             result = adapter.discover()
-        elif operation == "recrutar":
+        elif operation == "recruit":
             result = adapter.recruit(**request)
-        elif operation == "pedir":
+        elif operation == "request":
             result = adapter.ask(**request)
-        elif operation == "verificar":
+        elif operation == "verify":
             result = adapter.verify(**request)
-        elif operation == "cancelar":
+        elif operation == "cancel":
             result = adapter.cancel(**request)
-        elif operation == "dispensar":
+        elif operation == "dismiss":
             result = adapter.dismiss(**request)
         else:
             raise ValueError(f"operação desconhecida: {operation}")

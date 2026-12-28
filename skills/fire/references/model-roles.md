@@ -4,11 +4,11 @@ A independência do veredito vem de produtor e verificador em linhas de modelo d
 
 | Papel | Modelo | Effort | Verificado por |
 | --- | --- | --- | --- |
-| Orquestrador | opus | low | humano (gates) |
-| Planejador | opus | medium | Crítico e humano |
-| Crítico | sonnet | high | humano (gate do contrato) |
-| Programador | sonnet | high | QA e Revisor |
+| Orchestrator | opus | low | humano (gates) |
+| Planner | opus | medium | Critic e humano |
+| Critic | sonnet | high | humano (gate do contrato) |
+| Developer | sonnet | high | QA e Reviewer |
 | QA | opus | medium | `rounds.py qa` |
-| Revisor | opus | medium | humano |
-| Piloto (auto drive) | sonnet | high | humano (gate final) |
-| Sonda | haiku | low | saída do script |
+| Reviewer | opus | medium | human |
+| Pilot (auto drive) | sonnet | high | humano (gate final) |
+| Probe | haiku | low | saída do script |

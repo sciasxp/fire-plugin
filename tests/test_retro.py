@@ -15,7 +15,7 @@ import retro  # noqa: E402
 
 SCRIPT = SCRIPTS / "retro.py"
 RUN_ID = "20261016T120000Z"
-PEDIDO = f"papel: {{papel}}\nexecução: {RUN_ID}\nfase: build\nrodada: 01\n\ntexto"
+PEDIDO = f"role: {{papel}}\nrun: {RUN_ID}\nphase: build\nround: 01\n\ntexto"
 
 
 def claude(caminho: Path, primeira: str, eventos: list[dict]) -> None:
@@ -42,17 +42,17 @@ class RetroTest(unittest.TestCase):
         self.run_dir = raiz / "out" / "PROJ-1" / RUN_ID
         self.run_dir.mkdir(parents=True)
         (self.run_dir / "run.md").write_text(
-            f"# Fire PROJ-1\n- ticket: PROJ-1\n- execução: {RUN_ID}\n- fase: concluida\n- rodada: 02\n"
-            "- agentes: Planejador=dispensado=t1;Programador-r01=dispensado=t2;QA-r01=dispensado=t3\n\n## Notas\n")
+            f"# Fire PROJ-1\n- ticket: PROJ-1\n- run: {RUN_ID}\n- phase: completed\n- round: 02\n"
+            "- agents: Planner=dismissed=t1;Developer-r01=dismissed=t2;QA-r01=dismissed=t3\n\n## Notes\n")
         (self.run_dir / "contract-r1.md").write_text("x")
-        (self.run_dir / "contract-r1-critica.md").write_text("x")
+        (self.run_dir / "contract-r1-critique.md").write_text("x")
         (self.run_dir / "round-01-build.md").write_text(
-            "# Build rodada 01\n- commit: abc\n## Plano\n## Obstáculos\n"
-            "- make test → 2; porta 8080 ocupada; contorno: usei 8081; fonte: plataformas/ios-simulator.md\n"
-            "## Limitações\n")
-        (self.run_dir / "round-01-build-retry.md").write_text("# Build\n## Obstáculos\n-\n")
+            "# Build round 01\n- commit: abc\n## Plan\n## Obstacles\n"
+            "- make test → 2; porta 8080 ocupada; workaround: usei 8081; source: plataformas/ios-simulator.md\n"
+            "## Limitations\n")
+        (self.run_dir / "round-01-build-retry.md").write_text("# Build\n## Obstacles\n-\n")
         (self.run_dir / "round-01-qa.md").write_text(
-            "# QA rodada 01\n- veredito: FAIL\n\n## Sintoma\n- E3: testSalvaOffline: não salvou\n## Observações\n")
+            "# QA round 01\n- verdict: FAIL\n\n## Symptom\n- E3: testSalvaOffline: não salvou\n## Observations\n")
         self.claude_dir = raiz / "claude"
         self.env = {**os.environ, "FIRE_RETRO_CLAUDE_DIR": str(self.claude_dir)}
         self.antigo = os.environ.copy()
@@ -64,8 +64,8 @@ class RetroTest(unittest.TestCase):
 
     def test_obstaculos_declarados_e_falhas(self):
         saida = self.montar()
-        self.assertIn("- round-01-build: make test → 2; porta 8080 ocupada; contorno: usei 8081; "
-                      "fonte: plataformas/ios-simulator.md", saida)
+        self.assertIn("- round-01-build: make test → 2; porta 8080 ocupada; workaround: usei 8081; "
+                      "source: plataformas/ios-simulator.md", saida)
         self.assertIn("- novo pedido: round-01-build-retry.md", saida)
         self.assertIn("- FAIL round-01-qa: E3: testSalvaOffline", saida)
         self.assertIn("- revisões de contrato: 1", saida)
@@ -74,15 +74,15 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- achados: 1", saida)
 
     def test_erros_do_claude_agrupados_por_mensagem(self):
-        for nome, papel in (("a.jsonl", "QA"), ("sub/subagents/b.jsonl", "Programador")):
+        for nome, papel in (("a.jsonl", "QA"), ("sub/subagents/b.jsonl", "Developer")):
             claude(self.claude_dir / "p" / nome, PEDIDO.format(papel=papel), [
                 uso("1", "echo ===; ls"), resultado("1", "Exit code 1\n(eval):1: === not found"),
                 uso("2", "grep -c x f"), resultado("2", "Exit code 1\n0"),
                 uso("3", "make test"), resultado("3", "ok", erro=False),
             ])
         saida = self.montar()
-        self.assertIn("- ×2 (QA r01, Programador r01): (eval):1: === not found ← `Bash: echo ===; ls`", saida)
-        self.assertIn("- ×2 (QA r01, Programador r01): 0 ← `Bash: grep -c x f`", saida)
+        self.assertIn("- ×2 (QA r01, Developer r01): (eval):1: === not found ← `Bash: echo ===; ls`", saida)
+        self.assertIn("- ×2 (QA r01, Developer r01): 0 ← `Bash: grep -c x f`", saida)
         self.assertIn("- erros de ferramenta: 2", saida)
         self.assertIn("- saídas não zero sem erro: 2", saida)
         self.assertIn("- chamadas de ferramenta: 6", saida)
@@ -90,7 +90,7 @@ class RetroTest(unittest.TestCase):
 
     def test_ignora_sessao_sem_pedido_e_de_outra_execucao_ou_antiga(self):
         erro = [uso("1", "x"), resultado("1", "zsh: command not found: x")]
-        claude(self.claude_dir / "orq.jsonl", f"Fire para PROJ-1\nexecução: {RUN_ID}", erro)
+        claude(self.claude_dir / "orq.jsonl", f"Fire para PROJ-1\nrun: {RUN_ID}", erro)
         claude(self.claude_dir / "outra.jsonl", PEDIDO.format(papel="QA").replace(RUN_ID, "20261016T130000Z"), erro)
         velho = self.claude_dir / "velho.jsonl"
         claude(velho, PEDIDO.format(papel="QA"), erro)
@@ -98,35 +98,35 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- transcripts: 0", self.montar())
 
     def test_pedido_colado_pelo_terminal(self):
-        colado = f"\n<pasted_content>\n<hc from=\"t3m\">papel: QA\nexecução: {RUN_ID}\nrodada: 01\n"
+        colado = f"\n<pasted_content>\n<hc from=\"t3m\">role: QA\nrun: {RUN_ID}\nround: 01\n"
         claude(self.claude_dir / "h.jsonl", colado, [uso("1", "x"), resultado("1", "zsh: command not found: x")])
         self.assertIn("- ×1 (QA r01): zsh: command not found: x ← `Bash: x`", self.montar())
 
     def test_pedido_pelo_caminho_do_arquivo(self):
-        # 1ª mensagem que só aponta o arquivo: papel e o caminho do pedido, sem `execução:`
-        texto = "papel: {papel}\nLeia o arquivo /x/PROJ-1/{run}/pedidos/{nome} e siga o Pedido escrito nele."
+        # 1ª mensagem que só aponta o arquivo: papel e o caminho do pedido, sem `run:`
+        texto = "role: {papel}\nLeia o arquivo /x/PROJ-1/{run}/requests/{nome} e siga o Pedido escrito nele."
         claude(self.claude_dir / "a.jsonl", texto.format(papel="QA", run=RUN_ID, nome="qa-r02.md"),
                [uso("1", "x"), resultado("1", "zsh: command not found: x")])
-        claude(self.claude_dir / "b.jsonl", texto.format(papel="Revisor", run="20250101T000000Z", nome="revisor-r01.md"),
+        claude(self.claude_dir / "b.jsonl", texto.format(papel="Reviewer", run="20250101T000000Z", nome="revisor-r01.md"),
                [uso("1", "y"), resultado("1", "zsh: command not found: y")])
         saida = self.montar()
         self.assertIn("- ×1 (QA r02): zsh: command not found: x ← `Bash: x`", saida)
         self.assertNotIn("command not found: y", saida)
 
     def test_pedido_pelo_caminho_vale_para_revisor_piloto_e_sonda(self):
-        # revisor-NN, piloto-NN e sonda.md não seguem o <papel>-rNN dos demais (request.py)
-        texto = "papel: {papel}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/pedidos/{nome} e siga o Pedido escrito nele."
-        for arquivo, papel, nome in (("r.jsonl", "Revisor", "revisor-03.md"), ("p.jsonl", "Piloto", "piloto-02.md"),
-                                     ("s.jsonl", "Sonda", "sonda.md")):
+        # reviewer-NN, pilot-NN e probe.md não seguem o <papel>-rNN dos demais (request.py)
+        texto = "role: {papel}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/requests/{nome} e siga o Pedido escrito nele."
+        for arquivo, papel, nome in (("r.jsonl", "Reviewer", "reviewer-03.md"), ("p.jsonl", "Pilot", "pilot-02.md"),
+                                     ("s.jsonl", "Probe", "probe.md")):
             claude(self.claude_dir / arquivo, texto.format(papel=papel, nome=nome),
                    [uso("1", "z"), resultado("1", "zsh: command not found: z")])
-        self.assertIn("- ×3 (Piloto r02, Revisor r03, Sonda): zsh: command not found: z ← `Bash: z`", self.montar())
+        self.assertIn("- ×3 (Pilot r02, Reviewer r03, Probe): zsh: command not found: z ← `Bash: z`", self.montar())
 
     def test_pedido_do_programador_pela_copia_nos_insumos(self):
-        # o Programador não recebe o run_dir: lê a cópia em <insumos>/pedido-<arquivo> (request.py)
-        texto = f"papel: Programador\nLeia o arquivo /wt/.fire-insumos-{RUN_ID}/pedido-programador-r04.md e siga."
+        # o Developer não recebe o run_dir: lê a cópia em <insumos>/request-<arquivo> (request.py)
+        texto = f"role: Developer\nLeia o arquivo /wt/.fire-inputs-{RUN_ID}/request-developer-r04.md e siga."
         claude(self.claude_dir / "g.jsonl", texto, [uso("1", "w"), resultado("1", "zsh: command not found: w")])
-        self.assertIn("- ×1 (Programador r04): zsh: command not found: w ← `Bash: w`", self.montar())
+        self.assertIn("- ×1 (Developer r04): zsh: command not found: w ← `Bash: w`", self.montar())
 
     def test_erro_de_distingue_mensagem_de_codigo(self):
         self.assertEqual(retro.erro_de("Exit code 1\nfor e in errors:\n0"), ("0", False))
@@ -156,13 +156,13 @@ class ProtocoloRetroTest(unittest.TestCase):
 
     def test_ativacao_e_gatilho_terminal(self):
         self.assertIn('"Fire retro <RUN_ID>"', self.SKILL)
-        self.assertRegex(self.SKILL, r"grava `fase: concluida` ou `fase: encerrada`.{0,80}`modos/retro\.md`")
+        self.assertRegex(self.SKILL, r"grava `phase: completed` ou `phase: closed`.{0,80}`modos/retro\.md`")
         self.assertTrue((SCRIPTS.parent / "modos" / "retro.md").exists())
 
     def test_obstaculos_opcional_nos_dois_modelos(self):
-        modelos = [(SCRIPTS.parent / "pedidos" / f"{papel}.md").read_text(encoding="utf-8") for papel in ("programador", "qa")]
+        modelos = [(SCRIPTS.parent / "pedidos" / f"{papel}.md").read_text(encoding="utf-8") for papel in ("developer", "qa")]
         for modelo in modelos:  # o modelo do relatório chega ao worker pelo pedido montado
-            self.assertEqual(modelo.count("\n## Obstáculos\n- <comando ou passo> → <erro>; contorno:"), 1)
+            self.assertEqual(modelo.count("\n## Obstacles\n- <comando ou passo> → <erro>; workaround:"), 1)
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_pedido_avisa_que_o_shell_e_zsh(self):
@@ -173,8 +173,8 @@ class ProtocoloRetroTest(unittest.TestCase):
 
     def test_gates_da_retro_sao_humanos(self):
         self.assertIn("| `retro` |", self.SKILL)
-        self.assertIn("| `retro-aplicar` |", self.SKILL)
-        self.assertIn("os gates da retro (`retro`, `retro-aplicar`) continuam com o humano", self.SKILL)
+        self.assertIn("| `retro-apply` |", self.SKILL)
+        self.assertIn("os gates da retro (`retro`, `retro-apply`) continuam com o humano", self.SKILL)
 
     RETRO = (SCRIPTS.parent / "modos" / "retro.md").read_text(encoding="utf-8")
 

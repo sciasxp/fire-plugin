@@ -7,12 +7,12 @@ Uso: python3 wait.py --name <worker> <saída> [limite_s]
 `~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, inclusive quando o meta só aparece depois do início da
 espera (chamada paralela ao `Agent`). Só conta uma linha de texto do próprio worker que seja `FIRE-DONE <saída>` ou
 `FIRE-BLOCKED <saída>`. Só BLOCKED aceita motivo após espaço ou tabulação. O texto do pedido e o retorno de um pedido
-anterior, com outra `saída`, não contam. Consulta a cada 10 s (`FIRE_WAIT_INTERVAL` troca o intervalo, em
+anterior, com outra `output`, não contam. Consulta a cada 10 s (`FIRE_WAIT_INTERVAL` troca o intervalo, em
 segundos; os testes usam 0.2) até `limite_s` (padrão 570, abaixo do timeout de 600000 ms do Bash).
 
 Imprime a linha encontrada e, na linha seguinte, `worker: parado` (o último evento do transcript é o fim de turno do
 worker no transcript que tem a linha) ou `worker: ativo`. Sai com 0 em `FIRE-DONE`, 1 em `FIRE-BLOCKED`, 2 quando o limite esgota sem linha de
-retorno (indeterminado) e 3 quando os argumentos são inválidos: `saída` precisa ser caminho absoluto cujo diretório
+retorno (indeterminado) e 3 quando os argumentos são inválidos: `output` precisa ser caminho absoluto cujo diretório
 existe e não é a raiz; o 3 sai na hora, sem esperar."""
 from __future__ import annotations
 

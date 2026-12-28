@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-APPROVALS = {"contrato": re.compile(r"\s*aprovo[\s.!]*", re.I)}
+APPROVALS = {"contract": re.compile(r"\s*aprovo[\s.!]*", re.I)}
 
 # Rótulos das opções do catálogo de gates viram a resposta canônica equivalente;
 # texto livre passa intacto para a classificação normal.

@@ -1,0 +1,236 @@
+{
+  "format": "fire-measurements/1",
+  "commit": "c82260b6328de055a1b5b66a196a94b43c22eb83",
+  "platform": "ios",
+  "variant": {
+    "mode": "vidro",
+    "system": "iOS 27.2",
+    "screen": "iPhone 17",
+    "language": "en"
+  },
+  "capture": "evidence/r03-vidro-ios27-iphone17-en-prioridade.png",
+  "screen": {
+    "width": 402.0,
+    "height": 874.0
+  },
+  "safe_area": {
+    "top": 62.0,
+    "bottom": 34.0,
+    "left": 0.0,
+    "right": 0.0
+  },
+  "elements": {
+    "sheet de Prioridade": {
+      "frame": [
+        8.0,
+        424.31,
+        386.0,
+        441.69
+      ],
+      "role": "container",
+      "safe_area": {
+        "bottom": 26.0
+      },
+      "content": [
+        386.0,
+        395.28
+      ]
+    },
+    "grabber": {
+      "frame": [
+        152.99,
+        420.47,
+        96.02,
+        23.04
+      ],
+      "role": "system",
+      "parent": "sheet de Prioridade"
+    },
+    "Prioridade": {
+      "frame": [
+        172.99,
+        447.35,
+        56.01,
+        19.52
+      ],
+      "role": "text",
+      "parent": "sheet de Prioridade",
+      "truncated": false,
+      "text_color": [
+        30,
+        30,
+        30
+      ]
+    },
+    "Urgente": {
+      "frame": [
+        23.36,
+        482.24,
+        355.27,
+        51.85
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade"
+    },
+    "Urgente (staticText)": {
+      "frame": [
+        23.36,
+        482.24,
+        355.27,
+        51.85
+      ],
+      "role": "text",
+      "parent": "Urgente",
+      "truncated": false
+    },
+    "urgent-icon": {
+      "frame": [
+        23.36,
+        496.64,
+        23.04,
+        23.04
+      ],
+      "role": "image",
+      "parent": "Urgente (staticText)"
+    },
+    "Alta": {
+      "frame": [
+        23.36,
+        534.41,
+        355.27,
+        51.85
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade"
+    },
+    "high-icon": {
+      "frame": [
+        23.36,
+        548.81,
+        23.04,
+        23.04
+      ],
+      "role": "image",
+      "parent": "Alta"
+    },
+    "Alta (staticText)": {
+      "frame": [
+        54.09,
+        552.17,
+        29.13,
+        16.32
+      ],
+      "role": "text",
+      "parent": "Alta",
+      "truncated": false
+    },
+    "check da opção marcada da Prioridade": {
+      "frame": [
+        362.95,
+        553.3,
+        13.76,
+        13.76
+      ],
+      "role": "image",
+      "parent": "Alta",
+      "color": [
+        13,
+        166,
+        84
+      ]
+    },
+    "Normal": {
+      "frame": [
+        23.36,
+        586.58,
+        355.27,
+        51.85
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade"
+    },
+    "Normal (staticText)": {
+      "frame": [
+        23.36,
+        586.58,
+        355.27,
+        51.85
+      ],
+      "role": "text",
+      "parent": "Normal",
+      "truncated": false
+    },
+    "normal-icon": {
+      "frame": [
+        23.36,
+        600.99,
+        23.04,
+        23.04
+      ],
+      "role": "image",
+      "parent": "Normal (staticText)"
+    },
+    "Baixa": {
+      "frame": [
+        23.36,
+        638.75,
+        355.27,
+        51.85
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade"
+    },
+    "Baixa (staticText)": {
+      "frame": [
+        23.36,
+        638.75,
+        355.27,
+        51.85
+      ],
+      "role": "text",
+      "parent": "Baixa",
+      "truncated": false
+    },
+    "low-icon": {
+      "frame": [
+        23.36,
+        653.16,
+        23.04,
+        23.04
+      ],
+      "role": "image",
+      "parent": "Baixa (staticText)"
+    },
+    "Selecionar": {
+      "frame": [
+        23.36,
+        706.29,
+        355.27,
+        48.97
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade"
+    },
+    "Limpar seleção": {
+      "frame": [
+        23.36,
+        770.62,
+        355.27,
+        48.97
+      ],
+      "role": "control",
+      "parent": "sheet de Prioridade",
+      "text_color": [
+        0,
+        0,
+        0
+      ],
+      "color": [
+        243,
+        242,
+        243
+      ]
+    }
+  },
+  "view": "prioridade"
+}

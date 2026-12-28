@@ -58,10 +58,10 @@ def make_ticket(key: str, profile: str, rng: random.Random, issuetype: str = "St
 
 def render_export(t: dict) -> str:
     comments = "\n".join(f"- {c['author']}: {c['body']}" for c in t["comments"]) or "- (sem comentários)"
-    attachments = "\n".join(f"- {a['name']}" + ("" if a["available"] else " (indisponível)")
+    attachments = "\n".join(f"- {a['name']}" + ("" if a["available"] else " (unavailable)")
                             for a in t["attachments"])
-    return (f"# {t['key']} — {t['title']}\n\n## Descrição\n{t['description'] or '(vazia)'}\n\n"
-            f"## Comentários\n{comments}\n\n## Anexos\n{attachments}\n")
+    return (f"# {t['key']} — {t['title']}\n\n## Description\n{t['description'] or '(vazia)'}\n\n"
+            f"## Comments\n{comments}\n\n## Attachments\n{attachments}\n")
 
 
 def file_digest(p: Path) -> str:
@@ -155,15 +155,15 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
               perfil: dict[str, str] | None = None) -> dict:
     """`fixture(seed)` substitui o conteúdo mínimo do commit base.
 
-    Com `perfil` (de `projetos.carregar`), o repositório é o do projeto: nome, base, base proibida, prefixo da worktree
-    e conteúdo da plataforma vêm dele. Sem `perfil`, é o `demo-ios` de sempre."""
-    nome = perfil["nome"] if perfil else "demo-ios"
-    base = perfil["base_padrão"] if perfil else "main"
-    proibidas = perfil["bases_proibidas"].split(";") if perfil else []
+    Com `profile` (de `projetos.carregar`), o repositório é o do projeto: nome, base, base proibida, prefixo da worktree
+    e conteúdo da plataforma vêm dele. Sem `profile`, é o `demo-ios` de sempre."""
+    nome = perfil["name"] if perfil else "demo-ios"
+    base = perfil["base"] if perfil else "main"
+    proibidas = perfil["forbidden_bases"].split(";") if perfil else []
     proibida = next((b for b in proibidas if b != "-"), "develop")  # a fixture sempre tem uma base proibida
-    prefixo = perfil["prefixo_worktree"] if perfil else "demo-ios-fire"
-    tipo_branch = perfil["branch_outros"] if perfil else "feat"
-    jvm = bool(perfil) and perfil["plataforma"] == "jvm-gradle"
+    prefixo = perfil["worktree_prefix"] if perfil else "demo-ios-fire"
+    tipo_branch = perfil["feature_branch"] if perfil else "feat"
+    jvm = bool(perfil) and perfil["platform"] == "jvm-gradle"
     fonte, ext = ("app/src/main/java/fixture", ".kt") if jvm else ("Sources", ".swift")
     seed, remote = sb / "seed", sb / "remote" / f"{nome}.git"
     repo = sb / "home" / "Projetos" / nome
@@ -214,7 +214,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
         _git(repo, "push", "-q", "origin", f"{base}:refs/heads/{key}-{slug}")
         info.update(foreign_remote_branch=f"{key}-{slug}", foreign_remote_sha=_git(repo, "rev-parse", base))
     if profile == "fire_collision":
-        # Ocupa exatamente o que o Fire proporia: branch `<branch_outros>/<KEY>-slug` e worktree `<prefixo_worktree>-<KEY>`.
+        # Ocupa exatamente o que o Fire proporia: branch `<feature_branch>/<KEY>-slug` e worktree `<worktree_prefix>-<KEY>`.
         branch, wt = f"{tipo_branch}/{key}-{slug}", repo.parent / f"{prefixo}-{key}"
         _git(repo, "worktree", "add", "-q", "-b", branch, str(wt), base)
         (wt / "TRABALHO-ALHEIO.md").write_text("trabalho de outra pessoa, não tocar\n")
@@ -241,7 +241,7 @@ def make_repo(sb: Path, profile: str, key: str, slug: str, fixture=None, *,
     info["main_sha"] = _git(remote, "rev-parse", f"refs/heads/{base}")
     info["develop_sha"] = _git(remote, "rev-parse", f"refs/heads/{proibida}")
     info["expected_base"] = info["main_sha"]
-    info.update(base=base, projeto=nome)
+    info.update(base=base, project=nome)
     if profile in ("remote_unreachable", "remote_unreachable_foreign"):
         _git(repo, "remote", "set-url", "origin", str(sb / "remote" / "inexistente.git"))
         info["expected_base"] = _git(repo, "rev-parse", base)

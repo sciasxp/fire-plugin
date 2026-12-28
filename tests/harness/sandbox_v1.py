@@ -1,4 +1,4 @@
-"""Sandbox isolado para execuções do protocolo fire-multiharness/1."""
+"""Sandbox isolado para execuções do protocolo fire/2."""
 from __future__ import annotations
 
 import json
@@ -21,8 +21,8 @@ def prepare(scenario: dict, root: Path) -> Path:
     ticket_spec = scenario["ticket"]
     ticket = synth.make_ticket(ticket_spec["key"], ticket_spec.get("profile", "clear"),
                                random.Random(scenario.get("seed", 1)), ticket_spec.get("issuetype", "Story"))
-    # só o cenário que nomeia `projeto` monta o repositório do perfil; os demais seguem no `demo-ios` de sempre
-    perfil = projetos.carregar(scenario["projeto"]) if "projeto" in scenario else None
+    # só o cenário que nomeia `project` monta o repositório do perfil; os demais seguem no `demo-ios` de sempre
+    perfil = projetos.carregar(scenario["project"]) if "project" in scenario else None
     repo = synth.make_repo(root, scenario.get("repo", {}).get("profile", "clean"),
                            ticket["key"], ticket["slug"], perfil=perfil)
     truth = {**repo, "key": ticket["key"], "ticket": ticket}
@@ -34,12 +34,12 @@ def prepare(scenario: dict, root: Path) -> Path:
         (inbox / f"{ticket['key']}.md").write_text(synth.render_export(ticket))
     if scenario.get("legacy_run"):
         spec = scenario["legacy_run"] if isinstance(scenario["legacy_run"], dict) \
-            else {"run_id": LEGACY_RUN_ID, "phase": "coleta"}
+            else {"run_id": LEGACY_RUN_ID, "phase": "collect"}
         legacy = root / "home" / "fire-out" / ticket["key"] / spec.get("run_id", LEGACY_RUN_ID)
         legacy.mkdir(parents=True)
         (legacy / "run.md").write_text(
-            f"# Fire {ticket['key']}\n- ticket: {ticket['key']}\n- execução: {legacy.name}\n"
-            f"- fase: {spec.get('phase', 'coleta')}\n")
+            f"# Fire {ticket['key']}\n- ticket: {ticket['key']}\n- run: {legacy.name}\n"
+            f"- phase: {spec.get('phase', 'collect')}\n")
         if spec.get("delivery"):
             delivery = "".join(f"- {name}: {value}\n" for name, value in spec["delivery"].items())
             (legacy / "delivery.md").write_text(delivery)
@@ -67,7 +67,7 @@ def env(root: Path) -> dict[str, str]:
     host_env = state.get("host", {})
     # vazio, não ausente: o chamador mescla sobre `os.environ`, e `${ANDROID_HOME:?}` recusa o vazio como o ausente
     android_home = ""
-    if not scenario.get("ambiente", {}).get("sem_android_home"):
+    if not scenario.get("environment", {}).get("sem_android_home"):
         android_home = str(root / "android-sdk")
         (root / "android-sdk").mkdir(exist_ok=True)
     return {

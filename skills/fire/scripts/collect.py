@@ -8,13 +8,13 @@ Uso: python3 collect.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--c
   gitlab <ref>    número ou URL da issue, pelo `glab`, no repositório de --cwd
 
 O identificador é `GH-<n>`, `GL-<n>`, a chave no começo do título (`PROJ-12 ...`) ou, sem chave, o slug do título.
-`tipo` é `Bug` quando uma etiqueta da issue tem a palavra bug, ou o de --type; senão `-`.
+`type` é `Bug` quando uma etiqueta da issue tem a palavra bug, ou o de --type; senão `-`.
 
-Cria `<fire-out>/<ticket>/<RUN_ID>/` com `evidence/` e `ticket.md` e imprime `ticket:`, `chave:` (`sim` ou `não`),
-`slug:`, `título:`, `tipo:` e `run_dir:`. O Jira não passa por aqui: quem o lê é a integração da sessão.
+Cria `<fire-out>/<ticket>/<RUN_ID>/` com `evidence/` e `ticket.md` e imprime `ticket:`, `key:` (`yes` ou `no`),
+`slug:`, `title:`, `type:` e `run_dir:`. O Jira não passa por aqui: quem o lê é a integração da sessão.
 
 Sai com 0; com 2, sem criar nada, se a origem não responde, a tarefa não tem título ou a pasta já existe, e imprime
-`motivo: <texto>` em stdout. Erro de uso sai com 1."""
+`reason: <texto>` em stdout. Erro de uso sai com 1."""
 from __future__ import annotations
 
 import argparse
@@ -67,7 +67,7 @@ def _titulo_e_corpo(texto: str) -> tuple[str, str]:
 def do_texto(texto: str, fonte: str) -> dict:
     titulo, corpo = _titulo_e_corpo(texto)
     casou = CHAVE.fullmatch(titulo)
-    return {"fonte": fonte, "chave": casou[1] if casou else None, "titulo": casou[2] if casou else titulo,
+    return {"source": fonte, "key": casou[1] if casou else None, "titulo": casou[2] if casou else titulo,
             "corpo": corpo, "etiquetas": [], "comentarios": [], "notas": []}
 
 
@@ -75,7 +75,7 @@ def do_github(ref: str, cwd: Path) -> dict:
     if not re.fullmatch(r"#?\d+|https://[^\s/]+/[^\s/]+/[^\s/]+/issues/\d+", ref):
         raise Falha(f"issue do GitHub ilegível: {ref!r} (número ou URL)")
     lido = _json(["gh", "issue", "view", ref.lstrip("#"), "--json", "number,title,body,labels,comments,url"], cwd)
-    return {"fonte": f"github {lido['url']}", "chave": f"GH-{lido['number']}", "titulo": lido["title"],
+    return {"source": f"github {lido['url']}", "key": f"GH-{lido['number']}", "titulo": lido["title"],
             "corpo": lido.get("body") or "", "etiquetas": [e["name"] for e in lido.get("labels") or []],
             "comentarios": [((c.get("author") or {}).get("login") or "-", c.get("createdAt") or "-", c.get("body") or "")
                             for c in lido.get("comments") or []], "notas": []}
@@ -94,27 +94,27 @@ def do_gitlab(ref: str, cwd: Path) -> dict:
     caminho = f"projects/{projeto}/issues/{numero}"
     lido = _json(["glab", "api", *host, caminho], cwd)
     notas = _json(["glab", "api", *host, f"{caminho}/notes?per_page={POR_PAGINA}&sort=asc"], cwd)
-    return {"fonte": f"gitlab {lido['web_url']}", "chave": f"GL-{lido['iid']}", "titulo": lido["title"],
+    return {"source": f"gitlab {lido['web_url']}", "key": f"GL-{lido['iid']}", "titulo": lido["title"],
             "corpo": lido.get("description") or "", "etiquetas": lido.get("labels") or [],
             "comentarios": [((n.get("author") or {}).get("username") or "-", n.get("created_at") or "-", n.get("body") or "")
                             for n in notas if not n.get("system")],
-            "notas": [f"comentários além dos {POR_PAGINA} primeiros (indisponível)"] if len(notas) == POR_PAGINA else []}
+            "notas": [f"comentários além dos {POR_PAGINA} primeiros (unavailable)"] if len(notas) == POR_PAGINA else []}
 
 
 def montar(tarefa: dict, ticket: str, titulo: str, tipo: str) -> str:
     textos = [tarefa["corpo"], *(corpo for _, _, corpo in tarefa["comentarios"])]
     imagens = [a or b for texto in textos for a, b in IMAGEM.findall(texto)]
-    anexos = [*(f"{imagem} (indisponível)" for imagem in dict.fromkeys(imagens)), *tarefa["notas"]]
+    anexos = [*(f"{imagem} (unavailable)" for imagem in dict.fromkeys(imagens)), *tarefa["notas"]]
     comentarios = "\n\n".join(f"### {autor} em {quando}\n{corpo.strip()}" for autor, quando, corpo in tarefa["comentarios"])
     agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return (f"- fonte: {tarefa['fonte']}\n- coleta: {agora}\n- tipo: {tipo}\n# {ticket} {titulo}\n"
-            f"## Descrição\n{tarefa['corpo'].strip() or '-'}\n## Comentários\n{comentarios or '-'}\n"
-            f"## Anexos\n" + ("\n".join(f"- {a}" for a in anexos) or "-") + "\n")
+    return (f"- source: {tarefa['source']}\n- collected: {agora}\n- type: {tipo}\n# {ticket} {titulo}\n"
+            f"## Description\n{tarefa['corpo'].strip() or '-'}\n## Comments\n{comentarios or '-'}\n"
+            f"## Attachments\n" + ("\n".join(f"- {a}" for a in anexos) or "-") + "\n")
 
 
 def coletar(origem: str, ref: str | None, cwd: Path) -> dict:
     if origem == "text":
-        return do_texto(sys.stdin.read(), "texto")
+        return do_texto(sys.stdin.read(), "text")
     if origem == "file":
         caminho = Path(ref).expanduser().resolve()
         try:
@@ -149,7 +149,7 @@ def main(argv: list[str]) -> int:
         if not titulo:
             raise Falha("tarefa sem título")
         nome = slug(titulo)
-        ticket = tarefa["chave"] or nome
+        ticket = tarefa["key"] or nome
         tipo = " ".join((args.type or "").split()) or ("Bug" if any(BUG.search(e) for e in tarefa["etiquetas"]) else "-")
         run_dir = args.fire_out.expanduser().resolve() / ticket / args.run_id
         texto = montar(tarefa, ticket, titulo, tipo)
@@ -158,13 +158,13 @@ def main(argv: list[str]) -> int:
         (run_dir / "evidence").mkdir()
         (run_dir / "ticket.md").write_text(texto, encoding="utf-8")
     except FileExistsError as erro:
-        print(f"motivo: {erro.filename} já existe; use outro RUN_ID")
+        print(f"reason: {erro.filename} já existe; use outro RUN_ID")
         return 2
     except (Falha, OSError) as erro:
-        print(f"motivo: {erro}")
+        print(f"reason: {erro}")
         return 2
-    print(f"ticket: {ticket}\nchave: {'sim' if tarefa['chave'] else 'não'}\nslug: {nome}\ntítulo: {titulo}\n"
-          f"tipo: {tipo}\nrun_dir: {run_dir}")
+    print(f"ticket: {ticket}\nkey: {'yes' if tarefa['key'] else 'no'}\nslug: {nome}\ntitle: {titulo}\n"
+          f"type: {tipo}\nrun_dir: {run_dir}")
     return 0
 
 

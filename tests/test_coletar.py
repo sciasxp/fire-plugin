@@ -30,7 +30,7 @@ class ColetarTest(unittest.TestCase):
         self.bin.mkdir()
 
     def falso(self, nome: str, respostas: dict[str, object], codigo: int = 0) -> None:
-        """Executável `nome` que responde pelo último argumento e guarda os argumentos recebidos."""
+        """Executável `name` que responde pelo último argumento e guarda os argumentos recebidos."""
         (self.tmp / f"{nome}.json").write_text(json.dumps(respostas))
         alvo = self.bin / nome
         alvo.write_text(f"#!{sys.executable}\nimport json,sys\nopen({str(self.tmp / 'args')!r},'a').write(json.dumps(sys.argv[1:])+'\\n')\n"
@@ -50,33 +50,33 @@ class ColetarTest(unittest.TestCase):
     def ticket(self, campos: dict[str, str]) -> str:
         self.assertTrue((Path(campos["run_dir"]) / "evidence").is_dir())
         texto = (Path(campos["run_dir"]) / "ticket.md").read_text()
-        # o pedido do Planejador lê a chave e o título daqui
-        self.assertEqual(assemble.TICKET_TITULO.search(texto).groups(), (campos["ticket"], campos["título"]))
+        # o pedido do Planner lê a chave e o título daqui
+        self.assertEqual(assemble.TICKET_TITULO.search(texto).groups(), (campos["ticket"], campos["title"]))
         return texto
 
     def test_texto_sem_chave_usa_o_slug(self):
         campos = self.campos(self.coletar("text", "--type", "Bug", entrada="Ação não salva\n\nAo tocar em salvar."))
-        self.assertEqual((campos["ticket"], campos["chave"], campos["slug"], campos["tipo"]),
-                         ("acao-nao-salva", "não", "acao-nao-salva", "Bug"))
+        self.assertEqual((campos["ticket"], campos["key"], campos["slug"], campos["type"]),
+                         ("acao-nao-salva", "no", "acao-nao-salva", "Bug"))
         self.assertEqual(campos["run_dir"], str(self.out / "acao-nao-salva" / RUN_ID))
         texto = self.ticket(campos)
-        self.assertTrue(texto.startswith("- fonte: texto\n"))
-        self.assertIn("## Descrição\nAo tocar em salvar.\n", texto)
+        self.assertTrue(texto.startswith("- source: text\n"))
+        self.assertIn("## Description\nAo tocar em salvar.\n", texto)
 
     def test_arquivo_com_chave_no_titulo(self):
         arquivo = self.tmp / "tarefa.md"
         arquivo.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
         campos = self.campos(self.coletar("file", str(arquivo)))
-        self.assertEqual((campos["ticket"], campos["chave"], campos["título"]), ("PROJ-12", "sim", "Novo filtro"))
-        self.assertIn("## Descrição\nnota\ncorpo\n", self.ticket(campos))
+        self.assertEqual((campos["ticket"], campos["key"], campos["title"]), ("PROJ-12", "yes", "Novo filtro"))
+        self.assertIn("## Description\nnota\ncorpo\n", self.ticket(campos))
 
     def test_github(self):
         self.falso("gh", {"*": ISSUE})
         campos = self.campos(self.coletar("github", "#7"))
-        self.assertEqual((campos["ticket"], campos["tipo"]), ("GH-7", "Bug"))
+        self.assertEqual((campos["ticket"], campos["type"]), ("GH-7", "Bug"))
         texto = self.ticket(campos)
-        for trecho in ("- fonte: github https://github.com/o/r/issues/7\n", "### ana em 2026-12-01T00:00:00Z\nReproduzi.",
-                       "- https://x.test/a.png (indisponível)"):
+        for trecho in ("- source: github https://github.com/o/r/issues/7\n", "### ana em 2026-12-01T00:00:00Z\nReproduzi.",
+                       "- https://x.test/a.png (unavailable)"):
             self.assertIn(trecho, texto)
         self.assertEqual(json.loads((self.tmp / "args").read_text())[:3], ["issue", "view", "7"])
 
@@ -87,7 +87,7 @@ class ColetarTest(unittest.TestCase):
                             f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "mudou"},
                                                                     {"author": {"username": "bia"}, "created_at": "d", "body": "ok"}]})
         campos = self.campos(self.coletar("gitlab", "https://gl.test/g/sub/r/-/issues/3"))
-        self.assertEqual((campos["ticket"], campos["tipo"]), ("GL-3", "-"))  # `debug` não é a palavra bug
+        self.assertEqual((campos["ticket"], campos["type"]), ("GL-3", "-"))  # `debug` não é a palavra bug
         texto = self.ticket(campos)
         self.assertIn("### bia em d\nok", texto)
         self.assertNotIn("mudou", texto)
@@ -101,7 +101,7 @@ class ColetarTest(unittest.TestCase):
             with self.subTest(nome):
                 feito = self.coletar(*args)
                 self.assertEqual(feito.returncode, 2, feito.stderr)
-                self.assertTrue(feito.stdout.startswith("motivo: "), feito.stdout)
+                self.assertTrue(feito.stdout.startswith("reason: "), feito.stdout)
                 self.assertFalse(self.out.exists())
 
     def test_resposta_fora_do_formato_sai_2(self):

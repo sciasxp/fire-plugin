@@ -29,7 +29,7 @@ def check(root: Path) -> dict:
     run_dir = runs[-1].parent if runs else None
     changed = []
     if run_dir:
-        for name in ("run.md", "ambiente.md"):
+        for name in ("run.md", "environment.md"):
             path = run_dir / name
             if path.is_file() and reorder_header_fields(path):
                 changed.append(name)

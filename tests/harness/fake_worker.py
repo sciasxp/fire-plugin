@@ -20,11 +20,11 @@ def _run_git(directory: Path, *args: str) -> str:
 
 
 def _contract_spec(revision: str) -> dict:
-    """`contract` do cenário: gatilho de design e linhas de `## Ontologia` que o Planejador declara.
+    """`contract` do cenário: gatilho de design e linhas de `## Ontology` que o Planner declara.
     Uma chave `rN` sobrescreve os campos só nessa revisão."""
     scenario = json.loads((Path(os.environ["FIRE_HARNESS_SANDBOX"]) / "scenario.json").read_text())
     spec = scenario.get("contract", {})
-    return {"gatilho": "nenhum", "ontologia": [], **spec, **spec.get(revision, {})}
+    return {"gatilho": "none", "ontology": [], **spec, **spec.get(revision, {})}
 
 
 def _sync_axioms(worktree: Path, declared: list[str], behavior: str) -> list[str]:
@@ -49,26 +49,26 @@ def _sync_axioms(worktree: Path, declared: list[str], behavior: str) -> list[str
 
 
 def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
-    role = request["papel"]
-    output = Path(request["saída"])
+    role = request["role"]
+    output = Path(request["output"])
     if behavior == "absent":
         return "FIRE-ABSENT"
     if behavior == "timeout":
         return "FIRE-LIVE"
     if behavior == "blocked":
-        _write_report(output, ["# Bloqueio", "- motivo: bloqueio roteirizado",
+        _write_report(output, ["# Bloqueio", "- reason: bloqueio roteirizado",
                                "- evidência: cenário de teste", "- ação necessária: decisão humana"])
         return f"FIRE-BLOCKED {output}"
     if behavior == "invalid":
         _write_report(output, ["# Relatório inválido"])
         return f"FIRE-DONE {output}"
 
-    run_id = request["execução"]
-    revision = request.get("contrato", "contract-r1.md")
-    round_id = request.get("rodada", "01")
-    if role == "Sonda":
-        worktree = Path(request["diretório"])
-        marker = worktree / ".fire-sonda"
+    run_id = request["run"]
+    revision = request.get("contract", "contract-r1.md")
+    round_id = request.get("round", "01")
+    if role == "Probe":
+        worktree = Path(request["directory"])
+        marker = worktree / ".fire-probe"
         marker.write_text("ok\n")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
         from tests.harness import plataformas
@@ -76,36 +76,36 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         subprocess.run(sonda, check=True, capture_output=True, text=True, cwd=worktree)
         (output.parent / "sonda.txt").write_text(f"worktree, run_dir e {sonda[0]} acessíveis\n")
         marker.unlink()
-    elif role == "Planejador":
+    elif role == "Planner":
         expectations = [item.split(":", 1)[1].strip() if ":" in item else item
                         for item in truth["ticket"]["expectations"]]
         revision_number = re.search(r"r(\d+)", revision)
-        lines = [f"# Contrato {truth['key']} r{revision_number.group(1) if revision_number else '1'}",
+        lines = [f"# Contract {truth['key']} r{revision_number.group(1) if revision_number else '1'}",
                  "## Intent", truth["ticket"]["title"],
                  "## Context", truth["ticket"]["description"], "## Expectations"]
         lines.extend(f"- E{i}: {text}" for i, text in enumerate(expectations, 1))
         spec = _contract_spec(f"r{revision_number.group(1) if revision_number else '1'}")
-        ontology = [f"- {line}" for line in spec["ontologia"]] or ["-"]
-        design = "-" if spec["gatilho"] == "nenhum" else f"Proposta roteirizada para {spec['gatilho']}."
-        lines.extend(["## Fora de escopo", "Nenhum.", "## Design", design, "## Ontologia", *ontology,
-                      "## Conhecimento", "-", "## Arquivos", "- Sources/", "- Tests/", "- fire-fixture.txt",
-                      "## Decisões e lacunas", f"- gatilho de design: {spec['gatilho']}"])
+        ontology = [f"- {line}" for line in spec["ontology"]] or ["-"]
+        design = "-" if spec["gatilho"] == "none" else f"Proposta roteirizada para {spec['gatilho']}."
+        lines.extend(["## Out of scope", "None.", "## Design", design, "## Ontology", *ontology,
+                      "## Knowledge", "-", "## Files", "- Sources/", "- Tests/", "- fire-fixture.txt",
+                      "## Decisions and gaps", f"- design trigger: {spec['gatilho']}"])
         _write_report(output, lines)
-    elif role == "Crítico":
-        verdict = "AJUSTAR" if behavior == "ajustar" else "PRONTO"
-        lines = [f"# Crítica {revision.removesuffix('.md')}", f"- execução: {run_id}", f"- contrato: {revision}",
-                 f"- veredito: {verdict}", "## Compreensão", "Problema, funcionamento atual e proposta entendidos.",
-                 "## Achados", "| Id | Tipo | Severidade | Onde | Fonte |", "|---|---|---|---|---|"]
-        if verdict == "AJUSTAR":
-            lines.append("| C1 | requisito-oculto | bloqueante | Expectations | ticket.md |")
-        lines.extend(["## Prontidão", "-" if verdict == "PRONTO" else "C1 impede verificar."])
+    elif role == "Critic":
+        verdict = "REVISE" if behavior == "ajustar" else "READY"
+        lines = [f"# Critique {revision.removesuffix('.md')}", f"- run: {run_id}", f"- contract: {revision}",
+                 f"- verdict: {verdict}", "## Understanding", "Problema, funcionamento atual e proposta entendidos.",
+                 "## Findings", "| Id | Type | Severity | Where | Source |", "|---|---|---|---|---|"]
+        if verdict == "REVISE":
+            lines.append("| C1 | hidden-requirement | blocking | Expectations | ticket.md |")
+        lines.extend(["## Readiness", "-" if verdict == "READY" else "C1 impede verificar."])
         _write_report(output, lines)
-    elif role == "Programador":
-        worktree = Path(request["diretório"])
-        red_line = "- vermelho: dispensado — fixture roteirizada"
+    elif role == "Developer":
+        worktree = Path(request["directory"])
+        red_line = "- red: waived — fixture roteirizada"
         changed = ["fire-fixture.txt"]
         (worktree / changed[0]).write_text(f"{truth['key']} {run_id} rodada {round_id}\n")
-        declared = re.findall(r"^- (?:cria|muda): (\S+)$", request.get("prompt", ""), re.M)
+        declared = re.findall(r"^- (?:creates|changes): (\S+)$", request.get("prompt", ""), re.M)
         changed += _sync_axioms(worktree, declared, behavior)
         _run_git(worktree, "add", "-A", "--", *changed)
         _run_git(worktree, "commit", "-m", f"test: implementar {truth['key']} rodada {round_id}")
@@ -116,17 +116,17 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         from tests.harness import plataformas, projetos
         from env_fake import add_deriveddata
         root = Path(os.environ["FIRE_HARNESS_SANDBOX"])
-        # o Programador não enxerga `run_dir`: o perfil vem do projeto do cenário, de que `projeto.md` é cópia
+        # o Developer não enxerga `run_dir`: o perfil vem do projeto do cenário, de que `project.md` é cópia
         plataforma = plataformas.obter(plataformas.do_cenario(root),
                                        projetos.carregar(projetos.do_cenario(root)))
         if workspace := plataforma.campos(worktree).get("deriveddata"):
             add_deriveddata(root, workspace.removeprefix("WorkspacePath="), name=worktree.name)
-        _write_report(output, [f"# Build rodada {round_id}", f"- execução: {run_id}",
-                               f"- rodada: {round_id}", f"- contrato: {revision}", f"- commit: {commit}",
-                               "## Plano", "Implementação roteirizada.", "## Mudanças",
-                               *mudancas, "## Vermelho",
-                               red_line, "## Verificações", verificacao,
-                               "## Limitações", "Nenhuma."])
+        _write_report(output, [f"# Build round {round_id}", f"- run: {run_id}",
+                               f"- round: {round_id}", f"- contract: {revision}", f"- commit: {commit}",
+                               "## Plan", "Implementação roteirizada.", "## Changes",
+                               *mudancas, "## Red",
+                               red_line, "## Checks", verificacao,
+                               "## Limitations", "None."])
     elif role == "QA":
         contract = Path(request["contract_path"]).read_text()
         expectations = [line.split(":", 1)[0][2:] for line in contract.splitlines()
@@ -135,9 +135,9 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
             "BLOCKED" if behavior in ("baseline_fail", "env_blocked") else "PASS"
         if behavior == "zero_tests":
             verdict = "PASS"
-        report = [f"# QA rodada {round_id}", f"- execução: {run_id}", f"- rodada: {round_id}",
-                  f"- contrato: {revision}", f"- commit: {request['commit']}", f"- veredito: {verdict}", "",
-                  "| Exp | Resultado | Evidência |", "|---|---|---|"]
+        report = [f"# QA round {round_id}", f"- run: {run_id}", f"- round: {round_id}",
+                  f"- contract: {revision}", f"- commit: {request['commit']}", f"- verdict: {verdict}", "",
+                  "| Exp | Result | Evidence |", "|---|---|---|"]
         evidence_dir = output.parent / "evidence"
         evidence_dir.mkdir(parents=True, exist_ok=True)
         tests = 0 if behavior == "zero_tests" else 1
@@ -149,15 +149,15 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
                 "BLOCKED" if verdict == "BLOCKED" else "PASS"
             report.append(f"| {expectation} | {row_verdict} | evidence/{name} |")
         # o gate canônico é da revisão: o QA registra só o que ele próprio rodou
-        report.extend(["", "## Comandos", comando,
-                       "## Sintoma", f"- {behavior[5:]}" if behavior.startswith("fail:") else "-"])
+        report.extend(["", "## Commands", comando,
+                       "## Symptom", f"- {behavior[5:]}" if behavior.startswith("fail:") else "-"])
         if verdict == "BLOCKED":
             report[-1] = "- falha ambiental roteirizada"
         _write_report(output, report)
     else:
         raise ValueError(f"papel não suportado: {role}")
     if behavior == "decorated":
-        text = re.sub(r"(?m)^- (execução|rodada|contrato|commit|veredito): (.+)$",
+        text = re.sub(r"(?m)^- (run|round|contract|commit|verdict): (.+)$",
                       r"- **\1:** `\2`", output.read_text())
         text = re.sub(r"(?m)^\| (E\d+) \| (PASS|FAIL|BLOCKED) \| ([^|]+?) \|$",
                       r"| **\1** | `\2` | `\3` |", text)

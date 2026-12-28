@@ -18,25 +18,25 @@ PROJETOS = Path(__file__).resolve().parent / "fixtures/projetos"
 
 # Valores do demo-ios de antes do perfil, copiados de propósito: derivá-los do arquivo não provaria nada.
 DEMO_IOS = {
-    "perfil": "fire-projeto/1",
-    "nome": "demo-ios",
-    "repositório": "~/Projetos/demo-ios",
-    "prefixo_worktree": "demo-ios-fire",
-    "chave": "PROJ-[0-9]+",
-    "branch_bug": "fix",
-    "branch_outros": "feat",
-    "base_padrão": "main",
-    "bases_proibidas": "develop",
-    "plataforma": "ios-simulator",
+    "profile": "fire-project/1",
+    "name": "demo-ios",
+    "repository": "~/Projetos/demo-ios",
+    "worktree_prefix": "demo-ios-fire",
+    "key": "PROJ-[0-9]+",
+    "bug_branch": "fix",
+    "feature_branch": "feat",
+    "base": "main",
+    "forbidden_bases": "develop",
+    "platform": "ios-simulator",
     "xcodeproj": "DemoApp.xcodeproj",
-    "teste_alvo": "make <alvo> SIM_DESTINATION='platform=iOS Simulator,id={SIMULADOR}'",
-    "gate_canônico": "make verify SIM_DESTINATION='platform=iOS Simulator,name={SIMULADOR}' DDD_BASE_REF={BASE_SHA}",
-    "testes_padrão": "func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)",
-    "testes_caminhos": "*Tests*",
-    "gatilho_banco": "realm",
+    "test": "make <alvo> SIM_DESTINATION='platform=iOS Simulator,id={SIMULATOR}'",
+    "gate": "make verify SIM_DESTINATION='platform=iOS Simulator,name={SIMULATOR}' DDD_BASE_REF={BASE_SHA}",
+    "test_pattern": "func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)",
+    "test_paths": "*Tests*",
+    "database_trigger": "realm",
     "handoff": "envio-externo --branch {BRANCH} --run {RUN_DIR}",
-    "ontologia": "sim",
-    "teardown_extra": 'make -C "{WORKTREE}" sim-gate-delete',
+    "ontology": "yes",
+    "teardown": 'make -C "{WORKTREE}" sim-gate-delete',
 }
 DEMO_IOS_PILHA = (
     "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
@@ -44,25 +44,25 @@ DEMO_IOS_PILHA = (
 )
 
 DEMO_UIKIT = {
-    "perfil": "fire-projeto/1",
-    "nome": "demo-uikit",
-    "repositório": "~/Projetos/demo-uikit",
-    "prefixo_worktree": "demo-uikit-fire",
-    "chave": "PROJ-[0-9]+",
-    "branch_bug": "fix",
-    "branch_outros": "feature",
-    "base_padrão": "main",
-    "bases_proibidas": "develop",
-    "plataforma": "ios-simulator",
+    "profile": "fire-project/1",
+    "name": "demo-uikit",
+    "repository": "~/Projetos/demo-uikit",
+    "worktree_prefix": "demo-uikit-fire",
+    "key": "PROJ-[0-9]+",
+    "bug_branch": "fix",
+    "feature_branch": "feature",
+    "base": "main",
+    "forbidden_bases": "develop",
+    "platform": "ios-simulator",
     "xcodeproj": "DemoLegacy.xcodeproj",
-    "teste_alvo": "make <alvo> SIM_DESTINATION='platform=iOS Simulator,id={SIMULADOR}'",
-    "gate_canônico": "make verify-ddd test SIM_DESTINATION='platform=iOS Simulator,name={SIMULADOR},OS=26.5'",
-    "testes_padrão": "func test[A-Za-z0-9_]*",
-    "testes_caminhos": "*Tests*",
-    "gatilho_banco": "realm",
+    "test": "make <alvo> SIM_DESTINATION='platform=iOS Simulator,id={SIMULATOR}'",
+    "gate": "make verify-ddd test SIM_DESTINATION='platform=iOS Simulator,name={SIMULATOR},OS=26.5'",
+    "test_pattern": "func test[A-Za-z0-9_]*",
+    "test_paths": "*Tests*",
+    "database_trigger": "realm",
     "handoff": "-",
-    "teardown_extra": "-",
-    "autorizacao_execucao": "contrato",
+    "teardown": "-",
+    "execution_authorization": "contract",
 }
 DEMO_UIKIT_PILHA = (
     "3. Swift e Foundation, respeitando o deployment target do projeto (confira antes de usar API mais nova).\n"
@@ -71,26 +71,26 @@ DEMO_UIKIT_PILHA = (
 
 
 DEMO_ANDROID = {
-    "perfil": "fire-projeto/1",
-    "nome": "demo-android",
-    "repositório": "~/Projetos/demo-android",
-    "prefixo_worktree": "demo-android-fire",
-    "chave": "PROJ-[0-9]+",
-    "branch_bug": "fix",
-    "branch_outros": "feat",
-    "base_padrão": "master",
-    "bases_proibidas": "develop",
-    "plataforma": "jvm-gradle",
+    "profile": "fire-project/1",
+    "name": "demo-android",
+    "repository": "~/Projetos/demo-android",
+    "worktree_prefix": "demo-android-fire",
+    "key": "PROJ-[0-9]+",
+    "bug_branch": "fix",
+    "feature_branch": "feat",
+    "base": "master",
+    "forbidden_bases": "develop",
+    "platform": "jvm-gradle",
     "xcodeproj": "-",
-    "teste_alvo": "./gradlew <módulo>:testDebugUnitTest --tests <filtro> --rerun -PtestMetaspace=1g -PtestForks=3",
-    "gate_canônico": "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3",
-    "testes_padrão": "^[[:space:]]*@Test",
-    "testes_caminhos": "*/src/test/*",
-    "gatilho_banco": "room",
+    "test": "./gradlew <módulo>:testDebugUnitTest --tests <filtro> --rerun -PtestMetaspace=1g -PtestForks=3",
+    "gate": "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3",
+    "test_pattern": "^[[:space:]]*@Test",
+    "test_paths": "*/src/test/*",
+    "database_trigger": "room",
     "handoff": "-",
-    "teardown_extra": "-",
-    "preparo_worktree": 'printf \'sdk.dir=%s\\n\' "${ANDROID_HOME:?}" > "{WORKTREE}/local.properties"',
-    "autorizacao_execucao": "contrato",
+    "teardown": "-",
+    "setup": 'printf \'sdk.dir=%s\\n\' "${ANDROID_HOME:?}" > "{WORKTREE}/local.properties"',
+    "execution_authorization": "contract",
 }
 DEMO_ANDROID_PILHA = (
     "3. Kotlin 1.9 com jvmTarget 17, respeitando minSdk 26 (confira antes de usar API mais nova).\n"
@@ -127,7 +127,7 @@ class PerfisEntreguesTests(unittest.TestCase):
                               f"{java}/fragments/HomeFragment.kt")),
         }
         for nome, (dentro, fora) in casos.items():
-            globs = project.carregar(PROJETOS / f"{nome}.md")["caminhos_sensíveis"].split(";")
+            globs = project.carregar(PROJETOS / f"{nome}.md")["sensitive_paths"].split(";")
             for caminho, esperado in [(c, True) for c in dentro] + [(c, False) for c in fora]:
                 with self.subTest(projeto=nome, caminho=caminho):
                     self.assertEqual(any(fnmatchcase(caminho, g) for g in globs), esperado)
@@ -135,15 +135,15 @@ class PerfisEntreguesTests(unittest.TestCase):
     def test_demo_ios_preserva_valores_de_antes(self):
         dados = project.carregar(PROJETOS / "demo-ios.md")
         pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
+        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(dados, DEMO_IOS)
         self.assertEqual(pilha, DEMO_IOS_PILHA)
 
     def test_demo_ios_simulador_vai_pelo_destino_documentado_do_makefile(self):
         """O Makefile trata SIMULATOR_DEVICE como modelo de aparelho: o simulador do Fire entra por SIM_DESTINATION."""
         dados = project.carregar(PROJETOS / "demo-ios.md")
-        for campo, seletor in (("teste_alvo", "id"), ("gate_canônico", "name")):
-            destino = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULADOR}}'"
+        for campo, seletor in (("test", "id"), ("gate", "name")):
+            destino = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULATOR}}'"
             self.assertIn(destino, dados[campo])
             self.assertNotIn("SIMULATOR_DEVICE", dados[campo])
 
@@ -174,22 +174,22 @@ class PerfisEntreguesTests(unittest.TestCase):
             (Path(raiz) / caminho).write_text(texto)
         subprocess.run(["git", "-C", raiz, "init", "-q"], check=True, env=ambiente)
         subprocess.run(["git", "-C", raiz, "add", "."], check=True, env=ambiente)
-        return subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["testes_padrão"], "--",
-                               dados["testes_caminhos"]], capture_output=True, text=True, env=ambiente)
+        return subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["test_pattern"], "--",
+                               dados["test_paths"]], capture_output=True, text=True, env=ambiente)
 
     def test_demo_uikit_segue_a_spec(self):
         dados = project.carregar(PROJETOS / "demo-uikit.md")
         pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
+        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(dados, DEMO_UIKIT)
         self.assertEqual(pilha, DEMO_UIKIT_PILHA)
 
     def test_simulador_do_fire_vai_pela_linha_de_comando(self):
         dados = project.carregar(PROJETOS / "demo-uikit.md")
-        for campo in ("teste_alvo", "gate_canônico"):
+        for campo in ("test", "gate"):
             self.assertIn(" SIM_DESTINATION='platform=iOS Simulator,", dados[campo])
-            self.assertIn("{SIMULADOR}", dados[campo])
-        self.assertIn(",OS=26.5'", dados["gate_canônico"])
+            self.assertIn("{SIMULATOR}", dados[campo])
+        self.assertIn(",OS=26.5'", dados["gate"])
 
     def test_demo_android_valido(self):
         caminho = PROJETOS / "demo-android.md"
@@ -197,21 +197,21 @@ class PerfisEntreguesTests(unittest.TestCase):
 
     def test_demo_android_campos(self):
         dados = project.carregar(PROJETOS / "demo-android.md")
-        self.assertEqual(dados["base_padrão"], "master")
-        self.assertEqual(dados["bases_proibidas"], "develop")
-        self.assertEqual(dados["plataforma"], "jvm-gradle")
+        self.assertEqual(dados["base"], "master")
+        self.assertEqual(dados["forbidden_bases"], "develop")
+        self.assertEqual(dados["platform"], "jvm-gradle")
         self.assertEqual(dados["handoff"], "-")
-        self.assertEqual(dados["autorizacao_execucao"], "contrato")
-        self.assertEqual(dados["gate_canônico"], "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3")
-        self.assertTrue(dados["teste_alvo"].endswith(" --rerun -PtestMetaspace=1g -PtestForks=3"), dados["teste_alvo"])
-        self.assertIn("{WORKTREE}", dados["preparo_worktree"])
+        self.assertEqual(dados["execution_authorization"], "contract")
+        self.assertEqual(dados["gate"], "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3")
+        self.assertTrue(dados["test"].endswith(" --rerun -PtestMetaspace=1g -PtestForks=3"), dados["test"])
+        self.assertIn("{WORKTREE}", dados["setup"])
         pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
+        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
         self.assertEqual(dados, DEMO_ANDROID)
         self.assertEqual(pilha, DEMO_ANDROID_PILHA)
 
     def test_demo_android_selecionado_pelo_nome(self):
-        # com `nome`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
+        # com `name`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
         with tempfile.TemporaryDirectory() as cwd:
             escolhido = project.selecionar(PROJETOS, cwd=Path(cwd), nome="demo-android")
         self.assertEqual(escolhido, PROJETOS / "demo-android.md")
@@ -234,8 +234,8 @@ class PerfisEntreguesTests(unittest.TestCase):
                 (Path(raiz) / caminho).write_text(texto)
             subprocess.run(["git", "-C", raiz, "init", "-q"], check=True, env=ambiente)
             subprocess.run(["git", "-C", raiz, "add", "."], check=True, env=ambiente)
-            lista = subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["testes_padrão"], "--",
-                                    dados["testes_caminhos"]], capture_output=True, text=True, env=ambiente)
+            lista = subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["test_pattern"], "--",
+                                    dados["test_paths"]], capture_output=True, text=True, env=ambiente)
         self.assertEqual(lista.returncode, 0, lista.stderr)
         self.assertEqual([linha.strip() for linha in lista.stdout.splitlines()], ["@Test"] * 3, lista.stdout)
 

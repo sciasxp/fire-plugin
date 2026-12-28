@@ -1,0 +1,133 @@
+{
+ "format": "fire-measurements/1",
+ "commit": "775d61b151ee3ec67252783050b2de8bbc75add8",
+ "platform": "ios",
+ "variant": {
+  "mode": "compatibilidade",
+  "system": "iOS 26.5"
+ },
+ "capture": "evidence/r01-e21-compat-alta-ios26.png",
+ "screen": {
+  "width": 402,
+  "height": 874
+ },
+ "safe_area": {
+  "top": 62,
+  "bottom": 34,
+  "left": 0,
+  "right": 0
+ },
+ "elements": {
+  "container": {
+   "frame": [
+    0.0,
+    353.0,
+    402.0,
+    521.0
+   ],
+   "role": "container",
+   "safe_area": {
+    "top": 0,
+    "bottom": 34,
+    "left": 0,
+    "right": 0
+   },
+   "color": [
+    255,
+    255,
+    255
+   ]
+  },
+  "Prioridade": {
+   "frame": [
+    161.83333333333334,
+    377,
+    78.33333333333334,
+    19.333333333333314
+   ],
+   "role": "text",
+   "parent": "container",
+   "truncated": false
+  },
+  "Urgente": {
+   "frame": [
+    16,
+    412.3333333333333,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Alta": {
+   "frame": [
+    16,
+    466.66666666666663,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Normal": {
+   "frame": [
+    16,
+    521,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Baixa": {
+   "frame": [
+    16,
+    575.3333333333333,
+    370,
+    54
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "Selecionar": {
+   "frame": [
+    16,
+    645.6666666666666,
+    370,
+    51
+   ],
+   "role": "control",
+   "parent": "container",
+   "color": [
+    13,
+    166,
+    84
+   ]
+  },
+  "Limpar Seleção": {
+   "frame": [
+    16,
+    712.6666666666666,
+    370,
+    51
+   ],
+   "role": "control",
+   "parent": "container"
+  },
+  "check": {
+   "frame": [
+    370.0,
+    487.0,
+    13.3,
+    13.3
+   ],
+   "role": "image",
+   "parent": "Alta",
+   "color": [
+    13,
+    166,
+    84
+   ]
+  }
+ }
+}

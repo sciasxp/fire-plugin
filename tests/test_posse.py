@@ -51,8 +51,8 @@ class PosseTest(unittest.TestCase):
 
     def run_fire(self, *notas: str) -> golden.Run:
         run = golden.Run(self.run_dir, "PROJ-2", {
-            "repositório": str(self.repo), "branch": "feat/PROJ-2-x",
-            "último commit validado": self.validado, "base": f"epic @ {self.base}"})
+            "repository": str(self.repo), "branch": "feat/PROJ-2-x",
+            "last validated commit": self.validado, "base": f"epic @ {self.base}"})
         run.notes = list(notas)
         return run
 
@@ -60,18 +60,18 @@ class PosseTest(unittest.TestCase):
         self.assertEqual(golden._remote_contains(self.run_fire()), (False, "branch ausente no remoto"))
 
     def test_nota_de_publicacao_com_mesmo_patch_prova(self):
-        nota = f"- 2026-11-23T20:18:52Z publicação: develop-proj-2 {self.partida}..{self.publicado}"
+        nota = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.partida}..{self.publicado}"
         self.assertEqual(golden._remote_contains(self.run_fire(nota)), (True, self.publicado))
 
     def test_patch_diferente_recusa(self):
         git(self.repo, "switch", "-q", "develop-proj-2")
         extra = commit(self.repo, "g", "novo\nextra\n")
         git(self.repo, "push", "-q", "origin", "develop-proj-2")
-        nota = f"- 2026-11-23T20:18:52Z publicação: develop-proj-2 {self.partida}..{extra}"
+        nota = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.partida}..{extra}"
         self.assertEqual(golden._remote_contains(self.run_fire(nota)), (False, "patch publicado diferente do validado"))
 
     def test_publicado_fora_da_branch_publicada_recusa(self):
-        nota = f"- 2026-11-23T20:18:52Z publicação: develop-proj-1 {self.partida}..{self.publicado}"
+        nota = f"- 2026-11-23T20:18:52Z publication: develop-proj-1 {self.partida}..{self.publicado}"
         self.assertEqual(golden._remote_contains(self.run_fire(nota)), (False, "SHA publicado não está no remoto"))
 
     def test_correcao_na_pilha_repete_a_partida_da_origem(self):
@@ -83,13 +83,13 @@ class PosseTest(unittest.TestCase):
         git(self.repo, "cherry-pick", self.validado)
         publicado = git(self.repo, "rev-parse", "HEAD")
         git(self.repo, "push", "-q", "origin", "develop-proj-2")
-        inteira = f"- 2026-11-24T10:00:00Z publicação: develop-proj-2 {self.partida}..{publicado}"
-        so_delta = f"- 2026-11-24T10:00:00Z publicação: develop-proj-2 {anterior}..{publicado}"
+        inteira = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {self.partida}..{publicado}"
+        so_delta = f"- 2026-11-24T10:00:00Z publication: develop-proj-2 {anterior}..{publicado}"
         self.assertEqual(golden._remote_contains(self.run_fire(inteira)), (True, publicado))
         self.assertEqual(golden._remote_contains(self.run_fire(so_delta)), (False, "patch publicado diferente do validado"))
 
     def test_intervalo_vazio_recusa(self):
-        nota = f"- 2026-11-23T20:18:52Z publicação: develop-proj-2 {self.publicado}..{self.publicado}"
+        nota = f"- 2026-11-23T20:18:52Z publication: develop-proj-2 {self.publicado}..{self.publicado}"
         self.assertEqual(golden._remote_contains(self.run_fire(nota)), (False, "patch publicado diferente do validado"))
 
 

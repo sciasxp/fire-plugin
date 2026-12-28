@@ -3,9 +3,9 @@
 
 Uso: python3 retro.py <run_dir>
 
-Lê `run.md`, os relatórios da execução (`## Obstáculos` de build e QA, novos pedidos, sintomas de
+Lê `run.md`, os relatórios da execução (`## Obstacles` de build e QA, novos pedidos, sintomas de
 `FAIL`) e os transcripts dos workers. Um transcript é de um worker desta execução quando a primeira
-mensagem do usuário traz o Pedido (`papel: <Papel>` e `execução: <RUN_ID>`). Raiz procurada:
+mensagem do usuário traz o Pedido (`role: <Papel>` e `run: <RUN_ID>`). Raiz procurada:
 `FIRE_RETRO_CLAUDE_DIR` (padrão `~/.claude/projects`), só arquivos modificados depois do início da execução.
 
 Sai com 0 e o `retro.md` no stdout; com 2, uso errado ou `run.md` ilegível, com o motivo no stderr."""
@@ -28,7 +28,7 @@ MAXIMO = 15
 SHELL = {"Bash", "exec", "exec_command", "shell", "local_shell"}
 SINTOMA = re.compile(r"-\s*(.+?: .+?): ")
 RUIDO = re.compile(r"Exit code:? \d+|Script (failed|completed)|Wall time .*|Output:|Script error:|=+|-+|Shell cwd was reset to .*")
-# Linha com forma de mensagem de erro, não código que cita "error": shell, `cmd: alvo: motivo`, `error:` de
+# Linha com forma de mensagem de erro, não código que cita "error": shell, `cmd: target: motivo`, `error:` de
 # compilador ou ferramenta, exceção Python e recusa do harness.
 ERRO = re.compile(
     r"^(?:\(eval\):|(?:zsh|bash|sh|fatal|error|erro|falha|Traceback)\b)"
@@ -103,18 +103,18 @@ class Worker:
 
 
 def pedido(texto: str, run_id: str) -> tuple[str, str] | None:
-    """Papel e rodada do worker desta execução: pela linha `execução:` ou, na 1ª mensagem que só
-    aponta o arquivo, pelo caminho do pedido com o RUN_ID (`<run_dir>/pedidos/` ou `<insumos>/pedido-`)."""
-    papel = re.search(r"^\s*(?:<[^>]*>)?papel:\s*(\S+)", texto, re.M)
+    """Papel e rodada do worker desta execução: pela linha `run:` ou, na 1ª mensagem que só
+    aponta o arquivo, pelo caminho do pedido com o RUN_ID (`<run_dir>/requests/` ou `<insumos>/request-`)."""
+    papel = re.search(r"^\s*(?:<[^>]*>)?role:\s*(\S+)", texto, re.M)
     if not papel:
         return None
-    if re.search(rf"^\s*(?:<[^>]*>)?execução:\s*{re.escape(run_id)}\s*$", texto, re.M):
-        rodada = re.search(r"^\s*rodada:\s*(\d+)", texto, re.M)
+    if re.search(rf"^\s*(?:<[^>]*>)?run:\s*{re.escape(run_id)}\s*$", texto, re.M):
+        rodada = re.search(r"^\s*round:\s*(\d+)", texto, re.M)
         return papel[1], rodada[1] if rodada else ""
-    # <run_dir>/pedidos/ ou, no Programador, a cópia <insumos>/pedido-; arquivo <papel>-rNN[-variante].md,
-    # revisor-NN.md, piloto-NN.md ou sonda.md (sem rodada)
+    # <run_dir>/requests/ ou, no Developer, a cópia <insumos>/pedido-; arquivo <papel>-rNN[-variante].md,
+    # reviewer-NN.md, pilot-NN.md ou probe.md (sem rodada)
     run = re.escape(run_id)
-    caminho = re.search(rf"Leia o arquivo \S*(?:/{run}/pedidos/|/\.fire-insumos-{run}/pedido-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
+    caminho = re.search(rf"Leia o arquivo \S*(?:/{run}/requests/|/\.fire-inputs-{run}/request-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
                         texto)
     return (papel[1], caminho[1] or "") if caminho else None
 
@@ -173,9 +173,9 @@ def relatorios(run_dir: Path) -> tuple[list[str], list[str], list[str]]:
     falhas: list[str] = []
     for arquivo in sorted(run_dir.glob("round-*.md")):
         texto = arquivo.read_text(encoding="utf-8", errors="replace")
-        obstaculos += [f"{arquivo.stem}: {item}" for item in itens(secao(texto, "Obstáculos"))]
-        if "-qa" in arquivo.name and campos(texto).get("veredito") == "FAIL":
-            for linha in secao(texto, "Sintoma").splitlines():
+        obstaculos += [f"{arquivo.stem}: {item}" for item in itens(secao(texto, "Obstacles"))]
+        if "-qa" in arquivo.name and campos(texto).get("verdict") == "FAIL":
+            for linha in secao(texto, "Symptom").splitlines():
                 if casou := SINTOMA.match(linha.strip() + " "):
                     falhas.append(f"{arquivo.stem}: {curto(casou[1])}")
     novos = sorted(p.name for p in run_dir.glob("*.md") if re.search(r"-(retry|reask)\.md$", p.name))
@@ -209,10 +209,10 @@ def agrupar(workers: list[Worker], campo: str) -> list[str]:
 
 def montar(run_dir: Path) -> str:
     run = campos((run_dir / "run.md").read_text(encoding="utf-8"))
-    run_id = run.get("execução") or run_dir.name
+    run_id = run.get("run") or run_dir.name
     obstaculos, falhas, novos = relatorios(run_dir)
     workers = transcripts(run_id)
-    agentes = [a for a in run.get("agentes", "").split(";") if "=" in a]
+    agentes = [a for a in run.get("agents", "").split(";") if "=" in a]
     contratos = [p for p in run_dir.glob("contract-r*.md") if re.fullmatch(r"contract-r\d+\.md", p.name)]
 
     erros = agrupar(workers, "erros")
@@ -225,9 +225,9 @@ def montar(run_dir: Path) -> str:
 
     saida = [
         f"# Retro {run.get('ticket', '-')} {run_id}",
-        f"- execução: {run_id}",
-        f"- fase: {run.get('fase', '-')}",
-        f"- rodadas: {run.get('rodada', '-')}",
+        f"- run: {run_id}",
+        f"- phase: {run.get('phase', '-')}",
+        f"- rodadas: {run.get('round', '-')}",
         f"- revisões de contrato: {len(contratos)}",
         f"- novos pedidos: {len(novos)}",
         f"- transcripts: {len(workers)} (agentes no run.md: {len(agentes)})",
@@ -236,19 +236,19 @@ def montar(run_dir: Path) -> str:
         f"- saídas não zero sem erro: {sum(sum(w.nao_zero.values()) for w in workers)}",
         f"- achados: {len(obstaculos) + len(erros)}",
         "",
-        "## Obstáculos declarados",
+        "## Declared obstacles",
         *marcadores(obstaculos),
         "",
-        "## Erros de ferramenta",
+        "## Tool errors",
         *marcadores(erros),
         "",
-        "## Saídas não zero sem erro",
+        "## Non-zero exits without error",
         *marcadores(nao_zero),
         "",
-        "## Repetições",
+        "## Repetitions",
         *marcadores(repeticoes),
         "",
-        "## Novos pedidos e falhas",
+        "## Re-asks and failures",
         *marcadores([f"novo pedido: {n}" for n in novos] + [f"FAIL {f}" for f in falhas]),
         "",
         "## Transcripts",

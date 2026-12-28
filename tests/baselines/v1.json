@@ -1,10 +1,10 @@
 {
-  "protocol": "fire-multiharness/1",
+  "protocol": "fire/2",
   "scenario": "one-ticket-happy-path",
   "scenarios": 1,
   "findings": 0,
   "phases": {
-    "concluida": 1
+    "completed": 1
   },
   "counts": {
     "gates": 1,

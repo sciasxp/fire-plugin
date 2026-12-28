@@ -1,9 +1,9 @@
-# Projeto demo-swift
-- perfil: fire-projeto/1
-- nome: demo-swift
-- repositório: ~/Projetos/demo-swift
-- base_padrão: main
-- teste_alvo: swift test --filter <filtro>
-- gate_canônico: swift test
-- testes_padrão: func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)
-- testes_caminhos: Tests/*
+# Project demo-swift
+- profile: fire-project/1
+- name: demo-swift
+- repository: ~/Projetos/demo-swift
+- base: main
+- test: swift test --filter <filtro>
+- gate: swift test
+- test_pattern: func test[A-Za-z0-9_]*|@Test([^A-Za-z0-9_]|$)
+- test_paths: Tests/*

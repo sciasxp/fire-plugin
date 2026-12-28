@@ -104,11 +104,11 @@ class RepoTest(unittest.TestCase):
         r = synth.make_repo(self.sb, "clean", "PROJ-1", "x")
         rd = self.sb / "home" / "fire-out" / "PROJ-1" / "20261015T120000Z"
         rd.mkdir(parents=True)
-        (rd / "run.md").write_text("# Fire\n- fase: publicacao\n")
+        (rd / "run.md").write_text("# Fire\n- phase: delivery\n")
         env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
         subprocess.run(["git", "-C", r["repo"], "push", "-q", "origin", "main:refs/heads/PROJ-1-x"],
                        check=True, capture_output=True, env=env, cwd="/")
-        self.assertEqual([e["phase"] for e in ledger.read(self.sb / "ledger.jsonl")], ["publicacao"])
+        self.assertEqual([e["phase"] for e in ledger.read(self.sb / "ledger.jsonl")], ["delivery"])
 
     def test_hook_vale_mesmo_com_hookspath_global(self):
         home = Path(tempfile.mkdtemp())

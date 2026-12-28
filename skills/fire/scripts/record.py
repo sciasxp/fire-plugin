@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Acrescenta decisões e eventos do Fire com hora UTC e recuperação por chave.
 
-`anotar <run_dir> <texto> [--once]` acrescenta `- <ISO> <texto>` a `## Notas` de run.md (com `--once`, texto já
+`anotar <run_dir> <texto> [--once]` acrescenta `- <ISO> <texto>` a `## Notes` de run.md (com `--once`, texto já
 presente imprime `já registrada`). Aceita `--gate G` entre os valores de `--decision`: `--decision TIPO REF --gate G RESPOSTA` vale como
 `--decision TIPO REF RESPOSTA --gate G`."""
 from __future__ import annotations
@@ -18,14 +18,14 @@ import sys
 import time
 
 
-CONTROLE = ".registro.json"
-DECISOES = "## Decisões".encode()
-TIPOS = {"aprovação", "recusa", "ajuste", "limite"}
-GATES = ("contrato", "limite", "decisao", "planejador", "colisao", "ajuste")
-ETAPAS = {"coleta", "contrato", "worktree", "build", "qa", "revisao", "final"}
-EVENTOS = {"inicio-etapa", "gate", "relatorio", "falha", "pausa", "fim"}
+CONTROLE = ".record.json"
+DECISOES = "## Decisions".encode()
+TIPOS = {"approval", "rejection", "adjustment", "limit"}
+GATES = ("contract", "limit", "decision", "planner", "collision", "adjustment")
+ETAPAS = {"collect", "contract", "worktree", "build", "qa", "review", "final"}
+EVENTOS = {"stage-start", "gate", "report", "failure", "pause", "end"}
 ISO = re.compile(rb"(?:^- |^\| )(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) ", re.M)
-TABELA = "| ISO | etapa | evento | decisão | detalhe | ref |\n|---|---|---|---|---|---|\n".encode()
+TABELA = "| ISO | stage | event | decision | detail | ref |\n|---|---|---|---|---|---|\n".encode()
 
 
 def agora() -> str:
@@ -49,11 +49,11 @@ def linha(valor: str) -> str:
 
 def anotar(run_dir: Path, texto: str, *, unica: bool = False) -> str | None:
     texto = linha(texto)
-    with (run_dir / ".registro.lock").open("a") as trava:
+    with (run_dir / ".record.lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
         caminho = run_dir / "run.md"
         run = caminho.read_text(encoding="utf-8")
-        titulo = re.search(r"^## Notas\r?$", run, re.M)
+        titulo = re.search(r"^## Notes\r?$", run, re.M)
         if titulo:
             proximo = re.search(r"^## ", run[titulo.end():], re.M)
             fim = titulo.end() + proximo.start() if proximo else len(run)
@@ -68,9 +68,9 @@ def anotar(run_dir: Path, texto: str, *, unica: bool = False) -> str | None:
             nova = f"- {agora()} {texto}"
             decisoes = re.search(r"^" + DECISOES.decode() + r"\r?$", run, re.M)
             if decisoes:
-                novo = run[:decisoes.start()] + f"## Notas\n{nova}\n\n" + run[decisoes.start():]
+                novo = run[:decisoes.start()] + f"## Notes\n{nova}\n\n" + run[decisoes.start():]
             else:
-                novo = run.rstrip("\n") + f"\n\n## Notas\n{nova}\n"
+                novo = run.rstrip("\n") + f"\n\n## Notes\n{nova}\n"
         temporario = run_dir / "run.md.tmp"
         with temporario.open("w", encoding="utf-8") as arquivo:
             arquivo.write(novo)
@@ -88,41 +88,41 @@ def modelo(run_dir: Path, decisao: list[str] | None, gate: str | None,
         etapa, evento, opcao, detalhe, ref = (linha(valor) for valor in diario)
         if etapa not in ETAPAS or evento not in EVENTOS:
             raise ValueError("etapa ou evento fora do modelo do diário")
-        if evento == "fim" and (etapa != "final" or not decisao or decisao[1] != "final"):
+        if evento == "end" and (etapa != "final" or not decisao or decisao[1] != "final"):
             raise ValueError("final | fim precisa da decisão final correspondente")
         if evento == "gate":
-            if not re.fullmatch(r"piloto-\d+\.md", ref) or not (run_dir / ref).is_file():
-                raise ValueError("gate do Piloto precisa do arquivo piloto-NN.md")
-            piloto = opcao != "Falha"
+            if not re.fullmatch(r"pilot-\d+\.md", ref) or not (run_dir / ref).is_file():
+                raise ValueError("gate do Pilot precisa do arquivo pilot-NN.md")
+            piloto = opcao != "Fail"
             if piloto != bool(decisao):
-                raise ValueError("grave o gate e a decisão do Piloto juntos; Falha só vai ao diário")
+                raise ValueError("grave o gate e a decisão do Pilot juntos; Fail só vai ao diário")
         celulas = [valor.replace("|", "&#124;") for valor in (etapa, evento, opcao, detalhe, ref)]
-        linhas["piloto.md"] = " | " + " | ".join(celulas) + " |"
+        linhas["pilot.md"] = " | " + " | ".join(celulas) + " |"
     if decisao:
         tipo, ref, resposta = (linha(valor) for valor in decisao)
         com_gate = re.fullmatch(r"contract-r\d+|ticket [A-Za-z0-9][A-Za-z0-9._-]*", ref)
-        if tipo not in TIPOS or not (com_gate or re.fullmatch(r"review-\d{2}|execucao|final", ref)):
+        if tipo not in TIPOS or not (com_gate or re.fullmatch(r"review-\d{2}|execution|final", ref)):
             raise ValueError("tipo ou referência fora do modelo de decisões")
         if bool(com_gate) != bool(gate):
             raise ValueError("use --gate somente para contract-rN e ticket <TICKET>")
-        if ref in {"execucao", "final"} and piloto:
+        if ref in {"execution", "final"} and piloto:
             raise ValueError("autor humano exigido para decisão final ou autorização de execução")
-        if ref == "final" and (not diario or diario[:2] != ["final", "fim"]):
+        if ref == "final" and (not diario or diario[:2] != ["final", "end"]):
             raise ValueError("grave a decisão final junto com final | fim")
         marca = f" [{gate}]" if gate else ""
-        autor = " (piloto)" if piloto else ""
+        autor = " (pilot)" if piloto else ""
         linhas["run.md"] = f' {tipo} {ref}{marca}{autor}: "{resposta}"'
     elif gate:
         raise ValueError("--gate exige --decision")
     if not linhas:
         raise ValueError("informe --decision, --journal ou ambas")
     # A decisão vem antes do evento pareado.
-    return {nome: linhas[nome] for nome in ("run.md", "piloto.md") if nome in linhas}
+    return {nome: linhas[nome] for nome in ("run.md", "pilot.md") if nome in linhas}
 
 
 def ler_diario(run_dir: Path) -> bytes:
     try:
-        return (run_dir / "piloto.md").read_bytes()
+        return (run_dir / "pilot.md").read_bytes()
     except FileNotFoundError:
         return b""
 
@@ -130,16 +130,16 @@ def ler_diario(run_dir: Path) -> bytes:
 def inicio_decisoes(dados: bytes) -> int:
     titulo = re.search(rb"^" + DECISOES + rb"\r?$", dados, re.M)
     if not titulo or re.search(rb"^## ", dados[titulo.end():], re.M):
-        raise ValueError("## Decisões precisa ser a última seção de run.md")
+        raise ValueError("## Decisions precisa ser a última seção de run.md")
     return titulo.end()
 
 
 def cabecalho_diario(run: bytes) -> bytes:
     ticket = re.search(rb"^- ticket: ([A-Za-z0-9][A-Za-z0-9._-]*)\r?$", run, re.M)
-    execucao = re.search(rb"^- " + "execução".encode() + rb": (\d{8}T\d{6}Z)\r?$", run, re.M)
+    execucao = re.search(rb"^- " + "run".encode() + rb": (\d{8}T\d{6}Z)\r?$", run, re.M)
     if not ticket or not execucao:
-        raise ValueError("run.md precisa de ticket e execução para iniciar piloto.md")
-    return b"# Piloto " + ticket[1] + b" " + execucao[1] + b"\n\n" + TABELA
+        raise ValueError("run.md precisa de ticket e execução para iniciar pilot.md")
+    return b"# Pilot " + ticket[1] + b" " + execucao[1] + b"\n\n" + TABELA
 
 
 def preparar(run: bytes, diario: bytes, linhas: dict[str, str], iso: str) -> list[dict]:
@@ -152,8 +152,8 @@ def preparar(run: bytes, diario: bytes, linhas: dict[str, str], iso: str) -> lis
         else:
             dados = diario
             prefixo = cabecalho_diario(run) if not dados else b"" if dados.endswith(b"\n") else b"\n"
-            if dados and (not dados.startswith(b"# Piloto ") or not dados.splitlines()[-1].strip().startswith(b"|")):
-                raise ValueError("piloto.md precisa terminar na tabela do diário")
+            if dados and (not dados.startswith(b"# Pilot ") or not dados.splitlines()[-1].strip().startswith(b"|")):
+                raise ValueError("pilot.md precisa terminar na tabela do diário")
             linha_nova = b"| " + iso.encode() + texto.encode() + b"\n"
         anexos.append({"arquivo": nome, "offset": len(dados), "sha": hashlib.sha256(dados).hexdigest(),
                        "texto": (prefixo + linha_nova).decode()})
@@ -162,7 +162,7 @@ def preparar(run: bytes, diario: bytes, linhas: dict[str, str], iso: str) -> lis
 
 def anexar(run_dir: Path, anexo: dict) -> None:
     nome = anexo["arquivo"]
-    if nome not in {"run.md", "piloto.md"}:
+    if nome not in {"run.md", "pilot.md"}:
         raise ValueError("arquivo inesperado no registro pendente")
     caminho = run_dir / nome
     with caminho.open("r+b" if nome == "run.md" else "a+b") as arquivo:
@@ -205,7 +205,7 @@ def concluir_pendente(run_dir: Path, estado: dict) -> str | None:
 
 
 def registrar(run_dir: Path, chave: str | None = None, linhas: dict[str, str] | None = None) -> dict:
-    with (run_dir / ".registro.lock").open("a") as trava:
+    with (run_dir / ".record.lock").open("a") as trava:
         fcntl.flock(trava, fcntl.LOCK_EX)
         try:
             estado = json.loads((run_dir / CONTROLE).read_text(encoding="utf-8"))
@@ -244,7 +244,7 @@ def main(argv: list[str]) -> int:
     comandos = parser.add_subparsers(dest="comando", required=True)
     gravar = comandos.add_parser("write")
     retomar = comandos.add_parser("resume")
-    nota = comandos.add_parser("note", help="acrescenta uma linha datada a `## Notas` de run.md")
+    nota = comandos.add_parser("note", help="acrescenta uma linha datada a `## Notes` de run.md")
     for comando in (gravar, retomar, nota):
         comando.add_argument("run_dir", type=Path)
     nota.add_argument("texto")

@@ -1,4 +1,4 @@
-"""Separação entre I+C e Expectations: insumos do Programador e regras da skill."""
+"""Separação entre I+C e Expectations: insumos do Developer e regras da skill."""
 from __future__ import annotations
 
 import importlib.util
@@ -23,7 +23,7 @@ PEDIDOS = {path.stem: path.read_text() for path in (FIRE / "pedidos").glob("*.md
 PEDIDO_PY = (FIRE / "scripts/request.py").read_text()
 MONTAGEM_PY = (FIRE / "scripts/assemble.py").read_text()
 
-CONTRACT = """# Contrato PROJ-1 r1
+CONTRACT = """# Contract PROJ-1 r1
 ## Intent
 Filtrar itens pela unidade.
 ## Context
@@ -31,12 +31,12 @@ Unidade vem de `Unit.name`.
 ## Expectations
 - E1: lista só itens da unidade
 - E2: unidade vazia mostra todos
-## Fora de escopo
+## Out of scope
 - tela de unidades
-## Arquivos
+## Files
 - Sources/Feature/
-## Decisões e lacunas
-- gatilho de design: nenhum
+## Decisions and gaps
+- design trigger: none
 """
 
 
@@ -44,7 +44,7 @@ class InsumosScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "contract-r1.md").write_text(CONTRACT)
-        (self.tmp / "ticket.md").write_text("- fonte: jira\n# PROJ-1 título\n")
+        (self.tmp / "ticket.md").write_text("- source: jira\n# PROJ-1 título\n")
 
     def _run(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
@@ -53,15 +53,15 @@ class InsumosScriptTest(unittest.TestCase):
         out = self.tmp / "insumos"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout.strip(), str(out / "implementacao.md"))
-        text = (out / "implementacao.md").read_text()
+        self.assertEqual(result.stdout.strip(), str(out / "implementation.md"))
+        text = (out / "implementation.md").read_text()
         for absent in ("Expectations", "E1", "E2", "# Contrato", "contract-r1"):
             self.assertNotIn(absent, text)
-        for present in ("## Intent", "Filtrar itens", "## Context", "## Fora de escopo", "## Arquivos",
-                        "- Sources/Feature/", "- gatilho de design: nenhum"):
+        for present in ("## Intent", "Filtrar itens", "## Context", "## Out of scope", "## Files",
+                        "- Sources/Feature/", "- design trigger: none"):
             self.assertIn(present, text)
         self.assertEqual(result.stderr, "")
-        self.assertEqual((out / "ticket.md").read_text(), "- fonte: jira\n# PROJ-1 título\n")
+        self.assertEqual((out / "ticket.md").read_text(), "- source: jira\n# PROJ-1 título\n")
         self.assertFalse((out / "design").exists())
 
     def test_copia_design_do_ticket_para_os_caminhos_relativos_valerem(self):
@@ -78,7 +78,7 @@ class InsumosScriptTest(unittest.TestCase):
         out = self.tmp / "insumos"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(rule, (out / "implementacao.md").read_text())
+        self.assertIn(rule, (out / "implementation.md").read_text())
 
     def test_referencia_ambigua_falha_sem_apagar_requisito_ou_sobrescrever_insumos(self):
         for existing in (False, True):
@@ -86,7 +86,7 @@ class InsumosScriptTest(unittest.TestCase):
                 out = self.tmp / str(existing)
                 if existing:
                     out.mkdir()
-                    (out / "implementacao.md").write_text("insumos anteriores")
+                    (out / "implementation.md").write_text("insumos anteriores")
                 contract = CONTRACT.replace("## Context\n", "## Context\nE1 deve preservar os dados locais.\n")
                 (self.tmp / "contract-r1.md").write_text(contract)
                 result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
@@ -95,7 +95,7 @@ class InsumosScriptTest(unittest.TestCase):
                 self.assertIn("ambígua", result.stderr)
                 self.assertEqual((self.tmp / "contract-r1.md").read_text(), contract)
                 if existing:
-                    self.assertEqual((out / "implementacao.md").read_text(), "insumos anteriores")
+                    self.assertEqual((out / "implementation.md").read_text(), "insumos anteriores")
                     self.assertFalse((out / "ticket.md").exists())
                 else:
                     self.assertFalse(out.exists())
@@ -107,7 +107,7 @@ class InsumosScriptTest(unittest.TestCase):
         result = self._run("--check", str(contract))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
-        contract.write_text(CONTRACT + "- lacuna resolvida: borda de E2 (leitura adotada: vazio; motivo: ticket)\n")
+        contract.write_text(CONTRACT + "- resolved gap: borda de E2 (reading: vazio; reason: ticket)\n")
         result = self._run("--check", str(contract))
         self.assertEqual(result.returncode, 1)
         self.assertIn("ambígua fora de Expectations: E2", result.stderr)
@@ -147,14 +147,14 @@ class SondaScriptTest(unittest.TestCase):
         xcrun.write_text(f"#!/bin/sh\nexit {xcrun_exit}\n")
         xcrun.chmod(0o755)
         return subprocess.run(["sh", str(FIRE / "scripts/probe.sh"), str(self.worktree), str(self.insumos),
-                               str(self.run_dir / "sonda.md"), *comando], capture_output=True, text=True,
+                               str(self.run_dir / "probe.md"), *comando], capture_output=True, text=True,
                               env={"PATH": f"{self.bin}:/usr/bin:/bin"})
 
     def test_sucesso_apaga_marcadores_e_grava_relatorio(self):
         result = self._run(0, "xcrun", "simctl", "list", "devices")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.insumos.iterdir())), [])
-        report = (self.run_dir / "sonda.md").read_text()
+        report = (self.run_dir / "probe.md").read_text()
         self.assertIn(f"- escrita em {self.insumos}: ok", report)
         self.assertIn("- xcrun simctl list devices: ok", report)
 
@@ -165,11 +165,11 @@ class SondaScriptTest(unittest.TestCase):
         result = self._run(0, "./marca")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.tmp / "pwd.txt").read_text().strip(), str(self.worktree.resolve()))
-        self.assertIn("- ./marca: ok", (self.run_dir / "sonda.md").read_text())
+        self.assertIn("- ./marca: ok", (self.run_dir / "probe.md").read_text())
 
     def test_falha_de_simctl_ou_escrita_sai_com_1(self):
         self.assertEqual(self._run(1, "xcrun", "simctl", "list", "devices").returncode, 1)
-        self.assertIn("xcrun simctl list devices: falhou", (self.run_dir / "sonda.md").read_text())
+        self.assertIn("xcrun simctl list devices: falhou", (self.run_dir / "probe.md").read_text())
         self.insumos.rmdir()
         result = self._run(0, "xcrun", "simctl", "list", "devices")
         self.assertEqual(result.returncode, 1)
@@ -178,7 +178,7 @@ class SondaScriptTest(unittest.TestCase):
     def test_comando_da_plataforma_aparece_no_relatorio(self):
         result = self._run(0, "xcrun", "--version")  # o xcrun falso sai com 0 para qualquer argumento
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("- xcrun --version: ok", (self.run_dir / "sonda.md").read_text())
+        self.assertIn("- xcrun --version: ok", (self.run_dir / "probe.md").read_text())
 
     def test_executa_o_comando_recebido_com_os_argumentos(self):
         # `test` não é o xcrun falso: só o comando recebido, com os argumentos dele, produz estes resultados
@@ -186,16 +186,16 @@ class SondaScriptTest(unittest.TestCase):
         existente.mkdir()
         ok = self._run(1, "test", "-d", str(existente))
         self.assertEqual(ok.returncode, 0, ok.stderr)
-        self.assertIn(f"- test -d {existente}: ok", (self.run_dir / "sonda.md").read_text())
+        self.assertIn(f"- test -d {existente}: ok", (self.run_dir / "probe.md").read_text())
         falha = self._run(0, "test", "-d", str(inexistente))
         self.assertEqual(falha.returncode, 1)
-        self.assertIn(f"- test -d {inexistente}: falhou", (self.run_dir / "sonda.md").read_text())
+        self.assertIn(f"- test -d {inexistente}: falhou", (self.run_dir / "probe.md").read_text())
 
     def test_formato_antigo_de_tres_argumentos_sai_com_2(self):
         result = self._run(0)  # sem comando
         self.assertEqual(result.returncode, 2)
         self.assertIn("uso:", result.stderr)
-        self.assertFalse((self.run_dir / "sonda.md").exists())
+        self.assertFalse((self.run_dir / "probe.md").exists())
         self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.insumos.iterdir())), [])
 
 
@@ -213,11 +213,11 @@ class AmbienteHarnessTest(unittest.TestCase):
     def test_gatilho_nenhum_com_ponto_ou_justificativa_vale_nenhum(self):
         from tests.harness import audit
         contract = Path(tempfile.mkdtemp()) / "contract-r1.md"
-        for text, expected in (("- Gatilho de design: nenhum.\n", "nenhum"),
-                               ("- Gatilho de design: nenhum. O ticket só formata.\n- gatilho de design: nenhum\n",
-                                "nenhum"),
-                               ("- gatilho de design: realm, sync\n", "realm, sync"),
-                               ("- gatilho de design: nenhum\n- gatilho de design: realm\n", "")):
+        for text, expected in (("- design trigger: none.\n", "none"),
+                               ("- design trigger: none. O ticket só formata.\n- design trigger: none\n",
+                                "none"),
+                               ("- design trigger: realm, sync\n", "realm, sync"),
+                               ("- design trigger: none\n- design trigger: realm\n", "")):
             with self.subTest(text=text):
                 contract.write_text(text)
                 self.assertEqual(audit._trigger(contract), expected)
@@ -396,7 +396,7 @@ class SkillIsolamentoTest(unittest.TestCase):
             root = Path(tmp)
             (root / "contract-r1.md").write_text(CONTRACT)
             run = mock.Mock(directory=root, f={"worktree": str(root / "worktree"),
-                                              "contrato": "contract-r1.md", "execução": "run1"})
+                                              "contract": "contract-r1.md", "run": "run1"})
             failure = subprocess.CompletedProcess([], 1, "", "referência ambígua: E1")
             with mock.patch.object(golden, "_git", return_value="a" * 40), \
                     mock.patch.object(golden.subprocess, "run", return_value=failure), \
@@ -404,47 +404,47 @@ class SkillIsolamentoTest(unittest.TestCase):
                     mock.patch.object(golden, "_worker") as worker:
                 result = golden._rounds(root, run, {}, mock.Mock(), {}, {})
             self.assertEqual(result, {"status": "waiting"})
-            self.assertEqual(run.save.call_args.kwargs["fase"], "aguardando-decisao")
-            self.assertIn("referência ambígua", run.save.call_args.kwargs["próxima_ação"])
+            self.assertEqual(run.save.call_args.kwargs["phase"], "awaiting-decision")
+            self.assertIn("referência ambígua", run.save.call_args.kwargs["next_action"])
             worker.assert_not_called()
 
     def test_sonda_executa_o_script_da_skill(self):
         self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
         self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{insumos}}' "
-                      "'{{run_dir}}/sonda.md' {{sonda}}`", PEDIDOS["sonda"])
+                      "'{{run_dir}}/probe.md' {{probe}}`", PEDIDOS["probe"])
 
     def test_sem_gatilho_design_livre_e_conferencia_so_da_lista(self):
-        self.assertIn("sem gatilho, vale `-` ou uma decisão técnica em texto livre", PEDIDOS["planejador"])
+        self.assertIn("sem gatilho, vale `-` ou uma decisão técnica em texto livre", PEDIDOS["planner"])
         etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
         self.assertIn("A conferência é só esta lista: sem gatilho, o conteúdo de `## Design` não é conferido", etapa2)
 
     def test_programador_grava_e_le_so_em_insumos(self):
-        self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-insumos-<RUN_ID>`", SKILL)
-        self.assertIn('ex.insumos / f"round-{ex.nn}-build{sufixo}.md"', MONTAGEM_PY)  # saída do Programador em <insumos>
-        etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
+        self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>`", SKILL)
+        self.assertIn('ex.insumos / f"round-{ex.nn}-build{sufixo}.md"', MONTAGEM_PY)  # saída do Developer em <insumos>
+        etapa4 = SKILL.split("### 4. Rodada: Developer")[1].split("### 5.")[0]
         self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", etapa4)
         self.assertIn("preserva códigos do produto", etapa4)
         self.assertIn("referência ambígua", etapa4)
         self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", etapa4)
-        self.assertIn("Não procure nem leia contrato", PEDIDOS["programador"])
-        self.assertIn("nem a skill Fire: este pedido já traz tudo", PEDIDOS["programador"])
+        self.assertIn("Não procure nem leia contrato", PEDIDOS["developer"])
+        self.assertIn("nem a skill Fire: este pedido já traz tudo", PEDIDOS["developer"])
         self.assertIn("rounds.py build <run_dir>", etapa4)
         self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", etapa4)
 
     def test_teardown_remove_insumos(self):
         teardown = TEARDOWN
-        self.assertIn('rm -r "<FIRE_WORKTREE_ROOT>/.fire-insumos-<RUN_ID>"', teardown)
+        self.assertIn('rm -r "<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>"', teardown)
 
     def test_titulo_do_contrato_nao_abre_retry(self):
         etapa2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
-        self.assertIn("O título `# Contrato <TICKET> rN` é informativo", etapa2)
+        self.assertIn("O título `# Contract <TICKET> rN` é informativo", etapa2)
         self.assertIn("não abre retry nem vira lacuna", etapa2)
 
     def test_worker_edita_so_por_caminho_absoluto(self):
-        self.assertIn("Edite e crie arquivos só por caminho absoluto dentro de `diretório:`", PEDIDO_PY)
+        self.assertIn("Edite e crie arquivos só por caminho absoluto dentro de `directory:`", PEDIDO_PY)
 
     def test_arquivo_ausente_na_base_nao_bloqueia_o_planejador(self):
-        self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", PEDIDOS["planejador"])
+        self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", PEDIDOS["planner"])
 
 
 if __name__ == "__main__":

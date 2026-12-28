@@ -1,9 +1,9 @@
-# Projeto demo-node
-- perfil: fire-projeto/1
-- nome: demo-node
-- repositório: ~/Projetos/demo-node
-- base_padrão: main
-- teste_alvo: node --test <arquivo>
-- gate_canônico: node --test
-- testes_padrão: (^|[^A-Za-z0-9_])(test|it)\(
-- testes_caminhos: test/*
+# Project demo-node
+- profile: fire-project/1
+- name: demo-node
+- repository: ~/Projetos/demo-node
+- base: main
+- test: node --test <arquivo>
+- gate: node --test
+- test_pattern: (^|[^A-Za-z0-9_])(test|it)\(
+- test_paths: test/*

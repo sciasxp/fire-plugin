@@ -1,0 +1,425 @@
+{
+  "format": "fire-measurements/1",
+  "commit": "89b9b3345f749e21b442f22ec8257e1903d40ced",
+  "platform": "ios",
+  "variant": {
+    "mode": "compatibilidade",
+    "system": "iOS 26.5",
+    "screen": "iPhone 17 Pro",
+    "language": "pt-BR"
+  },
+  "capture": "evidence/r02-compatibilidade-ios26-iphone17pro-ptbr-pendencias.png",
+  "screen": {
+    "width": 402.0,
+    "height": 874.0
+  },
+  "safe_area": {
+    "top": 62.0,
+    "bottom": 34.0,
+    "left": 0.0,
+    "right": 0.0
+  },
+  "elements": {
+    "sheet de Pendências": {
+      "frame": [
+        0.0,
+        72.0,
+        402.0,
+        802.0
+      ],
+      "role": "container",
+      "safe_area": {
+        "bottom": 34.0
+      }
+    },
+    "grabber": {
+      "frame": [
+        163,
+        67,
+        76,
+        25
+      ],
+      "role": "system",
+      "parent": "sheet de Pendências"
+    },
+    "Pendências": {
+      "frame": [
+        157,
+        90.67,
+        88,
+        20.33
+      ],
+      "role": "text",
+      "parent": "sheet de Pendências",
+      "truncated": false
+    },
+    "Áreas do formulário": {
+      "frame": [
+        147.67,
+        115,
+        106.67,
+        14.33
+      ],
+      "role": "text",
+      "parent": "sheet de Pendências",
+      "truncated": false
+    },
+    "Informações": {
+      "frame": [
+        342,
+        88,
+        44,
+        44
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Pesquisar": {
+      "frame": [
+        16,
+        140,
+        370,
+        44
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências",
+      "color": [
+        242,
+        242,
+        242
+      ]
+    },
+    "Buscar": {
+      "frame": [
+        16,
+        152.67,
+        20.33,
+        18.67
+      ],
+      "role": "image",
+      "parent": "Pesquisar"
+    },
+    "Área 1, 0": {
+      "frame": [
+        16,
+        192,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 1": {
+      "frame": [
+        16,
+        207,
+        41.67,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 1, 0",
+      "truncated": false
+    },
+    "0": {
+      "frame": [
+        366.5,
+        210,
+        7,
+        12
+      ],
+      "role": "text",
+      "parent": "Área 1, 0",
+      "truncated": false
+    },
+    "Área 2": {
+      "frame": [
+        16,
+        240.33,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 2 (staticText)": {
+      "frame": [
+        16,
+        255.33,
+        44,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 2",
+      "truncated": false
+    },
+    "check da opção marcada da Prioridade": {
+      "frame": [
+        365.33,
+        260,
+        9.33,
+        9
+      ],
+      "role": "image",
+      "parent": "anel de progresso",
+      "color": [
+        13,
+        166,
+        84
+      ]
+    },
+    "Área 3, 2": {
+      "frame": [
+        16,
+        288.67,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 3": {
+      "frame": [
+        16,
+        303.67,
+        44.33,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 3, 2",
+      "truncated": false
+    },
+    "2": {
+      "frame": [
+        366.67,
+        306.67,
+        6.67,
+        12
+      ],
+      "role": "text",
+      "parent": "Área 3, 2",
+      "truncated": false
+    },
+    "Área 4, 2": {
+      "frame": [
+        16,
+        337,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 4": {
+      "frame": [
+        16,
+        352,
+        44.67,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 4, 2",
+      "truncated": false
+    },
+    "2 (staticText)": {
+      "frame": [
+        366.67,
+        645,
+        6.67,
+        12
+      ],
+      "role": "text",
+      "parent": "Área 10, 2",
+      "truncated": false
+    },
+    "Área 5, 2": {
+      "frame": [
+        16,
+        385.33,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 5": {
+      "frame": [
+        16,
+        400.33,
+        44,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 5, 2",
+      "truncated": false
+    },
+    "Área 6, 2": {
+      "frame": [
+        16,
+        433.67,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 6": {
+      "frame": [
+        16,
+        448.67,
+        44.33,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 6, 2",
+      "truncated": false
+    },
+    "Área 7, 2": {
+      "frame": [
+        16,
+        482,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 7": {
+      "frame": [
+        16,
+        497,
+        43.33,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 7, 2",
+      "truncated": false
+    },
+    "Área 8, 2": {
+      "frame": [
+        16,
+        530.33,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 8": {
+      "frame": [
+        16,
+        545.33,
+        44.33,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 8, 2",
+      "truncated": false
+    },
+    "Área 9, 2": {
+      "frame": [
+        16,
+        578.67,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 9": {
+      "frame": [
+        16,
+        593.67,
+        44.33,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 9, 2",
+      "truncated": false
+    },
+    "Área 10, 2": {
+      "frame": [
+        16,
+        627,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 10": {
+      "frame": [
+        16,
+        642,
+        50.67,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 10, 2",
+      "truncated": false
+    },
+    "Área 11, 1": {
+      "frame": [
+        16,
+        675.33,
+        370,
+        48.33
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "Área 11": {
+      "frame": [
+        16,
+        690.33,
+        48,
+        18
+      ],
+      "role": "text",
+      "parent": "Área 11, 1",
+      "truncated": false
+    },
+    "1": {
+      "frame": [
+        367.33,
+        693.33,
+        5.33,
+        12
+      ],
+      "role": "text",
+      "parent": "Área 11, 1",
+      "truncated": false
+    },
+    "58% de itens obrigatórios preenchidos": {
+      "frame": [
+        92.5,
+        757.67,
+        217,
+        14.33
+      ],
+      "role": "text",
+      "parent": "sheet de Pendências",
+      "truncated": false
+    },
+    "Concluir": {
+      "frame": [
+        16,
+        780,
+        370,
+        44
+      ],
+      "role": "control",
+      "parent": "sheet de Pendências"
+    },
+    "anel de progresso": {
+      "frame": [
+        354.0,
+        248.33,
+        32.0,
+        32.0
+      ],
+      "role": "image",
+      "parent": "Área 2"
+    }
+  },
+  "view": "pendencias"
+}

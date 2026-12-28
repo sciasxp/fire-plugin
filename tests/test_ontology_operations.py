@@ -67,9 +67,9 @@ class MarcadorDaOntologiaTest(unittest.TestCase):
         synth._install_ontology(self.repo, fingerprints=True)
         base = self.commitar()
         contract = self.repo / "contract-r1.md"
-        contract.write_text("## Ontologia\n-\n## Conhecimento\n-\n")
-        run = {"base": f"main @ {base}", "repositório": str(self.repo), "worktree": str(self.repo),
-               "contrato": contract.name}
+        contract.write_text("## Ontology\n-\n## Knowledge\n-\n")
+        run = {"base": f"main @ {base}", "repository": str(self.repo), "worktree": str(self.repo),
+               "contract": contract.name}
         with mock.patch.object(subprocess, "run", wraps=subprocess.run) as chamadas:
             self.assertEqual(audit._audit_ontology(self.repo, run), [])
         self.assertTrue(any(c.args[0][:3] == ["make", "-s", "ontology-diff"] for c in chamadas.call_args_list))
@@ -81,11 +81,11 @@ class OntologyOperationsTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.contract = self.root / "contract-r1.md"
-        self.run = SimpleNamespace(f={"base": "main @ " + "a" * 40, "repositório": str(self.root)}, notes=[])
-        self.audit_run = {**self.run.f, "worktree": str(self.root), "contrato": self.contract.name}
+        self.run = SimpleNamespace(f={"base": "main @ " + "a" * 40, "repository": str(self.root)}, notes=[])
+        self.audit_run = {**self.run.f, "worktree": str(self.root), "contract": self.contract.name}
 
     def check(self, declarations, diff):
-        self.contract.write_text("## Ontologia\n" + declarations + "\n## Conhecimento\n-\n")
+        self.contract.write_text("## Ontology\n" + declarations + "\n## Knowledge\n-\n")
         response = subprocess.CompletedProcess([], 0, json.dumps({"fingerprints_in_base": True, **diff}), "")
         with mock.patch.object(golden, "_ontology_in_base", return_value=True), \
                 mock.patch.object(subprocess, "run", return_value=response):
@@ -93,9 +93,9 @@ class OntologyOperationsTest(unittest.TestCase):
                     audit._audit_ontology(self.root, self.audit_run))
 
     def test_operacao_diferente_com_mesmo_id_e_rejeitada_no_aceite_e_na_auditoria(self):
-        for declared in ("cria", "muda", "aposenta"):
+        for declared in ("creates", "changes", "retires"):
             for delivered in ("created", "changed", "retired", "terms_changed"):
-                expected_key = {"cria": "created", "muda": "changed", "aposenta": "retired"}[declared]
+                expected_key = {"creates": "created", "changes": "changed", "retires": "retired"}[declared]
                 if delivered == expected_key:
                     continue
                 with self.subTest(declared=declared, delivered=delivered):
@@ -107,13 +107,13 @@ class OntologyOperationsTest(unittest.TestCase):
     def test_termo_entregue_com_operacao_errada_e_rejeitado(self):
         for operation in ("created", "changed", "retired"):
             with self.subTest(operation=operation):
-                defect, findings = self.check("- termos: Unidade", {operation: ["term_Unidade"]})
+                defect, findings = self.check("- terms: Unidade", {operation: ["term_Unidade"]})
                 self.assertTrue(defect)
                 self.assertEqual([f.id for f in findings], ["M17"])
 
     def test_todas_as_operacoes_correspondentes_e_termos_multiplos_sao_aceitos(self):
         defect, findings = self.check(
-            "- cria: rule_nova\n- muda: rule_atual\n- aposenta: rule_antiga\n- termos: Unidade, Loja",
+            "- creates: rule_nova\n- changes: rule_atual\n- retires: rule_antiga\n- terms: Unidade, Loja",
             {"created": ["rule_nova"], "changed": ["rule_atual"], "retired": ["rule_antiga"],
              "terms_changed": ["term_Unidade", "term_Loja"]})
         self.assertEqual((defect, findings), ("", []))

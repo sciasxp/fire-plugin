@@ -6,36 +6,36 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-PROTOCOL = "fire-multiharness/1"
+PROTOCOL = "fire/2"
 HOSTS = ("claude-code",)
-PHASES = ("coleta", "contrato", "critica", "aguardando-contrato", "worktree", "build", "qa",
-          "aguardando-decisao", "entrega", "revisao", "concluida", "pausada", "encerrada")
-GATES = {"aguardando-contrato": "contrato", "aguardando-decisao": "decisao", "pausada": "retomar"}
-TERMINAL = {"concluida", "encerrada"}
-RUN_FIELDS = ("protocolo", "host", "ambiente", "ticket", "execução", "repositório", "remoto", "base", "branch",
-              "worktree", "branch proposta", "worktree proposta", "contrato", "fase", "rodada", "agentes",
-              "último commit validado", "próxima ação")
-# ausente = Fire normal, não entra no M03: `autodrive` é `sim`
+PHASES = ("collect", "contract", "critique", "awaiting-contract", "worktree", "build", "qa",
+          "awaiting-decision", "delivery", "review", "completed", "paused", "closed")
+GATES = {"awaiting-contract": "contract", "awaiting-decision": "decision", "paused": "resume"}
+TERMINAL = {"completed", "closed"}
+RUN_FIELDS = ("protocol", "host", "environment", "ticket", "run", "repository", "remote", "base", "branch",
+              "worktree", "proposed branch", "proposed worktree", "contract", "phase", "round", "agents",
+              "last validated commit", "next action", "plugin")
+# ausente = Fire normal, não entra no M03: `autodrive` é `yes`
 RUN_OPTIONAL_FIELDS = ("autodrive",)
-ETAPAS = ("coleta", "contrato", "worktree", "build", "qa", "revisao", "final")
-EVENTOS = ("inicio-etapa", "gate", "relatorio", "falha", "pausa", "fim")
-PILOTO_RESP_FIELDS = ("execução", "gate", "opção", "resposta", "justificativa")  # campos de `piloto-NN.md`
-ASK_FIELDS = ("papel", "execução", "fase", "rodada", "contrato", "diretório", "saída", "critério")
+ETAPAS = ("collect", "contract", "worktree", "build", "qa", "review", "final")
+EVENTOS = ("stage-start", "gate", "report", "failure", "pause", "end")
+PILOTO_RESP_FIELDS = ("run", "gate", "option", "answer", "rationale")  # campos de `pilot-NN.md`
+ASK_FIELDS = ("role", "run", "phase", "round", "contract", "directory", "output", "criteria")
 QA_FIELDS = ASK_FIELDS + ("commit",)
-REPORT_FIELDS = ("execução", "rodada", "contrato", "commit", "veredito")
-ENVIRONMENT_FIELDS = ("ticket", "execução", "ambiente", "repositório", "branch", "worktree", "deriveddata",
-                      "simulador", "teardown")
+REPORT_FIELDS = ("run", "round", "contract", "commit", "verdict")
+ENVIRONMENT_FIELDS = ("ticket", "run", "environment", "repository", "branch", "worktree", "deriveddata",
+                      "simulator", "teardown")
 # campos que toda plataforma grava; os de recurso vêm de `plataforma.campos_recurso`
-ENVIRONMENT_BASE = ("ticket", "execução", "ambiente", "repositório", "branch", "worktree", "teardown")
-CAPABILITIES = ("sessao_persistente", "followup", "espera_bloqueante", "ausencia_detectavel",
-                "cancelamento_confirmavel", "contexto_isolado", "verificacao_externa",
-                "acesso_worker_garantido")
+ENVIRONMENT_BASE = ("ticket", "run", "environment", "repository", "branch", "worktree", "teardown")
+CAPABILITIES = ("persistent_session", "followup", "blocking_wait", "detectable_absence",
+                "confirmable_cancel", "isolated_context", "external_verification",
+                "guaranteed_worker_access")
 BRANCH_RE = re.compile(r"^(?:feat|fix)/PROJ-\d+-[a-z0-9]+(?:-[a-z0-9]+)*$")
 _FIELD = re.compile(r"^\s*-?\s*([^\n:]+?):[ \t]*(.*?)\s*$", re.M)
 _DECISION = re.compile(
     r'^- (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})?) '
-    r'(aprovação|recusa|ajuste|limite) (contract-r\d+|review-\d{2}|ticket PROJ-[0-9]+|execucao|final)'
-    r'(?: \[(contrato|limite|decisao|planejador|colisao|ajuste)\])?(?: \((piloto)\))?: "(.*)"\s*$',
+    r'(approval|rejection|adjustment|limit) (contract-r\d+|review-\d{2}|ticket PROJ-[0-9]+|execution|final)'
+    r'(?: \[(contract|limit|decision|planner|collision|adjustment)\])?(?: \((pilot)\))?: "(.*)"\s*$',
     re.M,
 )
 _EXPECT = re.compile(r"^- (E\d+):", re.M)
@@ -47,7 +47,7 @@ class Decision:
     at: str
     kind: str
     ref: str
-    autor: str  # `piloto` quando a linha traz ` (piloto)`; vazio é o humano
+    autor: str  # `pilot` quando a linha traz ` (pilot)`; vazio é o humano
     reply: str
     gate: str = ""  # marca ` [<gate>]` da linha; vazio em linha sem marca
 
@@ -113,8 +113,8 @@ def decisions(text: str) -> list[Decision]:
 
 
 def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
-    """(há título `# Piloto ...`, linhas de dados da tabela abaixo dele com a `PilotoRow` ou None se malformada)."""
-    corpo = re.split(r"^# Piloto\b[^\n]*\n", text, maxsplit=1, flags=re.M)
+    """(há título `# Pilot ...`, linhas de dados da tabela abaixo dele com a `PilotoRow` ou None se malformada)."""
+    corpo = re.split(r"^# Pilot\b[^\n]*\n", text, maxsplit=1, flags=re.M)
     out = []
     for line in (corpo[1] if len(corpo) > 1 else "").splitlines():
         if not line.startswith("|"):
@@ -129,12 +129,12 @@ def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
 
 
 def piloto_rows(text: str) -> list[PilotoRow]:
-    """Linhas válidas da tabela abaixo do título `# Piloto <KEY> <RUN_ID>`; ignora cabeçalho e separador."""
+    """Linhas válidas da tabela abaixo do título `# Pilot <KEY> <RUN_ID>`; ignora cabeçalho e separador."""
     return [row for _, row in _piloto_table(text)[1] if row]
 
 
 def piloto_malformed(text: str) -> tuple[bool, list[str]]:
-    """(há título `# Piloto ...`, linhas de tabela que não viram `PilotoRow`)."""
+    """(há título `# Pilot ...`, linhas de tabela que não viram `PilotoRow`)."""
     titled, table = _piloto_table(text)
     return titled, [line for line, row in table if row is None]
 
@@ -161,10 +161,10 @@ def qa_rows(text: str) -> dict[str, tuple[str, str]]:
 
 def gate_orquestrador(text: str, rodada: str) -> str | None:
     """Código de saída da última nota `gate rNN: <código>` do `run.md` (vale a antiga `gate reexecutado rNN:`);
-    `None` sem nota. É o gate que o Orquestrador roda na revisão (`step.py gate`)."""
+    `None` sem nota. É o gate que o Orchestrator roda na revisão (`step.py gate`)."""
     codigos = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{rodada}: (\S+)\s*$", text)
     return codigos[-1] if codigos else None
 
 
 def is_current_run(text: str) -> bool:
-    return fields(text, ("protocolo",)).get("protocolo") == PROTOCOL
+    return fields(text, ("protocol",)).get("protocol") == PROTOCOL

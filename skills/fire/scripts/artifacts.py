@@ -1,9 +1,9 @@
-"""Artefatos do gate do Orquestrador, copiados pelo `step.py gate` para `<run_dir>/evidence/rNN-gate-*`.
+"""Artefatos do gate do Orchestrator, copiados pelo `step.py gate` para `<run_dir>/evidence/rNN-gate-*`.
 
-Hoje só há o resumo dos `.xcresult`: com a linha `- deriveddata: WorkspacePath=<caminho>` em `ambiente.md` (a chave
+Hoje só há o resumo dos `.xcresult`: com a linha `- deriveddata: WorkspacePath=<caminho>` em `environment.md` (a chave
 de posse que a plataforma declara), cada `.xcresult` em `Logs/Test` do DerivedData de `WorkspacePath` igual,
 criado depois do início do gate, vira `rNN-gate-xcresult-<n>.json` pelo `xcresulttool`. Sem a linha, não há cópia.
-A cópia nunca levanta: devolve a linha `artefatos: ...` que o `step.py` imprime.
+A cópia nunca levanta: devolve a linha `artifacts: ...` que o `step.py` imprime.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ DERIVEDDATA = re.compile(r"^- deriveddata: `?WorkspacePath=(.+?)`?\s*$", re.M)
 
 def _workspace(run_dir: Path) -> str | None:
     try:
-        casou = DERIVEDDATA.search((run_dir / "ambiente.md").read_text(encoding="utf-8"))
+        casou = DERIVEDDATA.search((run_dir / "environment.md").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return None
     return casou[1].rstrip("/") if casou else None
@@ -48,7 +48,7 @@ def _xcresults(workspace: str, inicio: float) -> list[Path]:
 
 
 def copiar(run_dir: Path, evidencia: Path, nn: str, inicio: float) -> str | None:
-    """Copia os artefatos do gate da rodada `nn`; `None` quando `ambiente.md` não indica artefato."""
+    """Copia os artefatos do gate da rodada `nn`; `None` quando `environment.md` não indica artefato."""
     workspace = _workspace(run_dir)
     if workspace is None:
         return None
@@ -67,13 +67,13 @@ def copiar(run_dir: Path, evidencia: Path, nn: str, inicio: float) -> str | None
     except Exception as erro:  # a cópia nunca muda o código de saída do step.py gate
         for caminho in (*gravados, *evidencia.glob(f"r{nn}-gate-xcresult-*.tmp")):
             caminho.unlink(missing_ok=True)
-        return f"artefatos: falhou: {' '.join(str(erro).split())}"
-    return f"artefatos: {' '.join(str(p) for p in gravados)}" if gravados else "artefatos: nenhum"
+        return f"artifacts: falhou: {' '.join(str(erro).split())}"
+    return f"artifacts: {' '.join(str(p) for p in gravados)}" if gravados else "artifacts: none"
 
 
 def limpar(evidencia: Path, nn: str) -> None:
     """Apaga os artefatos de um gate anterior da rodada `nn`, menos o log do gate (e o temporário dele)."""
-    log = f"r{nn}-gate-orquestrador.txt"
+    log = f"r{nn}-gate-orchestrator.txt"
     for caminho in evidencia.glob(f"r{nn}-gate-*"):
         if caminho.name not in (log, log + ".tmp") and caminho.is_file():
             caminho.unlink()
