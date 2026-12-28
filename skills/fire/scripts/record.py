@@ -250,7 +250,7 @@ def main(argv: list[str]) -> int:
     note.add_argument("text")
     note.add_argument("--once", action="store_true", help="does not repeat a note with the same text")
     write_decision.add_argument("key", help="stable identifier of the occurrence")
-    write_decision.add_argument("--decision", nargs=3, metavar=("TIPO", "REF", "RESPOSTA"))
+    write_decision.add_argument("--decision", nargs=3, metavar=("KIND", "REF", "ANSWER"))
     write_decision.add_argument("--gate", choices=GATES)
     write_decision.add_argument("--journal", nargs=5, metavar=("ETAPA", "EVENTO", "OPTION", "DETALHE", "REF"))
     args = parser.parse_args(normalize(argv))

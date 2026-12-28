@@ -156,14 +156,14 @@ class RetroProtocolTest(unittest.TestCase):
 
     def test_activation_and_terminal_trigger(self):
         self.assertIn('"Fire retro <RUN_ID>"', self.SKILL)
-        self.assertRegex(self.SKILL, r"grava `phase: completed` ou `phase: closed`.{0,80}`modes/retro\.md`")
+        self.assertRegex(self.SKILL, r"write `phase: completed` or `phase: closed`.{0,80}`modes/retro\.md`")
         self.assertTrue((SCRIPTS.parent / "modes" / "retro.md").exists())
 
     def test_optional_obstacles_in_both_templates(self):
         templates = [(SCRIPTS.parent / "requests" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
         for template in templates:  # o modelo do relatório chega ao worker pelo pedido montado
             self.assertEqual(template.count("\n## Obstacles\n- <command or step> → <error>; workaround:"), 1)
-        self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
+        self.assertIn("never invalidates the report or opens a retry", self.SKILL)
 
     def test_request_warns_that_the_shell_is_zsh(self):
         # o `request.py assemble` acrescenta `requests/common.md` ao pedido de todo papel
@@ -174,7 +174,7 @@ class RetroProtocolTest(unittest.TestCase):
     def test_retro_gates_are_human(self):
         self.assertIn("| `retro` |", self.SKILL)
         self.assertIn("| `retro-apply` |", self.SKILL)
-        self.assertIn("os gates da retro (`retro`, `retro-apply`) continuam com o humano", self.SKILL)
+        self.assertIn("the retro gates (`retro`, `retro-apply`) stay with the human", self.SKILL)
 
     RETRO = (SCRIPTS.parent / "modes" / "retro.md").read_text(encoding="utf-8")
 

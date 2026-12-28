@@ -334,7 +334,7 @@ class WorktreeTest(unittest.TestCase):
 
     def test_unreachable_remote_does_not_query_origin(self):
         git(self.repo, "remote", "set-url", "origin", str(self.tmp / "nao-existe.git"))
-        self.replace_field("run.md", "remote", "origin (inacessível)")
+        self.replace_field("run.md", "remote", "origin (unreachable)")
         code, lines, error = self.call()
         self.assertEqual(code, 0, error)
         self.assertTrue(self.wt.is_dir())

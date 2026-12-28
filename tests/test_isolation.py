@@ -229,7 +229,7 @@ class WaitScriptTest(unittest.TestCase):
         self.home = self.tmp / "home"
         self.sub = self.home / ".claude/projects/p/s1/subagents"
         self.sub.mkdir(parents=True)
-        self.name = "fire-20261124T000000Z-planejador"
+        self.name = "fire-20261124T000000Z-planner"
         self.transcript = self.sub / "agent-a1.jsonl"
         (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name, "agentType": "general-purpose"}))
         self.output = str(self.tmp / "contract-r1.md")
@@ -410,36 +410,36 @@ class SkillIsolationTest(unittest.TestCase):
             worker.assert_not_called()
 
     def test_probe_runs_the_skill_script(self):
-        self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
+        self.assertIn("- `<skill>` is the directory of this `SKILL.md`", SKILL)
         self.assertIn("Run, without changing or rewriting it, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' "
                       "'{{inputs_dir}}' '{{run_dir}}/probe.md' {{probe}}`", REQUESTS["probe"])
 
     def test_without_trigger_free_design_and_list_only_check(self):
         self.assertIn("without a trigger, `-` or a technical decision in free text is valid", REQUESTS["planner"])
-        stage2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
-        self.assertIn("A conferência é só esta lista: sem gatilho, o conteúdo de `## Design` não é conferido", stage2)
+        stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
+        self.assertIn("The check is only this list: without a trigger, the content of `## Design` is not checked", stage2)
 
     def test_developer_writes_and_reads_only_in_inputs(self):
-        self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>`", SKILL)
+        self.assertIn("`<inputs>` = `<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>`", SKILL)
         self.assertIn('ex.inputs_dir / f"round-{ex.nn}-build{suffix}.md"', ASSEMBLE_PY)  # saída do Developer em <insumos>
-        stage4 = SKILL.split("### 4. Rodada: Developer")[1].split("### 5.")[0]
-        self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", stage4)
-        self.assertIn("preserva códigos do produto", stage4)
-        self.assertIn("referência ambígua", stage4)
-        self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", stage4)
+        stage4 = SKILL.split("### 4. Round: Developer")[1].split("### 5.")[0]
+        self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <inputs>", stage4)
+        self.assertIn("preserves product codes", stage4)
+        self.assertIn("ambiguous reference", stage4)
+        self.assertIn("never carries Expectations, `<run_dir>` or a contract path", stage4)
         self.assertIn("Do not look for or read the contract", REQUESTS["developer"])
         self.assertIn("nor the Fire skill: this request already carries everything", REQUESTS["developer"])
         self.assertIn("rounds.py build <run_dir>", stage4)
-        self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", stage4)
+        self.assertIn("moves the report from `<inputs>` to `<run_dir>`", stage4)
 
     def test_teardown_removes_inputs(self):
         teardown = TEARDOWN
         self.assertIn('rm -r "<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>"', teardown)
 
     def test_contract_title_does_not_open_a_retry(self):
-        stage2 = SKILL.split("### 2. Derivar e apresentar o contrato")[1].split("### 3.")[0]
-        self.assertIn("O título `# Contract <TICKET> rN` é informativo", stage2)
-        self.assertIn("não abre retry nem vira lacuna", stage2)
+        stage2 = SKILL.split("### 2. Derive and present the contract")[1].split("### 3.")[0]
+        self.assertIn("The title `# Contract <TICKET> rN` is informative", stage2)
+        self.assertIn("does not open a retry and does not become a gap", stage2)
 
     def test_worker_edits_only_by_absolute_path(self):
         self.assertIn("Edit and create files only by absolute path inside `directory:`", REQUEST_PY)

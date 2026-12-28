@@ -421,7 +421,7 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
         "branch": branch, "worktree": str(worktree), **platform.fields(worktree), "teardown": "pending",
     }
     _manifest(run.directory / "environment.md", manifest)
-    run.save(phase="worktree", remote="origin" if fetch.returncode == 0 else "origin (inacessível)",
+    run.save(phase="worktree", remote="origin" if fetch.returncode == 0 else "origin (unreachable)",
              base=f"{default_base} @ {base}", **{"proposed branch": branch, "proposed worktree": str(worktree)})
     if not _ontology_in_base(repo, base):
         run.note("ontology: unavailable at base")
@@ -446,7 +446,7 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
     for note in notes:
         run.note(note)
     if not capabilities["guaranteed_worker_access"]:
-        probe, marker = _worker(adapter, run, "Probe", f"fire-{run.f['run']}-sonda", worktree,
+        probe, marker = _worker(adapter, run, "Probe", f"fire-{run.f['run']}-probe", worktree,
                                 run.directory / "probe.md",
                                 f"Teste escrita nas raízes e execução de {platform.probe[0]}.",
                                 phase="worktree", round_id="00", contract="-", capabilities=capabilities)
@@ -508,7 +508,7 @@ def _planner_contract(root: Path, run: Run, truth: dict, adapter: FakeAdapter, *
     name = f"contract-r{revision}.md"
     run.save(contract=name, phase="contract")
     worker, marker = _worker(adapter, run, "Planner",
-                             label or "fire-" + run.f["run"] + "-planejador",
+                             label or "fire-" + run.f["run"] + "-planner",
                              run.directory, run.directory / name,
                              PLANNER_PROMPT + prompt,
                              phase="contract", round_id="00", contract=name, worker_id=worker_id)
@@ -936,7 +936,7 @@ def _branch_contains(repo: str, branch: str, validated: str, who: str = "SHA val
     result = subprocess.run(["git", "-C", repo, "ls-remote", "origin", f"refs/heads/{branch}"],
                             capture_output=True, text=True)
     if result.returncode:
-        return False, "origin inacessível"
+        return False, "origin unreachable"
     fields = result.stdout.split()
     if len(fields) < 2:
         return False, "branch ausente no remoto"

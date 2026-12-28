@@ -970,7 +970,7 @@ class AssembleReadersTest(unittest.TestCase):
         result = self.assemble_request("Pilot", "--gate", "decision")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("pilot-03.md")
-        for excerpt in ("Guide (detalhe pela resposta livre); Revise the contract; Fail",
+        for excerpt in ("Guide (detail in the free answer); Revise the contract; Fail",
                        "round-02-qa.md: refuted premise: R2 diz fundo nil; mede alpha 0",
                        str(self.run_dir / "round-02-qa.md"), "- The skill's rule of two failed attempts"):
             with self.subTest(excerpt=excerpt):
@@ -984,7 +984,7 @@ class AssembleReadersTest(unittest.TestCase):
                 self.prepare_pilot(phase="awaiting-decision", round_nn="02", notes=notes)
                 self.assertEqual(self.assemble_request("Pilot", "--gate", "decision").returncode, 0)
                 (self.assertIn if errata else self.assertNotIn)(
-                    "Revise the contract; Record erratum (só com formal `PASS` e sem gate canônico vermelho); Fail", self.request_doc("pilot-03.md"))
+                    "Revise the contract; Record erratum (only with a formal `PASS` and no red canonical gate); Fail", self.request_doc("pilot-03.md"))
 
     def test_assemble_pilot_limit_adds_five_and_carries_the_last_two_rounds(self):
         self.prepare_pilot(phase="awaiting-decision", round_nn="05",
@@ -1039,7 +1039,7 @@ class AssembleReadersTest(unittest.TestCase):
                        f"git -C {self.worktree} show {self.head}:<path>` for any file, starting with `AGENTS.md`",
                        "You only read: you do not edit, commit, or run builds or tests.",
                        "# Critique contract-r2\n", f"- run: {RUN_ID}\n", "| Id | Type | Severity | Where | Source |",
-                       "`verdict` é `READY` ou `REVISE`", "The shell of your commands is zsh"):
+                       "`verdict` is `READY` or `REVISE`", "The shell of your commands is zsh"):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, text)
         self.assertNotIn("{{", text)

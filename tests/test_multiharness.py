@@ -524,7 +524,7 @@ class FireMultiharnessTest(unittest.TestCase):
         result = self.run_fire(id="remote-down", repo={"profile": "remote_unreachable"})
         self.assertEqual(result["status"], "completed", result)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertEqual(fields["remote"], "origin (inacessível)")
+        self.assertEqual(fields["remote"], "origin (unreachable)")
 
     def test_missing_export_pauses_without_fabricating_one(self):
         sc = scenario(id="missing-export",

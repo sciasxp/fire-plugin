@@ -377,7 +377,7 @@ def _critic(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], se
               "ticket": str(run_dir / "ticket.md"), "contract_path": str(run_dir / run["contract"]),
               "repository": run.get("repository", ""), "sha": sha,
               "template": template.replace("contract-rN", f"contract-r{n}").replace("<RUN_ID>", run.get("run", "")),
-              "rules": excerpt(SKILL, r"^(`verdict` é `READY`[^\n]*)$")}
+              "rules": excerpt(SKILL, r"^(`verdict` is `READY`[^\n]*)$")}
     enabled: set[str] = set()
     _ontology(_profile(run_dir), run, sha, fields, enabled)
     _design(run_dir, fields, enabled)

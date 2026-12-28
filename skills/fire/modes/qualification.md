@@ -1,6 +1,6 @@
 # Qualification mode: `Fire qualify ...`
 
-Qualifies a host that is not yet `supported`, with a Fire run on a dedicated ticket. Whether the mode applies is decided by "Ativação" in `SKILL.md`; this file says how the qualification run works. Everything in the skill applies (stages 1 to 6, adapter, conventions, limits, teardown), except what this file says.
+Qualifies a host that is not yet `supported`, with a Fire run on a dedicated ticket. Whether the mode applies is decided by "Activation" in `SKILL.md`; this file says how the qualification run works. Everything in the skill applies (stages 1 to 6, adapter, conventions, limits, teardown), except what this file says.
 
 ## Host qualification
 
