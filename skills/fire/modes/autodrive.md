@@ -11,7 +11,7 @@ A Pilot answers the gates in the human's place, except `trust`, `collision`, `pr
 - Write `- autodrive: yes` in `run.md` at creation. An existing run never gains the field; an auto drive request for a key with a live run follows "Activation" of the skill.
 - With `execution_authorization: contract` in the profile, the auto drive request is the `approval execution`: write right at creation `- <ISO> approval execution: "<the human's request on one line>"`, without an author mark, and the `contract` gate does not repeat the authorization.
 - Create `<run_dir>/pilot.md` at creation, with the title and the header of "Journal".
-- The `/fire-painel` panel opens on its own when the `Write` or `Edit` tool writes `run.md` (or a command that writes it) with the literal absolute path `<FIRE_OUT>/<TICKET>/<RUN_ID>/run.md`; the mod reads the path from the request itself and does not expand shell variables. So write `run.md` at creation with `Write` and that path, and make the later updates with `Edit` on the same literal path, never through `cat > "$RD/run.md"` or `sed -i … "$RD/run.md"`. This also holds on resume: the session's first write of `run.md` binds the panel. As a safety net, the mod also scans `<FIRE_OUT>/*/<RUN_ID>` every 10 s with no run bound and binds the newest `autodrive: yes` run, created after the session started, that has not finished yet. Without the mod, the human opens it with `/fire-painel <RUN_ID>`.
+- The live panel ("Conventions" of the skill) also shows the journal, the caps and the `final` gate of an auto drive run.
 
 ## Pilot
 
@@ -97,7 +97,7 @@ The caps protect against loops between adjustment and critique and between fix a
 
 ## Journal
 
-`<run_dir>/pilot.md` is append-only: the human and the mod read it. Title `# Pilot <KEY> <RUN_ID>` and a table with fixed columns `| ISO | stage | event | decision | detail | ref |`; an empty field carries `-`, and the `detail` is one line.
+`<run_dir>/pilot.md` is append-only: the human and the panel read it. Title `# Pilot <KEY> <RUN_ID>` and a table with fixed columns `| ISO | stage | event | decision | detail | ref |`; an empty field carries `-`, and the `detail` is one line.
 
 - `stage`: `collect`, `contract` (includes the critique), `worktree`, `build`, `qa`, `review` and `final`.
 - `event`: `stage-start`, `gate`, `report`, `failure`, `pause` and `end`.

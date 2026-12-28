@@ -2,7 +2,7 @@
 
 Fire is a Claude Code plugin that takes a task in a git repository to a validated delivery: it writes a contract, waits for your approval, builds in an isolated worktree, and has separate agents test and review the result.
 
-**Status:** in development, not ready to use. The live panel is not included yet.
+**Status:** in development, not ready to use.
 
 ## Setup
 
@@ -14,11 +14,21 @@ Fire reads `.fire/project.md` in your repository, or a profile in `~/.config/fir
 
 The task can be plain text, a file, a GitHub or GitLab issue (through `gh` or `glab`) or a Jira ticket. The test suite passes on macOS and Linux; no real run on Linux yet.
 
+## Live panel
+
+A pane opens when a Fire run starts in the session, with the stage, the round, the decisions and the findings. A band above the prompt sums it up, and a toast says when the run waits for you. It only reads the run files.
+
+- `/fire-panel <RUN_ID>` binds it to a run, for example one of another session.
+- `/fire-panel off` unbinds it.
+
 ## Tests
 
 ```bash
 python3 tests/parallel.py
+claude plugin test .
 ```
+
+The second command runs the tests of the panel.
 
 `tests/test_internal_terms.py` is skipped unless you keep a private list of forbidden terms (see the file's docstring).
 

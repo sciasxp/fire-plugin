@@ -2151,11 +2151,31 @@ class AutodriveFindingsProj305Test(unittest.TestCase):
         self.assertIn("goes in Intent or Context, which the Developer receives", REQUESTS["planner"])
         self.assertIn("never the text of an expectation as a demand on the method of the test", MODES["review"])
 
-    def test_autodrive_run_md_is_written_by_literal_path_to_open_the_panel(self):
-        activation = MODES["autodrive"].split("## Activation", 1)[1].split("\n## ", 1)[0]
-        self.assertIn("The `/fire-painel` panel opens on its own when the `Write` or `Edit` tool writes `run.md`", activation)
-        self.assertIn("literal absolute path", activation)
-        self.assertIn('never through `cat > "$RD/run.md"`', activation)
+    def test_run_md_is_written_by_literal_path_to_open_the_panel(self):
+        conventions = SKILL.split("## Conventions", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("The live panel opens on its own when the `Write` or `Edit` tool writes `run.md`", conventions)
+        self.assertIn("literal absolute path", conventions)
+        self.assertIn('never through `cat > "$RD/run.md"`', conventions)
+
+    def test_panel_reads_the_vocabulary_that_the_skill_writes(self):
+        sys.path.insert(0, str(ROOT / "skills/fire/scripts"))
+        import record
+
+        parse = (ROOT / "hooks/parse.ts").read_text(encoding="utf-8")
+
+        def listed(pattern):
+            return set(re.findall(r"[a-z][a-z-]*", re.search(pattern, parse)[1]))
+
+        self.assertEqual(listed(r"STAGES: Stage\[\] = \[(.*?)\]"), record.STAGES)
+        self.assertEqual(listed(r"const EVENTS = \[(.*?)\]"), record.EVENTS)
+        self.assertEqual(set(re.search(r"\((approval\|[^)]*)\)", parse)[1].split("|")), record.KINDS)
+        self.assertEqual(set(re.search(r"\((contract\|limit\|[^)]*)\)", parse)[1].split("|")), set(record.GATES))
+        for literal in ("guide the final adjustment", "sensitive contract gate", "gate final"):
+            with self.subTest(literal=literal):
+                self.assertIn(literal, parse)
+                self.assertIn(f"next action: {literal}", MODES["autodrive"])
+        self.assertIn("PROTOCOL = 'fire/2'", parse)
+        self.assertIn("- protocol: fire/2", SKILL)
 
 
 class FireProbeReturnTest(unittest.TestCase):
