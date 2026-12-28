@@ -3,15 +3,17 @@
 
 Usage: python3 wait.py --name <worker> <output> [limit_s]
 
-<worker> is the `name` passed to `Agent` (`fire-<RUN_ID>-<role>`). The script finds the transcript by the `name` in
+<worker> is the `description` passed to `Agent` (`fire-<RUN_ID>-<role>`), or its `name`, a parameter that only exists
+with agent teams on. The script finds the transcript by that field in
 `~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, even when the meta only appears after the wait has started
 (call made in parallel with `Agent`). Only a text line from the worker itself counts, and only if it is
 `FIRE-DONE <output>` or `FIRE-BLOCKED <output>`. Only BLOCKED accepts a reason after a space or tab. The request text
 and the return of a previous request, with another `output`, do not count. Polls every 10 s (`FIRE_WAIT_INTERVAL`
 changes the interval, in seconds; the tests use 0.2) up to `limit_s` (default 570, below the Bash timeout of 600000 ms).
 
-Prints the line it found and, on the next line, `worker: stopped` (the last event of the transcript holding the line is
-the worker's end of turn) or `worker: active`. Exits with 0 on `FIRE-DONE`, 1 on `FIRE-BLOCKED`, 2 when the limit runs
+Prints the line it found; on the next line, `worker: stopped` (the last event of the transcript holding the line is
+the worker's end of turn) or `worker: active`; and `agent: <id>`, the address of `SendMessage` and `TaskStop`. When the
+limit runs out, the known `agent: <id>` goes to stderr. Exits with 0 on `FIRE-DONE`, 1 on `FIRE-BLOCKED`, 2 when the limit runs
 out with no return line (indeterminate) and 3 when the arguments are invalid: `output` must be an absolute path whose
 directory exists and is not the root; 3 exits at once, without waiting."""
 from __future__ import annotations
@@ -37,7 +39,8 @@ def interval() -> float:
 
 
 def transcripts_by_name(name: str) -> list[str]:
-    """Transcripts of the workers whose `.meta.json` has `name` equal to `name`; an unreadable meta is ignored."""
+    """Transcripts of the workers whose `.meta.json` has `description` or `name` equal to `name`; an unreadable meta is
+    ignored."""
     paths = []
     for meta in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*/subagents/agent-*.meta.json"))):
         try:
@@ -45,7 +48,7 @@ def transcripts_by_name(name: str) -> list[str]:
                 data = json.load(handle)
         except (OSError, ValueError):
             continue
-        if isinstance(data, dict) and data.get("name") == name:
+        if isinstance(data, dict) and name in (data.get("description"), data.get("name")):
             paths.append(meta[: -len(".meta.json")] + ".jsonl")
     return paths
 
@@ -94,6 +97,10 @@ def worker_state(path: str) -> str:
     return "worker: active"
 
 
+def agent_id(path: str) -> str:
+    return os.path.basename(path)[len("agent-"):-len(".jsonl")]
+
+
 def _invalid_output(output: str) -> str | None:
     if not os.path.isabs(output):
         return "relative path"
@@ -127,9 +134,10 @@ def main(argv: list[str]) -> int:
             line, path = found
             print(line)
             print(worker_state(path))
+            print(f"agent: {agent_id(path)}")
             return 0 if line.startswith("FIRE-DONE") else 1
         if time.monotonic() >= deadline:
-            missing = "" if paths else " (worker not found)"
+            missing = "".join(f"\nagent: {agent_id(path)}" for path in paths) or " (worker not found)"
             print(f"no return line for {output} from {name}{missing}", file=sys.stderr)
             return 2
         time.sleep(min(interval(), max(0.0, deadline - time.monotonic())))

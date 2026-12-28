@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire/scripts"
@@ -62,6 +63,14 @@ class CollectTest(unittest.TestCase):
         text = self.ticket(fields)
         self.assertTrue(text.startswith("- source: text\n"))
         self.assertIn("## Description\nAo tocar em salvar.\n", text)
+
+    def test_run_id_defaults_to_the_current_time(self):
+        # `--run-id $(date ...)` opens a permission prompt
+        result = subprocess.run([sys.executable, str(SCRIPTS / "collect.py"), "text", "--fire-out", str(self.out)],
+                                input="Novo filtro", capture_output=True, text=True)
+        run_id = Path(self.fields(result)["run_dir"]).name
+        started = datetime.strptime(run_id, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+        self.assertLess(abs((datetime.now(timezone.utc) - started).total_seconds()), 60)
 
     def test_file_with_key_in_the_title(self):
         file = self.tmp / "task.md"

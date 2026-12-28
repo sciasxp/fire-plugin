@@ -532,7 +532,7 @@ def session_settings(data: dict[str, str], environment, skill: Path) -> dict:
              *_prefix_rules(data["test"]),
              # `git` is covered above, one subcommand at a time
              *(f"Bash({tool} *)" for tool in tools if tool != "git"),
-             "Bash(printenv CLAUDE_PID)", "Bash(/bin/ps -o args= -p *)", "Bash(date -u *)"]
+             "Bash(printenv CLAUDE_PID)", "Bash(/bin/ps -o args= -p *)", "Bash(date -u *)", "Bash(echo *)"]
     for field in ("command_wrapper", "knowledge_command"):
         if data[field] != "-":
             allow.append(f"Bash({' '.join(os.path.expanduser(word) for word in data[field].split())} *)")

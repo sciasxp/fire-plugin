@@ -26,7 +26,7 @@ Run `python3 <scripts>/setup.py detect --cwd <repository>`. It only reads, at th
 
 ## 3. Show and approve
 
-Show the whole profile, each value with its source, and every command literally: `test`, `gate`, `setup`, `teardown`, `command_wrapper` and `knowledge_command`. Say that they will run on this machine, in a throwaway worktree. Ask for the approval and run none of them before it.
+Show the whole profile, each value with its source, and every command literally: `test`, `gate`, `setup`, `teardown`, `command_wrapper` and `knowledge_command`. Say that they will run on this machine, in a throwaway worktree. Ask for the approval with the whole profile in the question itself, because the human may not see text written before it, and run none of the commands before the answer.
 
 With the approval, write the file and run `python3 <scripts>/project.py validate <profile>`; fix the format errors it prints. For a `.fire/project.md`, then run `python3 <scripts>/step.py open --cwd <repository>`, check that the `command:` lines are the ones approved and record the approval with `python3 <scripts>/project.py approve <profile> --hash <hash of the trust: line>`. A command that changes later needs a new approval.
 
@@ -44,4 +44,4 @@ Run `python3 <scripts>/setup.py permissions <profile>` and show the rules: what 
 
 ## 6. Finish
 
-Report the profile path, the `verified:` line, what was left open and the `open with:` command, in a fenced block, to run in the main checkout. A `.fire/project.md` stays uncommitted: the commit belongs to the human.
+Claude Code may start that session with one warning per rule that has a `*` in the middle; tell the human to expect it, because the name of the worktree is only known during the run. Report the profile path, the `verified:` line, what was left open and the `open with:` command, in a fenced block, to run in the main checkout. A `.fire/project.md` stays uncommitted: the commit belongs to the human.

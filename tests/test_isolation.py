@@ -231,7 +231,7 @@ class WaitScriptTest(unittest.TestCase):
         self.sub.mkdir(parents=True)
         self.name = "fire-20261124T000000Z-planner"
         self.transcript = self.sub / "agent-a1.jsonl"
-        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name, "agentType": "general-purpose"}))
+        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"description": self.name, "agentType": "general-purpose"}))
         self.output = str(self.tmp / "contract-r1.md")
 
     def _write(self, *events):
@@ -336,15 +336,27 @@ class WaitScriptTest(unittest.TestCase):
                                    text=True)
         time.sleep(1)
         self._write(self._msg("assistant", f"FIRE-DONE {self.output}", stop="end_turn"))
-        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name}))
+        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"description": self.name}))
         stdout, _ = process.communicate(timeout=25)
         self.assertEqual(process.returncode, 0)
-        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: stopped"])
+        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: stopped", "agent: a1"])
+
+    def test_worker_named_by_the_agent_teams_parameter_is_found(self):
+        # `Agent` only has `name` with agent teams on; `description` is always there
+        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name, "description": "Planner"}))
+        self._write(self._msg("assistant", f"FIRE-DONE {self.output}"))
+        self.assertEqual(self._run().returncode, 0)
+
+    def test_exhausted_wait_says_which_agent_to_follow_up(self):
+        self._write(self._msg("user", "request"))
+        result = self._run()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("agent: a1", result.stderr)
 
     def test_same_name_in_two_sessions(self):
         other_one = self.home / ".claude/projects/p/s2/subagents"
         other_one.mkdir(parents=True)
-        (other_one / "agent-b2.meta.json").write_text(json.dumps({"name": self.name}))
+        (other_one / "agent-b2.meta.json").write_text(json.dumps({"description": self.name}))
         (other_one / "agent-b2.jsonl").write_text(json.dumps(self._msg("assistant", f"FIRE-DONE {self.output}")) + "\n")
         (other_one / "agent-c3.meta.json").write_text("{corrupted")
         self._write(self._msg("user", "request"))
@@ -355,17 +367,17 @@ class WaitScriptTest(unittest.TestCase):
     def test_meta_of_another_session_does_not_hide_the_current_worker(self):
         old_one = self.home / ".claude/projects/p/s0/subagents"
         old_one.mkdir(parents=True)
-        (old_one / "agent-z9.meta.json").write_text(json.dumps({"name": self.name}))
+        (old_one / "agent-z9.meta.json").write_text(json.dumps({"description": self.name}))
         (old_one / "agent-z9.jsonl").write_text(json.dumps(self._msg("assistant", "something else", stop="end_turn")) + "\n")
         (self.sub / "agent-a1.meta.json").unlink()
         process = subprocess.Popen(self._args("30"), env=self._env("0.2"), stdout=subprocess.PIPE,
                                    text=True)
         time.sleep(1)
         self._write(self._msg("assistant", f"FIRE-DONE {self.output}"))
-        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name}))
+        (self.sub / "agent-a1.meta.json").write_text(json.dumps({"description": self.name}))
         stdout, _ = process.communicate(timeout=25)
         self.assertEqual(process.returncode, 0)
-        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: active"])
+        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: active", "agent: a1"])
 
     def test_name_without_meta_runs_out_with_2(self):
         result = self._run(name="fire-other-qa-r01")

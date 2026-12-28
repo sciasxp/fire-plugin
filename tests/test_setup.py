@@ -411,6 +411,7 @@ class PermissionsTest(Base):
         self.assertIn(f"Bash(git -C {self.trees}/* status)", settings["permissions"]["allow"])
         self.assertEqual(settings["permissions"]["additionalDirectories"], [str(self.tmp / "out"), str(self.trees)])
         self.assertIn(f"Bash(git -C {self.trees}/* commit *)", settings["permissions"]["allow"])
+        self.assertIn("Bash(echo *)", settings["permissions"]["allow"])  # `; echo "exit=$?"` asks without it
         self.assertFalse([r for r in settings["permissions"]["allow"] if "push" in r])
 
     def test_wrapper_and_knowledge_command(self):
@@ -454,6 +455,22 @@ class SetupSkillTest(unittest.TestCase):
         for name, text in requests.items():
             with self.subTest(request=name):
                 self.assertNotRegex(text, r"`git (add|commit)\b|`cd [^`]*(&&|;) git |`<command> > ")
+
+    def test_orchestrator_avoids_the_forms_that_open_a_prompt(self):
+        # measured: a shell variable, `$( )` and a pipe into a script always ask; a heredoc, `&&` and `;` do not
+        skill = (ROOT / "skills/fire/SKILL.md").read_text(encoding="utf-8")
+        conventions = skill.split("## Conventions", 1)[1].split("\n## ", 1)[0]
+        [rule] = [line for line in conventions.splitlines() if "permission prompt" in line and "`$(...)`" in line]
+        for form in ("shell variable", "pipe into a script", "<<'EOF'"):
+            self.assertIn(form, rule)
+        for command in re.findall(r"`(python3 [^`]*)`", skill):
+            with self.subTest(command=command):
+                self.assertNotRegex(command, r"\$\(|\$[A-Z{]")
+
+    def test_the_whole_profile_goes_in_the_approval_question(self):
+        text = (ROOT / "skills/setup/SKILL.md").read_text(encoding="utf-8")
+        approval = text.split("## 3. ", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("in the question itself", approval)
 
 
 if __name__ == "__main__":

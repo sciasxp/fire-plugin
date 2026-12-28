@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Collects the task from a source, creates the run folder and writes `ticket.md`. Only reads the source.
 
-Usage: python3 collect.py <source> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repository>] [--type <type>]
+Usage: python3 collect.py <source> [<ref>] --fire-out <dir> [--run-id <RUN_ID>] [--cwd <repository>] [--type <type>]
   text            the task comes from standard input; the first line is the title
   file <path>     Markdown or text; the title is the first `# ` or the first line
   github <ref>    issue number or URL, through `gh`, in the repository of --cwd
   gitlab <ref>    issue number or URL, through `glab`, in the repository of --cwd
 
 The identifier is `GH-<n>`, `GL-<n>`, the key at the start of the title (`PROJ-12 ...`) or, without a key, the title slug.
+Without --run-id, the RUN_ID is the current UTC time.
+
 `type` is `Bug` when an issue label has the word bug, or the one from --type; otherwise `-`.
 
 Creates `<fire-out>/<ticket>/<RUN_ID>/` with `evidence/` and `ticket.md` and prints `ticket:`, `key:` (`yes` or `no`),
@@ -132,7 +134,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("origin_ref", choices=("text", "file", "github", "gitlab"))
     parser.add_argument("ref", nargs="?")
     parser.add_argument("--fire-out", type=Path, required=True)
-    parser.add_argument("--run-id", required=True)
+    parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
     parser.add_argument("--type")
     try:

@@ -2209,13 +2209,18 @@ class FireStepWrapperAdapterTest(unittest.TestCase):
         self.assertNotIn("parallel Bash call", cc)
         self.assertNotIn("even before the `Agent` creates it", cc)
         self.assertIn("first the `Agent` or `SendMessage`, then the Bash call", cc)
-        self.assertIn("The name returned by `Agent` is the `name` passed", cc)
+        self.assertIn("Agent(description=<core name>,", cc)
+        self.assertNotIn("Agent(name=", cc)
+        self.assertIn("`agent:` line", cc)
+
+    def test_single_supported_adapter_does_not_open_the_host_gate(self):
+        self.assertIn("a single installed adapter, already `supported`: use it, without asking", SKILL)
 
     def test_claude_code_only_stops_an_active_worker(self):
         dismiss = ADAPTER_FILES["claude-code"].split("## Dismiss", 1)[1]
         self.assertIn("`worker: stopped`", dismiss)
         self.assertIn("`worker: active`", dismiss)
-        self.assertIn("TaskStop(<name>)", dismiss)
+        self.assertIn("TaskStop(<agent id>)", dismiss)
 
 class OpenCandidatesTest(unittest.TestCase):
     def test_project_gate_uses_the_candidate_line(self):
