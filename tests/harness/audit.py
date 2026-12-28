@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from . import fire_format as ff
-from . import plataformas, projetos
+from . import platforms, projects
 
 
 @dataclass(frozen=True)
@@ -80,22 +80,22 @@ def audit(root: Path) -> list[Finding]:
         out.extend(_audit_delivery(run_dir, run, truth, events))
         out.extend(_audit_ontology(run_dir, run))
     try:
-        plataforma = plataformas.obter(plataformas.do_cenario(root))
-    except plataformas.PlataformaDesconhecida:
-        plataforma = None
-    campos = ff.ENVIRONMENT_BASE + (plataforma.campos_recurso if plataforma else ())
+        platform = platforms.obter(platforms.do_cenario(root))
+    except platforms.PlataformaDesconhecida:
+        platform = None
+    fields = ff.ENVIRONMENT_BASE + (platform.campos_recurso if platform else ())
     manifest_path = run_dir / "environment.md"
-    manifest = ff.fields(manifest_path.read_text(), campos) if manifest_path.exists() else {}
+    manifest = ff.fields(manifest_path.read_text(), fields) if manifest_path.exists() else {}
     if run.get("phase") == "completed" and manifest_path.exists():
         if manifest.get("environment") != run.get("environment"):
             out.append(E("M06", "identidade divergente entre run.md e environment.md"))
-    out.extend(_audit_execucao(text, run, manifest, projetos.do_run(run_dir) or {}))
+    out.extend(_audit_execucao(text, run, manifest, projects.do_run(run_dir) or {}))
     out.extend(_audit_autodrive(text))
     out.extend(_audit_marca(text))
     out.extend(_audit_piloto(run_dir, text))
-    if plataforma is None:
+    if platform is None:
         return out
-    out.extend(E(code, message) for code, message in plataforma.auditar(root, run_dir, run, manifest))
+    out.extend(E(code, message) for code, message in platform.auditar(root, run_dir, run, manifest))
     return out
 
 
@@ -144,14 +144,14 @@ def _audit_delivery(run_dir: Path, run: dict, truth: dict, events: list[dict]) -
 PREPARO_EXIGIDO_NAS_FASES = ("build", "qa", "awaiting-decision", "delivery", "completed")
 
 
-def _audit_execucao(text: str, run: dict, manifest: dict, perfil: dict) -> list[Finding]:
+def _audit_execucao(text: str, run: dict, manifest: dict, profile: dict) -> list[Finding]:
     """M19: worktree criada sem `approval execution`; M20: fase além da worktree sem a nota `setup: 0`."""
     out = []
-    if perfil.get("execution_authorization", "-") == "contract" and manifest.get("worktree", "-") != "-" \
+    if profile.get("execution_authorization", "-") == "contract" and manifest.get("worktree", "-") != "-" \
             and not any(item.kind == "approval" and item.ref == "execution" for item in ff.decisions(text)):
-        out.append(E("M19", "worktree criada sem approval execution em ## Decisions"))
+        out.append(E("M19", "worktree criada sem approval execution in ## Decisions"))
     # `worktree` ainda `-` em `awaiting-decision` é pausa anterior à worktree (Planner, contrato): nada a preparar
-    if perfil.get("setup", "-") != "-" and run.get("worktree", "-") != "-" \
+    if profile.get("setup", "-") != "-" and run.get("worktree", "-") != "-" \
             and run.get("phase") in PREPARO_EXIGIDO_NAS_FASES \
             and not re.search(r"(?m)^- \S+ setup: 0$", text):
         out.append(E("M20", f"fase {run['phase']} sem a nota setup: 0 do setup do perfil"))
@@ -163,11 +163,11 @@ def _audit_autodrive(text: str) -> list[Finding]:
     autodrive = ff.fields(text, ff.RUN_OPTIONAL_FIELDS).get("autodrive") == "yes"
     out = []
     for item in ff.decisions(text):
-        if item.autor and not autodrive:
+        if item.author and not autodrive:
             out.append(E("M21", f"decisão {item.ref} com (pilot) em run sem autodrive: yes"))
-        if item.autor and item.ref == "final":
+        if item.author and item.ref == "final":
             out.append(E("M21", "decisão final com (pilot): o gate final é do humano"))
-        if autodrive and not item.autor and item.ref not in ("execution", "final"):
+        if autodrive and not item.author and item.ref not in ("execution", "final"):
             out.append(E("M21", f"decisão {item.ref} sem (pilot) em run com autodrive: yes"))
     return out
 
@@ -185,26 +185,26 @@ def _audit_piloto(run_dir: Path, text: str) -> list[Finding]:
     if ff.fields(text, ff.RUN_OPTIONAL_FIELDS).get("autodrive") != "yes":
         return []
     try:
-        diario = (run_dir / "pilot.md").read_text()
+        journal = (run_dir / "pilot.md").read_text()
     except OSError:
         return [E("M22", "run com autodrive: sim sem pilot.md")]
-    rows = ff.piloto_rows(diario)
-    titled, malformed = ff.piloto_malformed(diario)
+    rows = ff.piloto_rows(journal)
+    titled, malformed = ff.piloto_malformed(journal)
     out = []
     if not titled:
         out.append(E("M22", "pilot.md sem o título # Pilot"))
     for line in malformed:
         out.append(E("M22", f"pilot.md: linha malformada (esperadas 6 colunas): {line.strip()!r}"))
     for row in rows:
-        if row.etapa not in ff.ETAPAS:
-            out.append(E("M22", f"pilot.md: etapa fora do vocabulário: {row.etapa!r}"))
-        if row.evento not in ff.EVENTOS:
-            out.append(E("M22", f"pilot.md: evento fora do vocabulário: {row.evento!r}"))
-        if row.evento == "gate" and not (re.fullmatch(r"pilot-\d+\.md", row.ref) and (run_dir / row.ref).is_file()):
+        if row.stage not in ff.STAGES:
+            out.append(E("M22", f"pilot.md: etapa fora do vocabulário: {row.stage!r}"))
+        if row.event not in ff.EVENTS:
+            out.append(E("M22", f"pilot.md: evento fora do vocabulário: {row.event!r}"))
+        if row.event == "gate" and not (re.fullmatch(r"pilot-\d+\.md", row.ref) and (run_dir / row.ref).is_file()):
             out.append(E("M22", f"pilot.md: gate com ref inválido ou inexistente (esperado pilot-NN.md): {row.ref!r}"))
-    gates = [row.iso for row in rows if row.evento == "gate"]
+    gates = [row.iso for row in rows if row.event == "gate"]
     for item in ff.decisions(text):
-        if item.autor and item.at not in gates:
+        if item.author and item.at not in gates:
             out.append(E("M22", f"decisão {item.ref} (pilot) de {item.at} sem linha gate de mesmo ISO no pilot.md"))
     return out
 

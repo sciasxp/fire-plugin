@@ -30,20 +30,20 @@ def do_cenario(root: Path) -> str:
 
 
 @functools.cache
-def carregar(nome: str) -> dict[str, str]:
+def load(name: str) -> dict[str, str]:
     """Perfil `<nome>.md` já validado; um perfil inválido levanta `ValueError` com os erros."""
-    perfil = _perfil_py()
-    dados = perfil.carregar_perfil(PROJETOS / f"{nome}.md")
-    if erros := perfil.validar(dados, nome):
-        raise ValueError(f"perfil {nome} inválido: {'; '.join(erros)}")
-    return dados
+    profile = _perfil_py()
+    data = profile.load_profile(PROJETOS / f"{name}.md")
+    if errors := profile.validate(data, name):
+        raise ValueError(f"profile {name} is invalid: {'; '.join(errors)}")
+    return data
 
 
-def congelar(nome: str, run_dir: Path) -> None:
-    _perfil_py().congelar(PROJETOS / f"{nome}.md", run_dir)
+def freeze(name: str, run_dir: Path) -> None:
+    _perfil_py().freeze(PROJETOS / f"{name}.md", run_dir)
 
 
 def do_run(run_dir: Path) -> dict[str, str] | None:
     """Perfil da cópia que a execução congelou em `project.md`, ou `None` quando não há cópia."""
-    copia = run_dir / "project.md"
-    return _perfil_py().carregar(copia) if copia.exists() else None
+    copied = run_dir / "project.md"
+    return _perfil_py().load(copied) if copied.exists() else None

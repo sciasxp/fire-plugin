@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Coleta a tarefa de uma origem, cria a pasta da execução e grava `ticket.md`. Só lê a origem.
+"""Collects the task from a source, creates the run folder and writes `ticket.md`. Only reads the source.
 
-Uso: python3 collect.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repositório>] [--type <tipo>]
-  texto           a tarefa vem pela entrada padrão; a primeira linha é o título
-  arquivo <path>  Markdown ou texto; o título é o primeiro `# ` ou a primeira linha
-  github <ref>    número ou URL da issue, pelo `gh`, no repositório de --cwd
-  gitlab <ref>    número ou URL da issue, pelo `glab`, no repositório de --cwd
+Usage: python3 collect.py <source> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repository>] [--type <type>]
+  text            the task comes from standard input; the first line is the title
+  file <path>     Markdown or text; the title is the first `# ` or the first line
+  github <ref>    issue number or URL, through `gh`, in the repository of --cwd
+  gitlab <ref>    issue number or URL, through `glab`, in the repository of --cwd
 
-O identificador é `GH-<n>`, `GL-<n>`, a chave no começo do título (`PROJ-12 ...`) ou, sem chave, o slug do título.
-`type` é `Bug` quando uma etiqueta da issue tem a palavra bug, ou o de --type; senão `-`.
+The identifier is `GH-<n>`, `GL-<n>`, the key at the start of the title (`PROJ-12 ...`) or, without a key, the title slug.
+`type` is `Bug` when an issue label has the word bug, or the one from --type; otherwise `-`.
 
-Cria `<fire-out>/<ticket>/<RUN_ID>/` com `evidence/` e `ticket.md` e imprime `ticket:`, `key:` (`yes` ou `no`),
-`slug:`, `title:`, `type:` e `run_dir:`. O Jira não passa por aqui: quem o lê é a integração da sessão.
+Creates `<fire-out>/<ticket>/<RUN_ID>/` with `evidence/` and `ticket.md` and prints `ticket:`, `key:` (`yes` or `no`),
+`slug:`, `title:`, `type:` and `run_dir:`. Jira does not go through here: the session integration reads it.
 
-Sai com 0; com 2, sem criar nada, se a origem não responde, a tarefa não tem título ou a pasta já existe, e imprime
-`reason: <texto>` em stdout. Erro de uso sai com 1."""
+Exits with 0; with 2, creating nothing, if the source does not answer, the task has no title or the folder already
+exists, and prints `reason: <text>` to stdout. A usage error exits with 1."""
 from __future__ import annotations
 
 import argparse
@@ -27,109 +27,109 @@ from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
-CHAVE = re.compile(r"([A-Z][A-Z0-9]*-[0-9]+):?\s+(\S.*)")
+KEY = re.compile(r"([A-Z][A-Z0-9]*-[0-9]+):?\s+(\S.*)")
 RUN_ID = re.compile(r"\d{8}T\d{6}Z")
 BUG = re.compile(r"\bbug\b", re.I)
-IMAGEM = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img\b[^>]*?\bsrc=[\"']([^\"']+)", re.I)
-POR_PAGINA = 100
+IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img\b[^>]*?\bsrc=[\"']([^\"']+)", re.I)
+PER_PAGE = 100
 
 
-class Falha(Exception):
+class Failure(Exception):
     pass
 
 
-def slug(titulo: str) -> str:
-    ascii_ = unicodedata.normalize("NFKD", titulo).encode("ascii", "ignore").decode().lower()
+def slug(title: str) -> str:
+    ascii_ = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode().lower()
     return re.sub(r"[^a-z0-9]+", "-", ascii_).strip("-")[:40].rstrip("-") or "ticket"
 
 
-def _json(comando: list[str], cwd: Path):
+def _json(command: list[str], cwd: Path):
     try:
-        feito = subprocess.run(comando, cwd=cwd, capture_output=True, text=True, timeout=60)
-    except (OSError, subprocess.TimeoutExpired) as erro:
-        raise Falha(f"{comando[0]}: {erro}") from erro
-    if feito.returncode != 0:
-        raise Falha(f"{comando[0]} saiu com {feito.returncode}: {' '.join(feito.stderr.split()) or '-'}")
+        result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise Failure(f"{command[0]}: {error}") from error
+    if result.returncode != 0:
+        raise Failure(f"{command[0]} exited with {result.returncode}: {' '.join(result.stderr.split()) or '-'}")
     try:
-        return json.loads(feito.stdout)
-    except ValueError as erro:
-        raise Falha(f"{comando[0]} não devolveu JSON: {erro}") from erro
+        return json.loads(result.stdout)
+    except ValueError as error:
+        raise Failure(f"{command[0]} did not return JSON: {error}") from error
 
 
-def _titulo_e_corpo(texto: str) -> tuple[str, str]:
-    linhas = texto.strip().splitlines()
-    if not linhas:
-        raise Falha("tarefa vazia")
-    indice = next((i for i, linha in enumerate(linhas) if linha.startswith("# ")), 0)
-    return linhas[indice].removeprefix("# ").strip(), "\n".join(linhas[:indice] + linhas[indice + 1:]).strip()
+def _title_and_body(text: str) -> tuple[str, str]:
+    lines = text.strip().splitlines()
+    if not lines:
+        raise Failure("empty task")
+    index = next((i for i, line in enumerate(lines) if line.startswith("# ")), 0)
+    return lines[index].removeprefix("# ").strip(), "\n".join(lines[:index] + lines[index + 1:]).strip()
 
 
-def do_texto(texto: str, fonte: str) -> dict:
-    titulo, corpo = _titulo_e_corpo(texto)
-    casou = CHAVE.fullmatch(titulo)
-    return {"source": fonte, "key": casou[1] if casou else None, "titulo": casou[2] if casou else titulo,
-            "corpo": corpo, "etiquetas": [], "comentarios": [], "notas": []}
+def from_text(text: str, source: str) -> dict:
+    title, body = _title_and_body(text)
+    match = KEY.fullmatch(title)
+    return {"source": source, "key": match[1] if match else None, "title": match[2] if match else title,
+            "body": body, "labels": [], "comments": [], "notes": []}
 
 
-def do_github(ref: str, cwd: Path) -> dict:
+def from_github(ref: str, cwd: Path) -> dict:
     if not re.fullmatch(r"#?\d+|https://[^\s/]+/[^\s/]+/[^\s/]+/issues/\d+", ref):
-        raise Falha(f"issue do GitHub ilegível: {ref!r} (número ou URL)")
-    lido = _json(["gh", "issue", "view", ref.lstrip("#"), "--json", "number,title,body,labels,comments,url"], cwd)
-    return {"source": f"github {lido['url']}", "key": f"GH-{lido['number']}", "titulo": lido["title"],
-            "corpo": lido.get("body") or "", "etiquetas": [e["name"] for e in lido.get("labels") or []],
-            "comentarios": [((c.get("author") or {}).get("login") or "-", c.get("createdAt") or "-", c.get("body") or "")
-                            for c in lido.get("comments") or []], "notas": []}
+        raise Failure(f"unreadable GitHub issue: {ref!r} (number or URL)")
+    read_text = _json(["gh", "issue", "view", ref.lstrip("#"), "--json", "number,title,body,labels,comments,url"], cwd)
+    return {"source": f"github {read_text['url']}", "key": f"GH-{read_text['number']}", "title": read_text["title"],
+            "body": read_text.get("body") or "", "labels": [e["name"] for e in read_text.get("labels") or []],
+            "comments": [((c.get("author") or {}).get("login") or "-", c.get("createdAt") or "-", c.get("body") or "")
+                            for c in read_text.get("comments") or []], "notes": []}
 
 
-def do_gitlab(ref: str, cwd: Path) -> dict:
-    host, projeto = [], ":id"
-    if casou := re.fullmatch(r"https://[^\s?#]+?/(?:-/)?issues/(\d+)", ref):
+def from_gitlab(ref: str, cwd: Path) -> dict:
+    host, project_name = [], ":id"
+    if match := re.fullmatch(r"https://[^\s?#]+?/(?:-/)?issues/(\d+)", ref):
         url = urlsplit(ref)
         host = ["--hostname", url.netloc]
-        projeto, numero = quote(re.sub(r"/(?:-/)?issues/\d+$", "", url.path).strip("/"), safe=""), casou[1]
+        project_name, number = quote(re.sub(r"/(?:-/)?issues/\d+$", "", url.path).strip("/"), safe=""), match[1]
     elif re.fullmatch(r"#?\d+", ref):
-        numero = ref.lstrip("#")
+        number = ref.lstrip("#")
     else:
-        raise Falha(f"issue do GitLab ilegível: {ref!r} (número ou URL)")
-    caminho = f"projects/{projeto}/issues/{numero}"
-    lido = _json(["glab", "api", *host, caminho], cwd)
-    notas = _json(["glab", "api", *host, f"{caminho}/notes?per_page={POR_PAGINA}&sort=asc"], cwd)
-    return {"source": f"gitlab {lido['web_url']}", "key": f"GL-{lido['iid']}", "titulo": lido["title"],
-            "corpo": lido.get("description") or "", "etiquetas": lido.get("labels") or [],
-            "comentarios": [((n.get("author") or {}).get("username") or "-", n.get("created_at") or "-", n.get("body") or "")
-                            for n in notas if not n.get("system")],
-            "notas": [f"comentários além dos {POR_PAGINA} primeiros (unavailable)"] if len(notas) == POR_PAGINA else []}
+        raise Failure(f"unreadable GitLab issue: {ref!r} (number or URL)")
+    path = f"projects/{project_name}/issues/{number}"
+    read_text = _json(["glab", "api", *host, path], cwd)
+    notes = _json(["glab", "api", *host, f"{path}/notes?per_page={PER_PAGE}&sort=asc"], cwd)
+    return {"source": f"gitlab {read_text['web_url']}", "key": f"GL-{read_text['iid']}", "title": read_text["title"],
+            "body": read_text.get("description") or "", "labels": read_text.get("labels") or [],
+            "comments": [((n.get("author") or {}).get("username") or "-", n.get("created_at") or "-", n.get("body") or "")
+                            for n in notes if not n.get("system")],
+            "notes": [f"comments beyond the first {PER_PAGE} (unavailable)"] if len(notes) == PER_PAGE else []}
 
 
-def montar(tarefa: dict, ticket: str, titulo: str, tipo: str) -> str:
-    textos = [tarefa["corpo"], *(corpo for _, _, corpo in tarefa["comentarios"])]
-    imagens = [a or b for texto in textos for a, b in IMAGEM.findall(texto)]
-    anexos = [*(f"{imagem} (unavailable)" for imagem in dict.fromkeys(imagens)), *tarefa["notas"]]
-    comentarios = "\n\n".join(f"### {autor} em {quando}\n{corpo.strip()}" for autor, quando, corpo in tarefa["comentarios"])
-    agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return (f"- source: {tarefa['source']}\n- collected: {agora}\n- type: {tipo}\n# {ticket} {titulo}\n"
-            f"## Description\n{tarefa['corpo'].strip() or '-'}\n## Comments\n{comentarios or '-'}\n"
-            f"## Attachments\n" + ("\n".join(f"- {a}" for a in anexos) or "-") + "\n")
+def assemble_request(task: dict, ticket: str, title: str, kind: str) -> str:
+    texts = [task["body"], *(body for _, _, body in task["comments"])]
+    images = [a or b for text in texts for a, b in IMAGE.findall(text)]
+    attachments = [*(f"{image} (unavailable)" for image in dict.fromkeys(images)), *task["notes"]]
+    comments = "\n\n".join(f"### {author} at {when}\n{body.strip()}" for author, when, body in task["comments"])
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return (f"- source: {task['source']}\n- collected: {now}\n- type: {kind}\n# {ticket} {title}\n"
+            f"## Description\n{task['body'].strip() or '-'}\n## Comments\n{comments or '-'}\n"
+            f"## Attachments\n" + ("\n".join(f"- {a}" for a in attachments) or "-") + "\n")
 
 
-def coletar(origem: str, ref: str | None, cwd: Path) -> dict:
-    if origem == "text":
-        return do_texto(sys.stdin.read(), "text")
-    if origem == "file":
-        caminho = Path(ref).expanduser().resolve()
+def collect_task(origin_ref: str, ref: str | None, cwd: Path) -> dict:
+    if origin_ref == "text":
+        return from_text(sys.stdin.read(), "text")
+    if origin_ref == "file":
+        path = Path(ref).expanduser().resolve()
         try:
-            return do_texto(caminho.read_text(encoding="utf-8"), f"arquivo {caminho}")
-        except (OSError, UnicodeDecodeError) as erro:
-            raise Falha(f"{caminho}: {erro}") from erro
+            return from_text(path.read_text(encoding="utf-8"), f"file {path}")
+        except (OSError, UnicodeDecodeError) as error:
+            raise Failure(f"{path}: {error}") from error
     try:
-        return (do_github if origem == "github" else do_gitlab)(ref, cwd)
-    except (KeyError, TypeError, AttributeError) as erro:
-        raise Falha(f"resposta de {origem} fora do formato esperado: {erro!r}") from erro
+        return (from_github if origin_ref == "github" else from_gitlab)(ref, cwd)
+    except (KeyError, TypeError, AttributeError) as error:
+        raise Failure(f"response from {origin_ref} not in the expected format: {error!r}") from error
 
 
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description="Coleta a tarefa e cria a pasta da execução.")
-    parser.add_argument("origem", choices=("text", "file", "github", "gitlab"))
+    parser = argparse.ArgumentParser(description="Collects the task and creates the run folder.")
+    parser.add_argument("origin_ref", choices=("text", "file", "github", "gitlab"))
     parser.add_argument("ref", nargs="?")
     parser.add_argument("--fire-out", type=Path, required=True)
     parser.add_argument("--run-id", required=True)
@@ -137,34 +137,34 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--type")
     try:
         args = parser.parse_args(argv)
-        if (args.origem == "text") != (args.ref is None):
-            parser.error("ref é obrigatória em arquivo, github e gitlab, e não existe em texto")
+        if (args.origin_ref == "text") != (args.ref is None):
+            parser.error("ref is required for file, github and gitlab, and does not apply to text")
         if not RUN_ID.fullmatch(args.run_id):
-            parser.error("--run-id deve ser YYYYMMDDTHHMMSSZ")
-    except SystemExit as saida:
-        return 1 if saida.code else 0
+            parser.error("--run-id must be YYYYMMDDTHHMMSSZ")
+    except SystemExit as output:
+        return 1 if output.code else 0
     try:
-        tarefa = coletar(args.origem, args.ref, args.cwd)
-        titulo = " ".join(tarefa["titulo"].split())
-        if not titulo:
-            raise Falha("tarefa sem título")
-        nome = slug(titulo)
-        ticket = tarefa["key"] or nome
-        tipo = " ".join((args.type or "").split()) or ("Bug" if any(BUG.search(e) for e in tarefa["etiquetas"]) else "-")
+        task = collect_task(args.origin_ref, args.ref, args.cwd)
+        title = " ".join(task["title"].split())
+        if not title:
+            raise Failure("task without a title")
+        name = slug(title)
+        ticket = task["key"] or name
+        kind = " ".join((args.type or "").split()) or ("Bug" if any(BUG.search(e) for e in task["labels"]) else "-")
         run_dir = args.fire_out.expanduser().resolve() / ticket / args.run_id
-        texto = montar(tarefa, ticket, titulo, tipo)
+        text = assemble_request(task, ticket, title, kind)
         run_dir.parent.mkdir(parents=True, exist_ok=True)
         run_dir.mkdir()
         (run_dir / "evidence").mkdir()
-        (run_dir / "ticket.md").write_text(texto, encoding="utf-8")
-    except FileExistsError as erro:
-        print(f"reason: {erro.filename} já existe; use outro RUN_ID")
+        (run_dir / "ticket.md").write_text(text, encoding="utf-8")
+    except FileExistsError as error:
+        print(f"reason: {error.filename} already exists; use another RUN_ID")
         return 2
-    except (Falha, OSError) as erro:
-        print(f"reason: {erro}")
+    except (Failure, OSError) as error:
+        print(f"reason: {error}")
         return 2
-    print(f"ticket: {ticket}\nkey: {'yes' if tarefa['key'] else 'no'}\nslug: {nome}\ntitle: {titulo}\n"
-          f"type: {tipo}\nrun_dir: {run_dir}")
+    print(f"ticket: {ticket}\nkey: {'yes' if task['key'] else 'no'}\nslug: {name}\ntitle: {title}\n"
+          f"type: {kind}\nrun_dir: {run_dir}")
     return 0
 
 

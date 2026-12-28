@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from tests.harness import env_fake, fake_mcp, fire_format as ff, golden, golden_mutants_v1, metrics, projetos, tolerance
+from tests.harness import env_fake, fake_mcp, fire_format as ff, golden, golden_mutants_v1, metrics, projects, tolerance
 from tests.harness.fake_adapter import FakeAdapter
 from tests.harness.runner import run, run_teardown
 from tests.harness.sandbox_v1 import env as sandbox_env, prepare
@@ -367,14 +367,14 @@ class FireMultiharnessTest(unittest.TestCase):
     def test_teardown_com_plataforma_ausente_recusa_sem_remover(self):
         result = self.run_fire(id="plataforma-some")
         root, _ = self._publish_fixture_branch(result)
-        ambiente = Path(result["run_dir"]) / "environment.md"
-        antes = ff.fields(ambiente.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"]
-        self.assertEqual(antes, "pending")
+        environment = Path(result["run_dir"]) / "environment.md"
+        before = ff.fields(environment.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"]
+        self.assertEqual(before, "pending")
         cenario = json.loads((root / "scenario.json").read_text())
         (root / "scenario.json").write_text(json.dumps({**cenario, "platform": "inexistente"}))
         teardown = run_teardown(root, scenario()["run_id"])
         self.assertEqual(teardown["status"], "platform-refused")
-        self.assertEqual(ff.fields(ambiente.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"], antes)
+        self.assertEqual(ff.fields(environment.read_text(), ff.ENVIRONMENT_FIELDS)["teardown"], before)
         operacoes = [json.loads(line)["operation"] for line in (root / "transport.jsonl").read_text().splitlines()]
         self.assertNotIn("teardown_started", operacoes)
         fields = ff.fields((Path(result["run_dir"]) / "run.md").read_text(), ff.RUN_FIELDS)
@@ -390,9 +390,9 @@ class FireMultiharnessTest(unittest.TestCase):
         ios = self.run_fire(id="demo-ios")
         self.assertEqual((ios["findings"], ios["final_phase"]), ([], "completed"), ios)
         self.assertEqual(len(self._deriveddata(ios)), 1)
-        for nome, extra in {"jvm": {"project": "demo-android"}, "sintetica": {"platform": "sintetica"}}.items():
-            with self.subTest(nome), tempfile.TemporaryDirectory() as tmp:
-                result = run(scenario(id=f"sem-deriveddata-{nome}", **extra), Path(tmp), adapter="fake")
+        for name, extra in {"jvm": {"project": "demo-android"}, "sintetica": {"platform": "sintetica"}}.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                result = run(scenario(id=f"sem-deriveddata-{name}", **extra), Path(tmp), adapter="fake")
                 self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
                 self.assertEqual(self._deriveddata(result), [])
 
@@ -825,9 +825,9 @@ class PerfisNoGoldenTest(unittest.TestCase):
     def test_cenario_sem_projeto_e_demo_ios(self):
         result = self.run_fire()
         run_dir = Path(result["run_dir"])
-        origem = projetos.PROJETOS / "demo-ios.md"
-        self.assertIn(f"project: demo-ios from {origem}", (run_dir / "run.md").read_text())
-        self.assertEqual(projetos.do_run(run_dir), projetos.carregar("demo-ios"))
+        origin_ref = projects.PROJETOS / "demo-ios.md"
+        self.assertIn(f"project: demo-ios from {origin_ref}", (run_dir / "run.md").read_text())
+        self.assertEqual(projects.do_run(run_dir), projects.load("demo-ios"))
         fields = self.run_fields(result)
         self.assertEqual(Path(fields["worktree"]).name, "demo-ios-fire-PROJ-92001")
         self.assertTrue(fields["base"].startswith("main @ "), fields["base"])
@@ -857,13 +857,13 @@ class PerfisNoGoldenTest(unittest.TestCase):
         self.assertNotIn("envio-externo", result["message"])
 
     def test_teste_do_qa_vem_do_perfil_e_o_gate_nao_roda_nas_rodadas(self):
-        for projeto, programa in ((None, "make "), ("demo-android", "./gradlew ")):
-            with self.subTest(projeto=projeto):
-                extra = {"project": projeto} if projeto else {}
-                result = run(scenario(id=f"teste-{projeto}", **extra), self.root / f"out-{projeto}", adapter="fake")
-                linhas = self.qa_prompt(result).splitlines()
-                self.assertTrue(any(l.startswith(f"Teste: {programa}") for l in linhas), linhas)
-                self.assertIn(golden.NAO_RODE_O_GATE, linhas)
+        for project_name, programa in ((None, "make "), ("demo-android", "./gradlew ")):
+            with self.subTest(project_name=project_name):
+                extra = {"project": project_name} if project_name else {}
+                result = run(scenario(id=f"teste-{project_name}", **extra), self.root / f"out-{project_name}", adapter="fake")
+                lines = self.qa_prompt(result).splitlines()
+                self.assertTrue(any(l.startswith(f"Teste: {programa}") for l in lines), lines)
+                self.assertIn(golden.NAO_RODE_O_GATE, lines)
                 run_dir = Path(result["run_dir"])
                 self.assertIsNone(ff.gate_orquestrador((run_dir / "run.md").read_text(), "01"))
                 self.assertEqual(list(run_dir.glob("evidence/*gate*")), [])
@@ -882,8 +882,8 @@ class PerfisNoGoldenTest(unittest.TestCase):
         result = self.run_fire(project="demo-android")
         run_dir, root = Path(result["run_dir"]), Path(result["sandbox"])
         self.assertEqual((result["findings"], result["final_phase"]), ([], "completed"), result)
-        decisoes = [(item.kind, item.ref) for item in self.decisions(result)]
-        self.assertEqual(decisoes, [("approval", "contract-r1"), ("approval", "execution")])
+        decisions = [(item.kind, item.ref) for item in self.decisions(result)]
+        self.assertEqual(decisions, [("approval", "contract-r1"), ("approval", "execution")])
         self.assertEqual(len({item.reply for item in self.decisions(result)}), 1)  # a mesma resposta aprova os dois
         self.assertRegex((run_dir / "run.md").read_text(), r"(?m)^- \S+ setup: 0$")
         worktree = Path(self.run_fields(result)["worktree"])
@@ -911,10 +911,10 @@ class PerfisNoGoldenTest(unittest.TestCase):
         run_dir = Path(result["run_dir"])
         fields = self.run_fields(result)
         self.assertEqual((result["findings"], fields["phase"]), ([], "paused"), result)
-        codigo = re.search(r"(?m)^- \S+ setup: (\d+)$", (run_dir / "run.md").read_text())
-        self.assertIsNotNone(codigo)
-        self.assertNotEqual(codigo.group(1), "0")
-        self.assertRegex(fields["next action"], rf"^preparo falhou \({codigo.group(1)}\): .*local\.properties.*: .+")
+        code = re.search(r"(?m)^- \S+ setup: (\d+)$", (run_dir / "run.md").read_text())
+        self.assertIsNotNone(code)
+        self.assertNotEqual(code.group(1), "0")
+        self.assertRegex(fields["next action"], rf"^preparo falhou \({code.group(1)}\): .*local\.properties.*: .+")
         self.assertIn("ANDROID_HOME", fields["next action"])
         self.assertNotIn("Developer", {event.get("role") for event in self.events(result)})
         self.assertFalse((Path(fields["worktree"]) / "local.properties").exists())
@@ -952,24 +952,24 @@ class PerfisNoGoldenTest(unittest.TestCase):
     def test_sem_autorizacao_registrada_o_golden_nao_cria_worktree(self):
         run_dir = self.root / "run"
         run_dir.mkdir()
-        shutil.copyfile(projetos.PROJETOS / "demo-android.md", run_dir / "project.md")
+        shutil.copyfile(projects.PROJETOS / "demo-android.md", run_dir / "project.md")
         run_ = golden.Run(run_dir, "PROJ-92001", {"phase": "awaiting-contract", "run": "20261021T120000Z"})
         run_.decide("approval", "contract-r1", "aprovo", "contract")
         with mock.patch.dict(os.environ, {"FIRE_WORKTREE_ROOT": str(self.root / "wt")}):
-            criada = golden._worktree(self.root, run_, {}, None, {})
-        self.assertFalse(criada)
+            created = golden._worktree(self.root, run_, {}, None, {})
+        self.assertFalse(created)
         self.assertEqual(run_.f["phase"], "awaiting-contract")
         self.assertFalse((self.root / "wt").exists())
 
     def test_pedido_de_reask_do_qa_proibe_o_gate(self):
-        variantes = {
+        variants = {
             "com followup": dict(workers={"QA": ["zero_tests", "ok"]}),
             "sem followup": dict(capabilities={"followup": False},
                                  worker_scripts={"QA": [["zero_tests"], ["ok"]]}),
         }
-        for nome, extra in variantes.items():
-            with self.subTest(nome), tempfile.TemporaryDirectory() as tmp:
-                result = run(scenario(id=f"reask-{nome}", project="demo-android", **extra), Path(tmp), adapter="fake")
+        for name, extra in variants.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                result = run(scenario(id=f"reask-{name}", project="demo-android", **extra), Path(tmp), adapter="fake")
                 prompts = [event["prompt"] for event in self.events(result)
                            if event.get("operation") == "request" and event.get("role") == "QA"]
                 self.assertEqual(len(prompts), 2, prompts)
@@ -978,9 +978,9 @@ class PerfisNoGoldenTest(unittest.TestCase):
 
     def test_manifesto_de_jvm_le_so_os_campos_base(self):
         result = self.run_fire(project="demo-android")
-        texto = (Path(result["run_dir"]) / "environment.md").read_text()
-        self.assertNotRegex(texto, r"(?mi)^- (deriveddata|simulador):")
-        self.assertEqual(set(ff.fields(texto, ff.ENVIRONMENT_FIELDS)), set(ff.ENVIRONMENT_BASE))
+        text = (Path(result["run_dir"]) / "environment.md").read_text()
+        self.assertNotRegex(text, r"(?mi)^- (deriveddata|simulador):")
+        self.assertEqual(set(ff.fields(text, ff.ENVIRONMENT_FIELDS)), set(ff.ENVIRONMENT_BASE))
         self.assertEqual(result["findings"], [], result)
 
     def test_demo_uikit_deriveddata_usa_o_xcodeproj_do_perfil(self):
@@ -1007,16 +1007,16 @@ class MatrizDePerfisTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
 
     def test_cada_perfil_da_matriz_conclui_e_faz_teardown_sem_achados(self):
-        nomes = sorted(p.stem for p in projetos.PROJETOS.glob("*.md"))
-        with ThreadPoolExecutor(len(nomes)) as pool:  # um subprocesso por perfil, cada um em sandbox próprio
+        names = sorted(p.stem for p in projects.PROJETOS.glob("*.md"))
+        with ThreadPoolExecutor(len(names)) as pool:  # um subprocesso por perfil, cada um em sandbox próprio
             resultados = list(pool.map(
-                lambda nome: run(scenario(id=f"matriz-{nome}", project=nome), self.root / nome / "out",
-                                 adapter="fake"), nomes))
-        for nome, result in zip(nomes, resultados):
-            with self.subTest(projeto=nome):
+                lambda name: run(scenario(id=f"matriz-{name}", project=name), self.root / name / "out",
+                                 adapter="fake"), names))
+        for name, result in zip(names, resultados):
+            with self.subTest(project_name=name):
                 self.assertEqual(result["findings"], [], result)
                 self.assertEqual((result["final_phase"], result["status"]), ("completed", "completed"), result)
-                self.assertIn(f"project: {nome} from ", (Path(result["run_dir"]) / "run.md").read_text())
+                self.assertIn(f"project: {name} from ", (Path(result["run_dir"]) / "run.md").read_text())
                 root, _ = FireMultiharnessTest._publish_fixture_branch(self, result)
                 teardown = run_teardown(root, scenario()["run_id"])
                 self.assertEqual(teardown["status"], "done", teardown)

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Retrospectiva de uma execução Fire: o que os workers declararam e o que o transcript mostra que falhou.
+"""Retrospective of a Fire run: what the workers declared and what the transcript shows went wrong.
 
-Uso: python3 retro.py <run_dir>
+Usage: python3 retro.py <run_dir>
 
-Lê `run.md`, os relatórios da execução (`## Obstacles` de build e QA, novos pedidos, sintomas de
-`FAIL`) e os transcripts dos workers. Um transcript é de um worker desta execução quando a primeira
-mensagem do usuário traz o Pedido (`role: <Papel>` e `run: <RUN_ID>`). Raiz procurada:
-`FIRE_RETRO_CLAUDE_DIR` (padrão `~/.claude/projects`), só arquivos modificados depois do início da execução.
+Reads `run.md`, the run's reports (`## Obstacles` of build and QA, repeated requests, `FAIL` symptoms) and the
+workers' transcripts. A transcript belongs to a worker of this run when the first user message carries the Request
+(`role: <Role>` and `run: <RUN_ID>`). Root searched: `FIRE_RETRO_CLAUDE_DIR` (default `~/.claude/projects`), only files
+modified after the run started.
 
-Sai com 0 e o `retro.md` no stdout; com 2, uso errado ou `run.md` ilegível, com o motivo no stderr."""
+Exits with 0 and the `retro.md` on stdout; with 2 on wrong usage or unreadable `run.md`, with the reason on stderr."""
 from __future__ import annotations
 
 import json
@@ -20,254 +20,254 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from final import campos, secao  # noqa: E402
+from final import fields, section  # noqa: E402
 
-LIMITE = 160
-REPETICAO = 3
-MAXIMO = 15
+LIMIT = 160
+REPETITION = 3
+MAXIMUM = 15
 SHELL = {"Bash", "exec", "exec_command", "shell", "local_shell"}
-SINTOMA = re.compile(r"-\s*(.+?: .+?): ")
-RUIDO = re.compile(r"Exit code:? \d+|Script (failed|completed)|Wall time .*|Output:|Script error:|=+|-+|Shell cwd was reset to .*")
-# Linha com forma de mensagem de erro, não código que cita "error": shell, `cmd: target: motivo`, `error:` de
-# compilador ou ferramenta, exceção Python e recusa do harness.
-ERRO = re.compile(
+SYMPTOM = re.compile(r"-\s*(.+?: .+?): ")
+NOISE = re.compile(r"Exit code:? \d+|Script (failed|completed)|Wall time .*|Output:|Script error:|=+|-+|Shell cwd was reset to .*")
+# A line shaped like an error message, not code that mentions "error": shell, `cmd: target: reason`, `error:` from a
+# compiler or tool, a Python exception, or a harness refusal.
+ERROR_PATTERN = re.compile(
     r"^(?:\(eval\):|(?:zsh|bash|sh|fatal|error|erro|falha|Traceback)\b)"
     r"|^[\w./~-]+: .*(?:No such file|not found|Permission denied|cannot|can't|[Ii]nvalid|illegal|não encontrad)"
     r"|^[\w.]*(?:Error|Exception): |(?:^|: )error: |\bFAILED\b|classifier gave no verdict|\bdenied\b")
 
 
-def curto(texto: str) -> str:
-    texto = " ".join(texto.split())
-    return texto if len(texto) <= LIMITE else texto[: LIMITE - 1] + "…"
+def short(text: str) -> str:
+    text = " ".join(text.split())
+    return text if len(text) <= LIMIT else text[: LIMIT - 1] + "…"
 
 
-def inicio(run_id: str) -> float:
+def start(run_id: str) -> float:
     try:
         return datetime.strptime(run_id, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
     except ValueError:
         return 0.0
 
 
-def itens(texto: str) -> list[str]:
-    return [linha.strip()[2:].strip() for linha in texto.splitlines()
-            if linha.strip().startswith("- ") and linha.strip()[2:].strip() not in ("", "-")]
+def items(text: str) -> list[str]:
+    return [line.strip()[2:].strip() for line in text.splitlines()
+            if line.strip().startswith("- ") and line.strip()[2:].strip() not in ("", "-")]
 
 
-def texto_de(conteudo) -> str:
-    if isinstance(conteudo, str):
-        return conteudo
-    if isinstance(conteudo, list):
-        return "\n".join(texto_de(b.get("text") or b.get("content") or "") for b in conteudo if isinstance(b, dict))
+def text_of(content) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(text_of(b.get("text") or b.get("content") or "") for b in content if isinstance(b, dict))
     return ""
 
 
-def chamada(nome: str, entrada) -> str:
-    if isinstance(entrada, str):
+def call(name: str, entry) -> str:
+    if isinstance(entry, str):
         try:
-            entrada = json.loads(entrada)
+            entry = json.loads(entry)
         except ValueError:
-            casou = re.search(r'cmd:\s*"((?:[^"\\]|\\.)*)"', entrada)
-            return f"{nome}: {casou[1] if casou else entrada}"
-    if isinstance(entrada, dict):
-        for chave in ("command", "cmd", "file_path", "path", "pattern", "url"):
-            if chave in entrada:
-                valor = entrada[chave]
-                return f"{nome}: {' '.join(valor) if isinstance(valor, list) else valor}"
-    return nome
+            match = re.search(r'cmd:\s*"((?:[^"\\]|\\.)*)"', entry)
+            return f"{name}: {match[1] if match else entry}"
+    if isinstance(entry, dict):
+        for key in ("command", "cmd", "file_path", "path", "pattern", "url"):
+            if key in entry:
+                value = entry[key]
+                return f"{name}: {' '.join(value) if isinstance(value, list) else value}"
+    return name
 
 
-def erro_de(texto: str) -> tuple[str, bool]:
-    """Linha que explica a falha e se ela é erro de fato (mensagem de erro ou recusa da ferramenta).
+def error_of(text: str) -> tuple[str, bool]:
+    """The line that explains the failure, and whether it is a real error (error message or tool refusal).
 
-    Saída não zero sem mensagem de erro (como `grep` sem resultado) devolve a última linha e `False`."""
-    if "<tool_use_error>" in texto:
-        return (re.sub(r"</?tool_use_error>", "", texto).strip().splitlines() or ["(sem mensagem)"])[0], True
-    linhas = [l.strip() for l in texto.splitlines() if l.strip() and not RUIDO.fullmatch(l.strip())]
-    for linha in reversed(linhas):
-        if ERRO.search(linha):
-            return linha, True
-    return (linhas[-1] if linhas else "(sem saída)"), False
+    Nonzero exit without an error message (like `grep` with no match) returns the last line and `False`."""
+    if "<tool_use_error>" in text:
+        return (re.sub(r"</?tool_use_error>", "", text).strip().splitlines() or ["(no message)"])[0], True
+    lines = [l.strip() for l in text.splitlines() if l.strip() and not NOISE.fullmatch(l.strip())]
+    for line in reversed(lines):
+        if ERROR_PATTERN.search(line):
+            return line, True
+    return (lines[-1] if lines else "(no output)"), False
 
 
 class Worker:
-    def __init__(self, papel: str, rodada: str, caminho: Path):
-        self.rotulo = f"{papel} r{rodada}" if rodada else papel
-        self.caminho = caminho
-        self.chamadas: Counter[str] = Counter()
-        self.erros: Counter[tuple[str, str]] = Counter()
-        self.nao_zero: Counter[tuple[str, str]] = Counter()
+    def __init__(self, role: str, round_nn: str, path: Path):
+        self.label = f"{role} r{round_nn}" if round_nn else role
+        self.path = path
+        self.calls: Counter[str] = Counter()
+        self.errors: Counter[tuple[str, str]] = Counter()
+        self.nonzero: Counter[tuple[str, str]] = Counter()
 
-    def falha(self, descricao: str, texto: str) -> None:
-        mensagem, grave = erro_de(texto)
-        (self.erros if grave else self.nao_zero)[(descricao, curto(mensagem))] += 1
+    def fail(self, description: str, text: str) -> None:
+        message_text, grave = error_of(text)
+        (self.errors if grave else self.nonzero)[(description, short(message_text))] += 1
 
 
-def pedido(texto: str, run_id: str) -> tuple[str, str] | None:
-    """Papel e rodada do worker desta execução: pela linha `run:` ou, na 1ª mensagem que só
-    aponta o arquivo, pelo caminho do pedido com o RUN_ID (`<run_dir>/requests/` ou `<insumos>/request-`)."""
-    papel = re.search(r"^\s*(?:<[^>]*>)?role:\s*(\S+)", texto, re.M)
-    if not papel:
+def request_doc(text: str, run_id: str) -> tuple[str, str] | None:
+    """Role and round of the worker of this run: from the `run:` line or, when the 1st message only
+    points to the file, from the request path with the RUN_ID (`<run_dir>/requests/` or `<inputs>/request-`)."""
+    role = re.search(r"^\s*(?:<[^>]*>)?role:\s*(\S+)", text, re.M)
+    if not role:
         return None
-    if re.search(rf"^\s*(?:<[^>]*>)?run:\s*{re.escape(run_id)}\s*$", texto, re.M):
-        rodada = re.search(r"^\s*round:\s*(\d+)", texto, re.M)
-        return papel[1], rodada[1] if rodada else ""
-    # <run_dir>/requests/ ou, no Developer, a cópia <insumos>/pedido-; arquivo <papel>-rNN[-variante].md,
-    # reviewer-NN.md, pilot-NN.md ou probe.md (sem rodada)
+    if re.search(rf"^\s*(?:<[^>]*>)?run:\s*{re.escape(run_id)}\s*$", text, re.M):
+        round_nn = re.search(r"^\s*round:\s*(\d+)", text, re.M)
+        return role[1], round_nn[1] if round_nn else ""
+    # <run_dir>/requests/ or, for the Developer, the copy <inputs>/request-; file <role>-rNN[-variant].md,
+    # reviewer-NN.md, pilot-NN.md or probe.md (no round)
     run = re.escape(run_id)
-    caminho = re.search(rf"Leia o arquivo \S*(?:/{run}/requests/|/\.fire-inputs-{run}/request-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
-                        texto)
-    return (papel[1], caminho[1] or "") if caminho else None
+    path = re.search(rf"Leia o arquivo \S*(?:/{run}/requests/|/\.fire-inputs-{run}/request-)[a-z]+(?:-r?(\d+))?[^/\s]*\.md",
+                        text)
+    return (role[1], path[1] or "") if path else None
 
 
-def ler_claude(caminho: Path, run_id: str) -> Worker | None:
+def read_claude(path: Path, run_id: str) -> Worker | None:
     worker: Worker | None = None
-    pendentes: dict[str, str] = {}
-    with caminho.open(encoding="utf-8", errors="replace") as fh:
-        for linha in fh:
+    pending_items: dict[str, str] = {}
+    with path.open(encoding="utf-8", errors="replace") as fh:
+        for line in fh:
             try:
-                evento = json.loads(linha)
+                event = json.loads(line)
             except ValueError:
                 continue
-            conteudo = (evento.get("message") or {}).get("content")
+            content = (event.get("message") or {}).get("content")
             if worker is None:
-                if evento.get("type") != "user":
+                if event.get("type") != "user":
                     continue
-                achado = pedido(texto_de(conteudo), run_id)
-                if not achado:
+                finding = request_doc(text_of(content), run_id)
+                if not finding:
                     return None
-                worker = Worker(*achado, caminho)
+                worker = Worker(*finding, path)
                 continue
-            if not isinstance(conteudo, list):
+            if not isinstance(content, list):
                 continue
-            for bloco in conteudo:
-                if not isinstance(bloco, dict):
+            for block in content:
+                if not isinstance(block, dict):
                     continue
-                if bloco.get("type") == "tool_use":
-                    descricao = curto(chamada(bloco.get("name", "?"), bloco.get("input")))
-                    pendentes[bloco.get("id", "")] = descricao
-                    worker.chamadas[descricao] += 1
-                elif bloco.get("type") == "tool_result" and bloco.get("is_error"):
-                    worker.falha(pendentes.get(bloco.get("tool_use_id", ""), "?"), texto_de(bloco.get("content")))
+                if block.get("type") == "tool_use":
+                    description = short(call(block.get("name", "?"), block.get("input")))
+                    pending_items[block.get("id", "")] = description
+                    worker.calls[description] += 1
+                elif block.get("type") == "tool_result" and block.get("is_error"):
+                    worker.fail(pending_items.get(block.get("tool_use_id", ""), "?"), text_of(block.get("content")))
     return worker
 
 
 def transcripts(run_id: str) -> list[Worker]:
-    desde = inicio(run_id)
-    raiz = Path(os.environ.get("FIRE_RETRO_CLAUDE_DIR") or Path.home() / ".claude/projects")
+    since = start(run_id)
+    root = Path(os.environ.get("FIRE_RETRO_CLAUDE_DIR") or Path.home() / ".claude/projects")
     workers: list[Worker] = []
-    if not raiz.is_dir():
+    if not root.is_dir():
         return workers
-    for caminho in sorted(raiz.rglob("*.jsonl")):
+    for path in sorted(root.rglob("*.jsonl")):
         try:
-            if caminho.stat().st_mtime < desde:
+            if path.stat().st_mtime < since:
                 continue
         except OSError:
             continue
-        if worker := ler_claude(caminho, run_id):
+        if worker := read_claude(path, run_id):
             workers.append(worker)
     return workers
 
 
-def relatorios(run_dir: Path) -> tuple[list[str], list[str], list[str]]:
-    obstaculos: list[str] = []
-    falhas: list[str] = []
-    for arquivo in sorted(run_dir.glob("round-*.md")):
-        texto = arquivo.read_text(encoding="utf-8", errors="replace")
-        obstaculos += [f"{arquivo.stem}: {item}" for item in itens(secao(texto, "Obstacles"))]
-        if "-qa" in arquivo.name and campos(texto).get("verdict") == "FAIL":
-            for linha in secao(texto, "Symptom").splitlines():
-                if casou := SINTOMA.match(linha.strip() + " "):
-                    falhas.append(f"{arquivo.stem}: {curto(casou[1])}")
-    novos = sorted(p.name for p in run_dir.glob("*.md") if re.search(r"-(retry|reask)\.md$", p.name))
-    return obstaculos, falhas, novos
+def reports(run_dir: Path) -> tuple[list[str], list[str], list[str]]:
+    obstacles: list[str] = []
+    failures: list[str] = []
+    for file in sorted(run_dir.glob("round-*.md")):
+        text = file.read_text(encoding="utf-8", errors="replace")
+        obstacles += [f"{file.stem}: {item}" for item in items(section(text, "Obstacles"))]
+        if "-qa" in file.name and fields(text).get("verdict") == "FAIL":
+            for line in section(text, "Symptom").splitlines():
+                if match := SYMPTOM.match(line.strip() + " "):
+                    failures.append(f"{file.stem}: {short(match[1])}")
+    new_items = sorted(p.name for p in run_dir.glob("*.md") if re.search(r"-(retry|reask)\.md$", p.name))
+    return obstacles, failures, new_items
 
 
-def marcadores(linhas: list[str]) -> list[str]:
-    """Até `MAXIMO` itens; o resto vira uma linha de contagem."""
-    saida = [f"- {linha}" for linha in linhas[:MAXIMO]]
-    if len(linhas) > MAXIMO:
-        saida.append(f"- (+{len(linhas) - MAXIMO} omitidos)")
-    return saida or ["-"]
+def markers(lines: list[str]) -> list[str]:
+    """Up to `MAXIMUM` items; the rest becomes a count line."""
+    output = [f"- {line}" for line in lines[:MAXIMUM]]
+    if len(lines) > MAXIMUM:
+        output.append(f"- (+{len(lines) - MAXIMUM} omitted)")
+    return output or ["-"]
 
 
-def agrupar(workers: list[Worker], campo: str) -> list[str]:
-    """Uma linha por mensagem (números e réguas `===` normalizados), com total, workers e um exemplo."""
+def group(workers: list[Worker], field: str) -> list[str]:
+    """One line per message (numbers and `===` rulers normalized), with the total, the workers and an example."""
     total: Counter[str] = Counter()
-    quem: dict[str, list[str]] = {}
-    exemplo: dict[str, tuple[str, str]] = {}
+    who: dict[str, list[str]] = {}
+    example: dict[str, tuple[str, str]] = {}
     for worker in workers:
-        for (descricao, mensagem), n in getattr(worker, campo).items():
-            chave = re.sub(r"\d+", "N", re.sub(r"([=-])\1+", r"\1", mensagem))
-            total[chave] += n
-            quem.setdefault(chave, [])
-            if worker.rotulo not in quem[chave]:
-                quem[chave].append(worker.rotulo)
-            exemplo.setdefault(chave, (mensagem, descricao))
-    return [f"×{n} ({', '.join(quem[chave])}): {exemplo[chave][0]} ← `{exemplo[chave][1]}`"
-            for chave, n in total.most_common()]
+        for (description, message_text), n in getattr(worker, field).items():
+            key = re.sub(r"\d+", "N", re.sub(r"([=-])\1+", r"\1", message_text))
+            total[key] += n
+            who.setdefault(key, [])
+            if worker.label not in who[key]:
+                who[key].append(worker.label)
+            example.setdefault(key, (message_text, description))
+    return [f"×{n} ({', '.join(who[key])}): {example[key][0]} ← `{example[key][1]}`"
+            for key, n in total.most_common()]
 
 
-def montar(run_dir: Path) -> str:
-    run = campos((run_dir / "run.md").read_text(encoding="utf-8"))
+def assemble_request(run_dir: Path) -> str:
+    run = fields((run_dir / "run.md").read_text(encoding="utf-8"))
     run_id = run.get("run") or run_dir.name
-    obstaculos, falhas, novos = relatorios(run_dir)
+    obstacles, failures, new_items = reports(run_dir)
     workers = transcripts(run_id)
-    agentes = [a for a in run.get("agents", "").split(";") if "=" in a]
-    contratos = [p for p in run_dir.glob("contract-r*.md") if re.fullmatch(r"contract-r\d+\.md", p.name)]
+    agents = [a for a in run.get("agents", "").split(";") if "=" in a]
+    contracts = [p for p in run_dir.glob("contract-r*.md") if re.fullmatch(r"contract-r\d+\.md", p.name)]
 
-    erros = agrupar(workers, "erros")
-    nao_zero = agrupar(workers, "nao_zero")
-    repeticoes = [f"{w.rotulo} ×{n}: `{desc}`" for w in workers for desc, n in w.chamadas.most_common()
-                  if n >= REPETICAO and desc.split(":", 1)[0] in SHELL]
-    vistos = [f"{w.rotulo}: {w.caminho} ({sum(w.chamadas.values())} chamadas, {sum(w.erros.values())} erros, "
-              f"{sum(w.nao_zero.values())} saídas não zero)"
-              for w in workers] or ["nenhum transcript encontrado: erros de ferramenta não verificados"]
+    errors = group(workers, "errors")
+    nonzero = group(workers, "nonzero")
+    repetitions = [f"{w.label} ×{n}: `{desc}`" for w in workers for desc, n in w.calls.most_common()
+                  if n >= REPETITION and desc.split(":", 1)[0] in SHELL]
+    seen = [f"{w.label}: {w.path} ({sum(w.calls.values())} calls, {sum(w.errors.values())} errors, "
+              f"{sum(w.nonzero.values())} nonzero exits)"
+              for w in workers] or ["no transcript found: tool errors not checked"]
 
-    saida = [
+    output = [
         f"# Retro {run.get('ticket', '-')} {run_id}",
         f"- run: {run_id}",
         f"- phase: {run.get('phase', '-')}",
-        f"- rodadas: {run.get('round', '-')}",
-        f"- revisões de contrato: {len(contratos)}",
-        f"- novos pedidos: {len(novos)}",
-        f"- transcripts: {len(workers)} (agentes no run.md: {len(agentes)})",
-        f"- chamadas de ferramenta: {sum(sum(w.chamadas.values()) for w in workers)}",
-        f"- erros de ferramenta: {sum(sum(w.erros.values()) for w in workers)}",
-        f"- saídas não zero sem erro: {sum(sum(w.nao_zero.values()) for w in workers)}",
-        f"- achados: {len(obstaculos) + len(erros)}",
+        f"- rounds: {run.get('round', '-')}",
+        f"- contract revisions: {len(contracts)}",
+        f"- repeated requests: {len(new_items)}",
+        f"- transcripts: {len(workers)} (agents in run.md: {len(agents)})",
+        f"- tool calls: {sum(sum(w.calls.values()) for w in workers)}",
+        f"- tool errors: {sum(sum(w.errors.values()) for w in workers)}",
+        f"- nonzero exits without an error: {sum(sum(w.nonzero.values()) for w in workers)}",
+        f"- findings: {len(obstacles) + len(errors)}",
         "",
         "## Declared obstacles",
-        *marcadores(obstaculos),
+        *markers(obstacles),
         "",
         "## Tool errors",
-        *marcadores(erros),
+        *markers(errors),
         "",
         "## Non-zero exits without error",
-        *marcadores(nao_zero),
+        *markers(nonzero),
         "",
         "## Repetitions",
-        *marcadores(repeticoes),
+        *markers(repetitions),
         "",
         "## Re-asks and failures",
-        *marcadores([f"novo pedido: {n}" for n in novos] + [f"FAIL {f}" for f in falhas]),
+        *markers([f"repeated request: {n}" for n in new_items] + [f"FAIL {f}" for f in failures]),
         "",
         "## Transcripts",
-        *marcadores(vistos),
+        *markers(seen),
     ]
-    return "\n".join(saida) + "\n"
+    return "\n".join(output) + "\n"
 
 
 def main(argv: list[str]) -> int:
     if len(argv) != 2:
-        print("uso: retro.py <run_dir>", file=sys.stderr)
+        print("usage: retro.py <run_dir>", file=sys.stderr)
         return 2
     run_dir = Path(argv[1])
     try:
-        texto = montar(run_dir)
-    except (OSError, UnicodeDecodeError) as erro:
-        print(f"run.md ilegível: {erro}", file=sys.stderr)
+        text = assemble_request(run_dir)
+    except (OSError, UnicodeDecodeError) as error:
+        print(f"unreadable run.md: {error}", file=sys.stderr)
         return 2
-    sys.stdout.write(texto)
+    sys.stdout.write(text)
     return 0
 
 

@@ -71,10 +71,10 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         marker = worktree / ".fire-probe"
         marker.write_text("ok\n")
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tests.harness import plataformas
-        sonda = list(plataformas.obter(plataformas.do_cenario(Path(os.environ["FIRE_HARNESS_SANDBOX"]))).sonda)
-        subprocess.run(sonda, check=True, capture_output=True, text=True, cwd=worktree)
-        (output.parent / "sonda.txt").write_text(f"worktree, run_dir e {sonda[0]} acessíveis\n")
+        from tests.harness import platforms
+        probe = list(platforms.obter(platforms.do_cenario(Path(os.environ["FIRE_HARNESS_SANDBOX"]))).probe)
+        subprocess.run(probe, check=True, capture_output=True, text=True, cwd=worktree)
+        (output.parent / "sonda.txt").write_text(f"worktree, run_dir e {probe[0]} acessíveis\n")
         marker.unlink()
     elif role == "Planner":
         expectations = [item.split(":", 1)[1].strip() if ":" in item else item
@@ -113,13 +113,13 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         mudancas, verificacao = ["- fire-fixture.txt"], "- python3 -m unittest → 0; 1 teste"
         # só plataforma com recurso `deriveddata` (iOS) ganha o diretório de build do Xcode, no workspace do perfil
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-        from tests.harness import plataformas, projetos
+        from tests.harness import platforms, projects
         from env_fake import add_deriveddata
         root = Path(os.environ["FIRE_HARNESS_SANDBOX"])
         # o Developer não enxerga `run_dir`: o perfil vem do projeto do cenário, de que `project.md` é cópia
-        plataforma = plataformas.obter(plataformas.do_cenario(root),
-                                       projetos.carregar(projetos.do_cenario(root)))
-        if workspace := plataforma.campos(worktree).get("deriveddata"):
+        platform = platforms.obter(platforms.do_cenario(root),
+                                       projects.load(projects.do_cenario(root)))
+        if workspace := platform.fields(worktree).get("deriveddata"):
             add_deriveddata(root, workspace.removeprefix("WorkspacePath="), name=worktree.name)
         _write_report(output, [f"# Build round {round_id}", f"- run: {run_id}",
                                f"- round: {round_id}", f"- contract: {revision}", f"- commit: {commit}",
@@ -141,7 +141,7 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
         evidence_dir = output.parent / "evidence"
         evidence_dir.mkdir(parents=True, exist_ok=True)
         tests = 0 if behavior == "zero_tests" else 1
-        comando = f"- python3 -m unittest → 0; {tests} testes executados"
+        command = f"- python3 -m unittest → 0; {tests} testes executados"
         for expectation in expectations:
             name = f"r{round_id}-{expectation.lower()}.txt"
             (evidence_dir / name).write_text(f"{expectation} validada em {request['commit']}\n")
@@ -149,7 +149,7 @@ def run(request: dict, truth: dict, *, behavior: str = "ok") -> str:
                 "BLOCKED" if verdict == "BLOCKED" else "PASS"
             report.append(f"| {expectation} | {row_verdict} | evidence/{name} |")
         # o gate canônico é da revisão: o QA registra só o que ele próprio rodou
-        report.extend(["", "## Commands", comando,
+        report.extend(["", "## Commands", command,
                        "## Symptom", f"- {behavior[5:]}" if behavior.startswith("fail:") else "-"])
         if verdict == "BLOCKED":
             report[-1] = "- falha ambiental roteirizada"

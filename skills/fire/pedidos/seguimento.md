@@ -8,8 +8,8 @@ output: {{output}}
 {{#commit}}commit: {{commit}}
 {{/commit}}criteria: {{criteria}}
 
-{{nota}}
+{{note}}
 
-{{#trabalhe}}{{trabalhe_so}}{{/trabalhe}}
+{{#work}}{{work_only}}{{/work}}
 
-{{#autorizacao}}{{autorizacao}}{{/autorizacao}}
+{{#authorization}}{{authorization}}{{/authorization}}

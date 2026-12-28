@@ -1,51 +1,51 @@
 #!/usr/bin/env python3
-"""Aceite visual do Fire: confere a tabela `Appearance` do contrato e a calcula sobre as medidas da tela real.
+"""Fire visual acceptance: checks the contract's `Appearance` table and computes it over real screen measurements.
 
-Uso: python3 appearance.py contract <contract.md> [--platform <id>]
-     python3 appearance.py measurements <contract.md> <medidas.json>... [--commit <SHA>]
+Usage: python3 appearance.py contract <contract.md> [--platform <id>]
+       python3 appearance.py measurements <contract.md> <measurements.json>... [--commit <SHA>]
 
-`contract`, no gate de contrato de ticket visual: a tabela `Appearance` de `## Context` tem as colunas
-`| mode | element | property | class | value | source |`, com `| view |` na frente quando o ticket tem mais de
-uma tela (sheet, diálogo); toda linha tem classe `fixed`, `relative` ou `free`;
-`fixed` de propriedade medida tem valor legível; `relative` tem uma relação da lista fechada; `free` tem valor `-`;
-valor `no source` tem `open gap`; `minimum target` é `fixed` com um número; `typography` vale como `font`. A linha `- variants:` de `## Context` existe, usa só dimensões da lista e
-cobre cada modo da tabela. Com `--platform`, cada dimensão declarada é reproduzível pela plataforma (linha
-`- reproducible variants:` de `## Visual validation` em `plataformas/<id>.md`) ou tem a linha
-`- open gap: variant not reproducible: <dimensão> ...`. Imprime as linhas que o QA julga pela captura
-(propriedade fora da lista medida) como `pela captura: ...`, sem reprovar.
+`contract`, at the contract gate of a visual ticket: the `Appearance` table in `## Context` has the columns
+`| mode | element | property | class | value | source |`, with `| view |` in front when the ticket has more than one
+screen (sheet, dialog); every row has class `fixed`, `relative` or `free`; `fixed` of a measured property has a readable
+value; `relative` has a relation from the closed list; `free` has value `-`; a `no source` value has an `open gap`;
+`minimum target` is `fixed` with a number; `typography` counts as `font`. The `- variants:` line in `## Context` exists,
+uses only listed dimensions and covers every mode in the table. With `--platform`, each declared dimension is
+reproducible by the platform (`- reproducible variants:` line of `## Visual validation` in `plataformas/<id>.md`) or has
+the line `- open gap: variant not reproducible: <dimension> ...`. Prints the rows QA judges from the capture (property
+outside the measured list) as `from the capture: ...`, without failing.
 
-`medidas`, sobre os arquivos `fire-measurements/1` que o QA grava por variante: calcula cada linha `fixed` e
-`relative` em cada arquivo da variante a que ela se aplica (`mode` igual ao da variante, ou `all`; com a coluna
-`view`, só nos arquivos da vista da linha, e `all` ou `-` valem para todas), as
-checagens de integridade (texto truncado, sobreposição de mais de 4 pt/dp, fora da área segura, alvo de toque abaixo do
-mínimo da plataforma ou do `minimum target` que a tabela declara no container) e a cobertura das
-variantes declaradas. A integridade só julga o escopo do ticket: os elementos que as linhas do arquivo citam, com
-os descendentes; sobreposição conta quando um dos dois está no escopo, e defeito anterior fora dele não reprova
-. Elemento, modo, vista e valor de variante são comparados sem acento nem caixa (`padrão` = `padrao`).
-O elemento da linha é a chave do arquivo ou, sem ela, um `group`: a linha vale para cada membro. Com `--commit`, cada arquivo precisa ter esse `commit`.
+`measurements`, over the `fire-measurements/1` files QA writes per variant: computes each `fixed` and `relative` row in
+each file of the variant it applies to (`mode` equal to the variant's, or `all`; with the `view` column, only in the
+files of the row's view, and `all` or `-` apply to all), the integrity checks (truncated text, overlap of more than
+4 pt/dp, outside the safe area, touch target below the platform minimum or the `minimum target` the table declares on
+the container) and the coverage of the declared variants. Integrity only judges the ticket scope: the elements the
+file's rows cite, with their descendants; an overlap counts when one of the two is in scope, and an earlier defect
+outside it does not fail. Element, mode, view and variant value are compared ignoring accents and case (`padrão` =
+`padrao`). The row's element is the file key or, without it, a `group`: the row applies to each member. With
+`--commit`, each file must have that `commit`.
 
-Saída: uma linha por problema, ou `ok`, e por último `result: approved|failed`. Sai com 0 (aprovado),
-1 (reprovado) ou 2 (uso errado, arquivo ilegível ou contrato sem a coluna `class`). Não grava nada.
+Output: one line per problem, or `ok`, and last `result: approved|failed`. Exits with 0 (approved), 1 (failed) or 2
+(wrong usage, unreadable file or contract without the `class` column). Writes nothing.
 
-Formato `fire-measurements/1` (JSON; medidas em pt no iOS e dp no Android, coordenadas da janela, origem no topo
-à esquerda; cores sRGB 0–255):
+Format `fire-measurements/1` (JSON; measurements in pt on iOS and dp on Android, window coordinates, origin at the top
+left; sRGB colors 0–255):
 
     {"format": "fire-measurements/1", "commit": "<SHA>", "platform": "ios|android",
-     "variant": {"mode": "vidro", "system": "iOS 27.2"}, "view": "<tela>", "capture": "evidence/rNN-<nome>.png",
+     "variant": {"mode": "glass", "system": "iOS 27.2"}, "view": "<screen>", "capture": "evidence/rNN-<name>.png",
      "screen": {"width": 402, "height": 874},
      "safe_area": {"top": 62, "bottom": 34, "left": 0, "right": 0},
-     "elements": {"<nome>": {"frame": [x, y, largura, altura], "role": "container|control|text|image|system",
-                              "parent": "<nome>", "color": [r, g, b], "text_color": [r, g, b], "radius": 25,
+     "elements": {"<name>": {"frame": [x, y, width, height], "role": "container|control|text|image|system",
+                              "parent": "<name>", "color": [r, g, b], "text_color": [r, g, b], "radius": 25,
                               "font": {"size": 16, "weight": "semibold"}, "truncated": false,
-                              "content": [largura, altura], "group": "<categoria>"}}}
+                              "content": [width, height], "group": "<category>"}}}
 
-`view` é a tela medida no arquivo, com o nome que ela tem na coluna `view` da tabela; quando a tabela tem a
-coluna, todo arquivo precisa de uma vista dela. Sem a coluna, a tabela é de uma tela só e o campo é opcional.
-`parent` é o container do elemento (sem ele, a tela). O container pode trazer `safe_area` própria, o inset que o
-sistema informa à view (`safeAreaInsets`, `WindowInsets`); sem ela, vale a parte do container fora da área segura
-da tela. `role: system` (grabber, barra de status) fica fora das
-checagens. Elemento `text` precisa de `truncated`; `content` é o tamanho do conteúdo rolável. `group`, opcional, é
-a categoria que a tabela usa como elemento (`botão de ícone`, `cápsula de ação`)."""
+`view` is the screen measured in the file, with its name in the table's `view` column; when the table has the column,
+every file needs one of its views. Without the column, the table covers a single screen and the field is optional.
+`parent` is the element's container (without it, the screen). The container may carry its own `safe_area`, the inset
+the system reports to the view (`safeAreaInsets`, `WindowInsets`); without it, the part of the container outside the
+screen's safe area is used. `role: system` (grabber, status bar) is left out of the checks. A `text` element needs
+`truncated`; `content` is the size of the scrollable content. `group`, optional, is the category the table uses as
+element (`icon button`, `action capsule`)."""
 from __future__ import annotations
 
 import copy
@@ -55,362 +55,362 @@ import sys
 import unicodedata
 from pathlib import Path
 
-PLATAFORMAS = Path(__file__).resolve().parents[1] / "plataformas"
-FORMATO = "fire-measurements/1"
+PLATFORMS = Path(__file__).resolve().parents[1] / "plataformas"
+FORMAT = "fire-measurements/1"
 CLASSES = ("fixed", "relative", "free")
-DIMENSOES = ("mode", "system", "screen", "font", "language", "theme")
-COLUNAS = ["mode", "element", "property", "class", "value", "source"]
-PAPEIS = ("container", "control", "text", "image", "system")
-ALVO_MINIMO = {"ios": 44.0, "android": 48.0}
-TOL_GEOMETRIA, TOL_COR, TOL_FONTE, FOLGA = 1.0, 2.0, 0.5, 0.5
-# Profundidade mínima de sobreposição: a área de toque ampliada até o mínimo da plataforma (Compose, 48 dp) e a
-# caixa de linha do texto passam até 4 dp por cima do vizinho sem sobreposição visível (sonda Android, 27/11/2026).
-SOBREPOSICAO = 4.0
-LADOS = ("top", "bottom", "left", "right")
-TODOS = ("all", "-")
+DIMENSIONS = ("mode", "system", "screen", "font", "language", "theme")
+COLUMNS = ["mode", "element", "property", "class", "value", "source"]
+ROLES = ("container", "control", "text", "image", "system")
+MINIMUM_TARGET = {"ios": 44.0, "android": 48.0}
+TOL_GEOMETRY, TOL_COLOR, TOL_FONT, SLACK = 1.0, 2.0, 0.5, 0.5
+# Minimum overlap depth: the touch area extended to the platform minimum (Compose, 48 dp) and the text line box
+# go up to 4 dp over the neighbor without visible overlap (Android probe, 2026-11-27).
+OVERLAP = 4.0
+SIDES = ("top", "bottom", "left", "right")
+ALL = ("all", "-")
 
-NOME = r'(?:"[^"]+"|“[^”]+”|`[^`]+`|[^"“`]+?)'
+NAME = r'(?:"[^"]+"|“[^”]+”|`[^`]+`|[^"“`]+?)'
 TOL = r"(?:\s*±\s*(?P<tol>\d+(?:[.,]\d+)?))?"
 NUM = r"\d+(?:[.,]\d+)?"
-VALOR_NUMERO = re.compile(rf"≈?\s*(?P<v>{NUM})\s*(?:pt|dp|px)?{TOL}")
-VALOR_FAIXA = re.compile(rf"≈?\s*(?P<a>{NUM})\s*[–-]\s*(?P<b>{NUM})\s*(?:pt|dp|px)?")
-VALOR_COR = re.compile(rf"(?:rgb|sRGB)?\s*\(\s*(?P<r>\d+)\s*,\s*(?P<g>\d+)\s*,\s*(?P<b>\d+)\s*(?:,\s*[\d.]+\s*)?\){TOL}"
+NUMBER_VALUE = re.compile(rf"≈?\s*(?P<v>{NUM})\s*(?:pt|dp|px)?{TOL}")
+RANGE_VALUE = re.compile(rf"≈?\s*(?P<a>{NUM})\s*[–-]\s*(?P<b>{NUM})\s*(?:pt|dp|px)?")
+COLOR_VALUE = re.compile(rf"(?:rgb|sRGB)?\s*\(\s*(?P<r>\d+)\s*,\s*(?P<g>\d+)\s*,\s*(?P<b>\d+)\s*(?:,\s*[\d.]+\s*)?\){TOL}"
                        rf"|#(?P<hex>[0-9A-Fa-f]{{6}}){TOL.replace('tol', 'tolh')}")
-VALOR_FONTE = re.compile(rf"(?P<v>{NUM})\s*(?:pt|sp|dp)?\s+(?P<weight>[a-z]+)")
-RELACOES = (
-    ("equal", re.compile(rf"equal to (?P<b>{NOME}){TOL}")),
+FONT_VALUE = re.compile(rf"(?P<v>{NUM})\s*(?:pt|sp|dp)?\s+(?P<weight>[a-z]+)")
+RELATIONS = (
+    ("equal", re.compile(rf"equal to (?P<b>{NAME}){TOL}")),
     ("system", re.compile(rf"system margin(?:\s*\+\s*(?P<n>{NUM}))?{TOL}")),
-    ("entre", re.compile(rf"between (?P<a>{NOME}) and (?P<b>{NOME})")),
-    ("alinhado", re.compile(rf"aligned to (?P<b>{NOME}) by (?P<side>left|right|top|bottom){TOL}")),
-    ("centralizado", re.compile(rf"centered in (?P<b>{NOME})(?P<vertical> vertically)?{TOL}")),
-    ("ordem", re.compile(r"(?P<axis>vertical|horizontal) order: (?P<list>.+)")),
+    ("between", re.compile(rf"between (?P<a>{NAME}) and (?P<b>{NAME})")),
+    ("aligned", re.compile(rf"aligned to (?P<b>{NAME}) by (?P<side>left|right|top|bottom){TOL}")),
+    ("centered", re.compile(rf"centered in (?P<b>{NAME})(?P<vertical> vertically)?{TOL}")),
+    ("order", re.compile(r"(?P<axis>vertical|horizontal) order: (?P<list>.+)")),
     ("width", re.compile(rf"fills available width(?: with margin (?P<n>{NUM}))?{TOL}")),
-    ("cabe", re.compile(r"fits without scrolling")),
+    ("fits", re.compile(r"fits without scrolling")),
 )
-# propriedade -> relações aceitas
-PROPRIEDADES = {
+# property -> accepted relations
+PROPERTIES = {
     "width": ("equal", "width"), "height": ("equal",),
-    **{f"{lado} margin": ("equal", "system") for lado in LADOS},
+    **{f"{side} margin": ("equal", "system") for side in SIDES},
     "space to": ("equal",), "color": ("equal",), "text color": ("equal",), "radius": ("equal",),
-    "font": ("equal",), "position": ("entre", "alinhado", "centralizado", "ordem"), "content": ("cabe",),
+    "font": ("equal",), "position": ("between", "aligned", "centered", "order"), "content": ("fits",),
     "minimum target": (),
 }
-# `typography` é a mesma propriedade que `font`: renomeada, a linha escapava da medida .
-APELIDOS = {"typography": "font"}
-LACUNA_VARIANTE = re.compile(r"^- open gap: variant not reproducible: (\w+)", re.M)
-LACUNA = re.compile(r"^- open gap: (.+)$", re.M)
+# `typography` is the same property as `font`: once renamed, the row escaped the measurement.
+ALIASES = {"typography": "font"}
+VARIANT_GAP = re.compile(r"^- open gap: variant not reproducible: (\w+)", re.M)
+GAP = re.compile(r"^- open gap: (.+)$", re.M)
 
 
-class Uso(Exception):
+class Usage(Exception):
     pass
 
 
-def numero(texto: str) -> float:
-    return float(texto.replace(",", "."))
+def number(text: str) -> float:
+    return float(text.replace(",", "."))
 
 
-def nome(texto: str) -> str:
-    return texto.strip().strip('"“”`').strip()
+def name(text: str) -> str:
+    return text.strip().strip('"“”`').strip()
 
 
-def normal(texto: str | None) -> str:
-    """Forma de comparação de nomes e valores: sem acento, sem caixa e com espaços simples (`padrão` = `padrao`)."""
-    decomposto = unicodedata.normalize("NFKD", nome(texto or ""))
-    return " ".join("".join(c for c in decomposto if not unicodedata.combining(c)).casefold().split())
+def normalized(text: str | None) -> str:
+    """Comparison form of names and values: no accents, no case, single spaces (`padrão` = `padrao`)."""
+    decomposed = unicodedata.normalize("NFKD", name(text or ""))
+    return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).casefold().split())
 
 
-def secao(texto: str, titulo: str) -> str:
-    partes = re.split(rf"^## {re.escape(titulo)}\s*$", texto, maxsplit=1, flags=re.M)
-    return partes[1].split("\n## ", 1)[0] if len(partes) == 2 else ""
+def section(text: str, title: str) -> str:
+    parts = re.split(rf"^## {re.escape(title)}\s*$", text, maxsplit=1, flags=re.M)
+    return parts[1].split("\n## ", 1)[0] if len(parts) == 2 else ""
 
 
-def propriedade_base(prop: str) -> tuple[str, str | None]:
-    """`space to "B"` -> (`space to`, `B`); demais -> (prop, None)."""
-    if casou := re.fullmatch(rf"space to (?P<b>{NOME})", prop, re.I):
-        return "space to", nome(casou["b"])
-    return APELIDOS.get(prop.lower(), prop.lower()), None
+def base_property(prop: str) -> tuple[str, str | None]:
+    """`space to "B"` -> (`space to`, `B`); others -> (prop, None)."""
+    if match := re.fullmatch(rf"space to (?P<b>{NAME})", prop, re.I):
+        return "space to", name(match["b"])
+    return ALIASES.get(prop.lower(), prop.lower()), None
 
 
-class Linha:
-    def __init__(self, numero_linha: int, celulas: list[str]):
-        self.n = numero_linha
-        self.vista = celulas[0] if len(celulas) > len(COLUNAS) else None
-        self.modo, self.elemento, self.propriedade, self.classe, self.valor, self.fonte = celulas[-len(COLUNAS):]
-        self.elemento = nome(self.elemento)
-        self.base, self.alvo = propriedade_base(self.propriedade)
+class Row:
+    def __init__(self, row_number: int, cells: list[str]):
+        self.n = row_number
+        self.view = cells[0] if len(cells) > len(COLUMNS) else None
+        self.mode, self.element, self.property_name, self.class_name, self.value, self.font = cells[-len(COLUMNS):]
+        self.element = name(self.element)
+        self.base, self.target = base_property(self.property_name)
 
     def __str__(self) -> str:
-        return f"linha {self.n} ({self.modo} | {self.elemento} | {self.propriedade})"
+        return f"line {self.n} ({self.mode} | {self.element} | {self.property_name})"
 
-    def aplica(self, modo: str | None, vista: str | None = None) -> bool:
-        return (normal(self.modo) in TODOS or normal(self.modo) == normal(modo)) and (
-            self.vista is None or normal(self.vista) in TODOS or normal(self.vista) == normal(vista))
+    def applies(self, mode: str | None, view: str | None = None) -> bool:
+        return (normalized(self.mode) in ALL or normalized(self.mode) == normalized(mode)) and (
+            self.view is None or normalized(self.view) in ALL or normalized(self.view) == normalized(view))
 
-    def medida(self) -> bool:
-        return self.base in PROPRIEDADES
+    def measurement(self) -> bool:
+        return self.base in PROPERTIES
 
 
-def celulas(linha: str) -> list[str]:
+def cells(line: str) -> list[str]:
     return [c.strip().strip("`").strip() if c.strip().startswith("`") and c.strip().endswith("`") else c.strip()
-            for c in linha.strip().strip("|").split("|")]
+            for c in line.strip().strip("|").split("|")]
 
 
-def tabela(contrato: str) -> list[Linha]:
-    """Linhas da tabela `Appearance` com a coluna `class`; levanta `Uso` sem ela."""
-    contexto = secao(contrato, "Context")
-    linhas = contexto.splitlines()
-    for i, linha in enumerate(linhas):
-        cabecalho = [c.lower() for c in celulas(linha)]
-        if linha.strip().startswith("|") and cabecalho in (COLUNAS, ["view", *COLUNAS]):
-            achadas: list[Linha] = []
-            for j, outra in enumerate(linhas[i + 1:], start=i + 2):
-                if not outra.strip().startswith("|"):
+def table(contract: str) -> list[Row]:
+    """Rows of the `Appearance` table with the `class` column; raises `Usage` without it."""
+    context = section(contract, "Context")
+    lines = context.splitlines()
+    for i, line in enumerate(lines):
+        header = [c.lower() for c in cells(line)]
+        if line.strip().startswith("|") and header in (COLUMNS, ["view", *COLUMNS]):
+            matches: list[Row] = []
+            for j, other_one in enumerate(lines[i + 1:], start=i + 2):
+                if not other_one.strip().startswith("|"):
                     break
-                partes = celulas(outra)
-                if all(set(p) <= set("-: ") for p in partes):
+                parts = cells(other_one)
+                if all(set(p) <= set("-: ") for p in parts):
                     continue
-                if len(partes) != len(cabecalho):
-                    raise Uso(f"tabela Appearance: linha {j} com {len(partes)} colunas, esperado {len(cabecalho)}")
-                achadas.append(Linha(j, partes))
-            return achadas
-    raise Uso("contrato sem a tabela Appearance com a coluna class (| " + " | ".join(COLUNAS) + " |)")
+                if len(parts) != len(header):
+                    raise Usage(f"Appearance table: row {j} with {len(parts)} columns, expected {len(header)}")
+                matches.append(Row(j, parts))
+            return matches
+    raise Usage("contract without the Appearance table with the class column (| " + " | ".join(COLUMNS) + " |)")
 
 
-def variantes(contrato: str) -> dict[str, list[str]] | None:
-    """`- variants: mode: a, b; language: pt, es` -> {dimensão: valores}; `-` -> {}; ausente -> None."""
-    casou = re.search(r"^- variants:\s*(.+?)\s*$", secao(contrato, "Context"), re.M)
-    if casou is None:
+def variants(contract: str) -> dict[str, list[str]] | None:
+    """`- variants: mode: a, b; language: pt, es` -> {dimension: values}; `-` -> {}; missing -> None."""
+    match = re.search(r"^- variants:\s*(.+?)\s*$", section(contract, "Context"), re.M)
+    if match is None:
         return None
-    if casou[1] == "-":
+    if match[1] == "-":
         return {}
-    declaradas: dict[str, list[str]] = {}
-    for parte in casou[1].split(";"):
-        dimensao, _, valores = parte.partition(":")
-        declaradas[dimensao.strip().lower()] = [v.strip() for v in valores.split(",") if v.strip()]
-    return declaradas
+    declared_items: dict[str, list[str]] = {}
+    for part in match[1].split(";"):
+        dimension, _, values = part.partition(":")
+        declared_items[dimension.strip().lower()] = [v.strip() for v in values.split(",") if v.strip()]
+    return declared_items
 
 
-def relacao(texto: str) -> tuple[str, re.Match[str]] | None:
-    for tipo, padrao in RELACOES:
-        if casou := padrao.fullmatch(texto.strip()):
-            return tipo, casou
+def relation(text: str) -> tuple[str, re.Match[str]] | None:
+    for kind, default in RELATIONS:
+        if match := default.fullmatch(text.strip()):
+            return kind, match
     return None
 
 
-def valor_fixo(linha: Linha):
-    """Valor esperado de `fixed`: ("num", alvo, tol) | ("faixa", a, b) | ("cor", rgb, tol) | ("fonte", tam, peso)."""
-    texto = linha.valor.strip()
-    if linha.base in ("color", "text color"):
-        if casou := VALOR_COR.fullmatch(texto):
-            if casou["hex"]:
-                rgb = [int(casou["hex"][i:i + 2], 16) for i in (0, 2, 4)]
-                return "color", rgb, numero(casou["tolh"]) if casou["tolh"] else TOL_COR
-            return "color", [int(casou[c]) for c in "rgb"], numero(casou["tol"]) if casou["tol"] else TOL_COR
+def fixed_value(line: Row):
+    """Expected value of `fixed`: ("num", target, tol) | ("range", a, b) | ("color", rgb, tol) | ("font", size, weight)."""
+    text = line.value.strip()
+    if line.base in ("color", "text color"):
+        if match := COLOR_VALUE.fullmatch(text):
+            if match["hex"]:
+                rgb = [int(match["hex"][i:i + 2], 16) for i in (0, 2, 4)]
+                return "color", rgb, number(match["tolh"]) if match["tolh"] else TOL_COLOR
+            return "color", [int(match[c]) for c in "rgb"], number(match["tol"]) if match["tol"] else TOL_COLOR
         return None
-    if linha.base == "font":
-        if casou := VALOR_FONTE.fullmatch(texto):
-            return "font", numero(casou["v"]), casou["weight"]
+    if line.base == "font":
+        if match := FONT_VALUE.fullmatch(text):
+            return "font", number(match["v"]), match["weight"]
         return None
-    if linha.base in ("position", "content"):
+    if line.base in ("position", "content"):
         return None
-    if linha.base == "minimum target":
-        casou = VALOR_NUMERO.fullmatch(texto)
-        return ("num", numero(casou["v"]), 0.0) if casou and not casou["tol"] else None
-    if casou := VALOR_FAIXA.fullmatch(texto):
-        return "faixa", numero(casou["a"]), numero(casou["b"])
-    if casou := VALOR_NUMERO.fullmatch(texto):
-        return "num", numero(casou["v"]), numero(casou["tol"]) if casou["tol"] else TOL_GEOMETRIA
+    if line.base == "minimum target":
+        match = NUMBER_VALUE.fullmatch(text)
+        return ("num", number(match["v"]), 0.0) if match and not match["tol"] else None
+    if match := RANGE_VALUE.fullmatch(text):
+        return "range", number(match["a"]), number(match["b"])
+    if match := NUMBER_VALUE.fullmatch(text):
+        return "num", number(match["v"]), number(match["tol"]) if match["tol"] else TOL_GEOMETRY
     return None
 
 
-def conferir_contrato(contrato: str, plataforma: str | None = None,
-                      plataformas: Path = PLATAFORMAS) -> tuple[list[str], list[str]]:
-    """(problemas, linhas julgadas pela captura)."""
-    problemas: list[str] = []
-    captura: list[str] = []
-    lacunas = "\n".join(LACUNA.findall(secao(contrato, "Decisions and gaps")))
-    linhas = tabela(contrato)
-    if not linhas:
-        problemas.append("tabela Appearance sem linhas")
-    for linha in linhas:
-        if linha.classe not in CLASSES:
-            problemas.append(f"{linha}: classe {linha.classe!r}, esperado fixo, relativo ou livre")
+def check_contract(contract: str, platform: str | None = None,
+                      platforms: Path = PLATFORMS) -> tuple[list[str], list[str]]:
+    """(problems, rows judged from the capture)."""
+    problems: list[str] = []
+    capture: list[str] = []
+    gaps = "\n".join(GAP.findall(section(contract, "Decisions and gaps")))
+    lines = table(contract)
+    if not lines:
+        problems.append("Appearance table without rows")
+    for line in lines:
+        if line.class_name not in CLASSES:
+            problems.append(f"{line}: class {line.class_name!r}, expected fixed, relative or free")
             continue
-        if linha.valor.strip().lower() == "no source":
-            if linha.elemento not in lacunas and linha.propriedade not in lacunas:
-                problemas.append(f"{linha}: valor sem fonte sem `open gap` que cite o elemento ou a propriedade")
+        if line.value.strip().lower() == "no source":
+            if line.element not in gaps and line.property_name not in gaps:
+                problems.append(f"{line}: no source value without an `open gap` that cites the element or the property")
             continue
-        if linha.classe == "free":
-            if linha.valor.strip() != "-":
-                problemas.append(f"{linha}: livre com valor {linha.valor!r}, esperado -")
+        if line.class_name == "free":
+            if line.value.strip() != "-":
+                problems.append(f"{line}: free with value {line.value!r}, expected -")
             continue
-        if not linha.medida():
-            if linha.classe == "relative":
-                problemas.append(f"{linha}: relativo em propriedade fora da lista medida "
-                                 f"({', '.join(PROPRIEDADES)}, space to <B>)")
+        if not line.measurement():
+            if line.class_name == "relative":
+                problems.append(f"{line}: relative on a property outside the measured list "
+                                 f"({', '.join(PROPERTIES)}, space to <B>)")
             else:
-                captura.append(f"pela captura: {linha}")
+                capture.append(f"from the capture: {line}")
             continue
-        if linha.classe == "fixed":
-            if valor_fixo(linha) is None:
-                problemas.append(f"{linha}: valor fixo ilegível {linha.valor!r}")
+        if line.class_name == "fixed":
+            if fixed_value(line) is None:
+                problems.append(f"{line}: unreadable fixed value {line.value!r}")
             continue
-        achada = relacao(linha.valor)
-        if achada is None:
-            problemas.append(f"{linha}: relativo sem relação da lista fechada: {linha.valor!r}")
-        elif achada[0] not in PROPRIEDADES[linha.base]:
-            problemas.append(f"{linha}: relação {achada[0]!r} não vale para {linha.base!r}")
-    declaradas = variantes(contrato)
-    if declaradas is None:
-        problemas.append("## Context sem a linha `- variants:` (use `- variants: -` sem variante)")
-        declaradas = {}
-    for dimensao, valores in declaradas.items():
-        if dimensao not in DIMENSOES:
-            problemas.append(f"variants: dimensão {dimensao!r} fora da lista ({', '.join(DIMENSOES)})")
-        elif not valores:
-            problemas.append(f"variants: {dimensao} sem valor")
-    modos = sorted({l.modo for l in linhas if l.modo.lower() not in TODOS})
-    if fora := [m for m in modos if m not in declaradas.get("mode", [])]:
-        problemas.append(f"variants: modo da tabela fora de `- variants: mode: ...`: {', '.join(fora)}")
-    if plataforma:
-        reproduz = reproduziveis(plataforma, plataformas)
-        com_lacuna = set(LACUNA_VARIANTE.findall(secao(contrato, "Decisions and gaps")))
-        for dimensao in declaradas:
-            if dimensao in DIMENSOES and dimensao not in reproduz and dimensao not in com_lacuna:
-                problemas.append(f"variants: {dimensao} não é reproduzível em {plataforma} e não tem "
-                                 f"`- open gap: variant not reproducible: {dimensao} (decides: human)`")
-    return problemas, captura
+        found = relation(line.value)
+        if found is None:
+            problems.append(f"{line}: relative without a relation from the closed list: {line.value!r}")
+        elif found[0] not in PROPERTIES[line.base]:
+            problems.append(f"{line}: relation {found[0]!r} does not apply to {line.base!r}")
+    declared_items = variants(contract)
+    if declared_items is None:
+        problems.append("## Context without the line `- variants:` (use `- variants: -` without variants)")
+        declared_items = {}
+    for dimension, values in declared_items.items():
+        if dimension not in DIMENSIONS:
+            problems.append(f"variants: dimension {dimension!r} not in the list ({', '.join(DIMENSIONS)})")
+        elif not values:
+            problems.append(f"variants: {dimension} without a value")
+    modes = sorted({l.mode for l in lines if l.mode.lower() not in ALL})
+    if outside := [m for m in modes if m not in declared_items.get("mode", [])]:
+        problems.append(f"variants: table mode missing from `- variants: mode: ...`: {', '.join(outside)}")
+    if platform:
+        reproduces = reproducible(platform, platforms)
+        with_gap = set(VARIANT_GAP.findall(section(contract, "Decisions and gaps")))
+        for dimension in declared_items:
+            if dimension in DIMENSIONS and dimension not in reproduces and dimension not in with_gap:
+                problems.append(f"variants: {dimension} is not reproducible on {platform} and has no "
+                                 f"`- open gap: variant not reproducible: {dimension} (decides: human)`")
+    return problems, capture
 
 
-def reproduziveis(plataforma: str, plataformas: Path = PLATAFORMAS) -> set[str]:
-    if not re.fullmatch(r"[a-z0-9-]+", plataforma):
-        raise Uso(f"plataforma ilegível: {plataforma!r}")
-    arquivo = plataformas / f"{plataforma}.md"
-    if not arquivo.is_file():
-        raise Uso(f"plataforma sem perfil: {arquivo}")
-    casou = re.search(r"^- reproducible variants:\s*(.+?)\s*$", secao(arquivo.read_text(encoding="utf-8"),
+def reproducible(platform: str, platforms: Path = PLATFORMS) -> set[str]:
+    if not re.fullmatch(r"[a-z0-9-]+", platform):
+        raise Usage(f"unreadable platform: {platform!r}")
+    file = platforms / f"{platform}.md"
+    if not file.is_file():
+        raise Usage(f"platform without a profile: {file}")
+    match = re.search(r"^- reproducible variants:\s*(.+?)\s*$", section(file.read_text(encoding="utf-8"),
                                                                          "Visual validation"), re.M)
-    return {d.strip() for d in casou[1].split(";")} if casou else set()
+    return {d.strip() for d in match[1].split(";")} if match else set()
 
 
-# --- medidas -------------------------------------------------------------------------------------------------
+# --- measurements --------------------------------------------------------------------------------------------
 
 
-class Medidas:
-    def __init__(self, caminho: Path):
-        self.caminho = caminho
+class Measurements:
+    def __init__(self, path: Path):
+        self.path = path
         try:
-            dados = json.loads(caminho.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as erro:
-            raise Uso(f"{caminho}: ilegível ({erro})") from erro
-        if not isinstance(dados, dict) or dados.get("format") != FORMATO:
-            raise Uso(f"{caminho}: formato diferente de {FORMATO}")
-        self.dados = dados
-        self.variante: dict[str, str] = {k: str(v) for k, v in (dados.get("variant") or {}).items()}
-        self.plataforma = dados.get("platform")
-        self.vista = None if dados.get("view") is None else str(dados["view"])
-        tela, segura = dados.get("screen") or {}, dados.get("safe_area") or {}
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise Usage(f"{path}: unreadable ({error})") from error
+        if not isinstance(data, dict) or data.get("format") != FORMAT:
+            raise Usage(f"{path}: format other than {FORMAT}")
+        self.data = data
+        self.variant: dict[str, str] = {k: str(v) for k, v in (data.get("variant") or {}).items()}
+        self.platform = data.get("platform")
+        self.view = None if data.get("view") is None else str(data["view"])
+        screen, safe = data.get("screen") or {}, data.get("safe_area") or {}
         try:
-            self.largura, self.altura = float(tela["width"]), float(tela["height"])
-            self.segura = {lado: float(segura.get(lado, 0)) for lado in ("top", "bottom", "left", "right")}
-        except (KeyError, TypeError, ValueError) as erro:
-            raise Uso(f"{caminho}: tela ou area_segura ilegível ({erro})") from erro
-        self.elementos: dict[str, dict] = {}
-        self.indice: dict[str, str] = {}
-        self.grupos: dict[str, list[str]] = {}
-        for chave, elemento in (dados.get("elements") or {}).items():
-            frame = elemento.get("frame") if isinstance(elemento, dict) else None
+            self.width, self.height = float(screen["width"]), float(screen["height"])
+            self.safe = {side: float(safe.get(side, 0)) for side in ("top", "bottom", "left", "right")}
+        except (KeyError, TypeError, ValueError) as error:
+            raise Usage(f"{path}: unreadable screen or safe_area ({error})") from error
+        self.elements: dict[str, dict] = {}
+        self.index: dict[str, str] = {}
+        self.groups: dict[str, list[str]] = {}
+        for key, element in (data.get("elements") or {}).items():
+            frame = element.get("frame") if isinstance(element, dict) else None
             if not (isinstance(frame, list) and len(frame) == 4 and all(isinstance(v, (int, float)) for v in frame)):
-                raise Uso(f"{caminho}: elemento {chave!r} sem frame [x, y, largura, altura]")
-            self.elementos[nome(chave)] = elemento
-            self.indice.setdefault(normal(chave), nome(chave))
-            if isinstance(elemento.get("group"), str) and elemento["group"].strip():
-                self.grupos.setdefault(normal(elemento["group"]), []).append(nome(chave))
+                raise Usage(f"{path}: element {key!r} without frame [x, y, width, height]")
+            self.elements[name(key)] = element
+            self.index.setdefault(normalized(key), name(key))
+            if isinstance(element.get("group"), str) and element["group"].strip():
+                self.groups.setdefault(normalized(element["group"]), []).append(name(key))
 
     def __str__(self) -> str:
-        return self.caminho.name
+        return self.path.name
 
-    def achar(self, chave: str | None) -> str | None:
-        """A chave do elemento com esse nome, comparado sem acento nem caixa, ou None."""
-        return chave if chave in self.elementos else self.indice.get(normal(chave))
+    def find(self, key: str | None) -> str | None:
+        """The key of the element with this name, compared ignoring accents and case, or None."""
+        return key if key in self.elements else self.index.get(normalized(key))
 
-    def membros(self, chave: str) -> list[str]:
-        """O elemento com esse nome ou, sem ele, os elementos do `group` com esse nome."""
-        achada = self.achar(chave)
-        return [achada] if achada else list(self.grupos.get(normal(chave), []))
+    def members(self, key: str) -> list[str]:
+        """The element with this name or, without it, the elements of the `group` with this name."""
+        found = self.find(key)
+        return [found] if found else list(self.groups.get(normalized(key), []))
 
-    def frame(self, chave: str) -> tuple[float, float, float, float] | None:
-        """(esquerda, topo, direita, base)."""
-        chave = self.achar(chave)
-        if chave is None:
+    def frame(self, key: str) -> tuple[float, float, float, float] | None:
+        """(left, top, right, bottom)."""
+        key = self.find(key)
+        if key is None:
             return None
-        x, y, w, h = self.elementos[chave]["frame"]
+        x, y, w, h = self.elements[key]["frame"]
         return x, y, x + w, y + h
 
-    def pai(self, chave: str) -> tuple[float, float, float, float]:
-        pai = self.elementos.get(self.achar(chave) or "", {}).get("parent")
-        return self.frame(nome(pai)) if pai and nome(pai) in self.elementos else (0, 0, self.largura, self.altura)
+    def parent(self, key: str) -> tuple[float, float, float, float]:
+        parent = self.elements.get(self.find(key) or "", {}).get("parent")
+        return self.frame(name(parent)) if parent and name(parent) in self.elements else (0, 0, self.width, self.height)
 
-    def inset_do_sistema(self, chave: str, lado: str) -> float:
-        """Inset da área segura no pai do elemento, no lado pedido: o `safe_area` que o pai declara (o que o
-        sistema informa à view, como `safeAreaInsets`) ou, sem ele, a parte do pai fora da área segura da tela."""
-        pai = self.achar(self.elementos.get(self.achar(chave) or "", {}).get("parent")) or ""
-        declarada = self.elementos.get(pai, {}).get("safe_area")
-        if isinstance(declarada, dict) and isinstance(declarada.get(lado), (int, float)):
-            return float(declarada[lado])
-        e, t, d, b = self.pai(chave)
-        s = self.segura
-        return max(0.0, {"top": s["top"] - t, "bottom": b - (self.altura - s["bottom"]),
-                         "left": s["left"] - e, "right": d - (self.largura - s["right"])}[lado])
+    def system_inset(self, key: str, side: str) -> float:
+        """Safe area inset in the element's parent, on the given side: the `safe_area` the parent declares (what the
+        system reports to the view, like `safeAreaInsets`) or, without it, the parent's part outside the screen's safe area."""
+        parent = self.find(self.elements.get(self.find(key) or "", {}).get("parent")) or ""
+        declared_item = self.elements.get(parent, {}).get("safe_area")
+        if isinstance(declared_item, dict) and isinstance(declared_item.get(side), (int, float)):
+            return float(declared_item[side])
+        e, t, d, b = self.parent(key)
+        s = self.safe
+        return max(0.0, {"top": s["top"] - t, "bottom": b - (self.height - s["bottom"]),
+                         "left": s["left"] - e, "right": d - (self.width - s["right"])}[side])
 
-    def ancestrais(self, chave: str) -> set[str]:
-        vistos: set[str] = set()
-        while (pai := self.elementos.get(chave, {}).get("parent")) and nome(pai) not in vistos:
-            chave = nome(pai)
-            vistos.add(chave)
-        return vistos
+    def ancestors(self, key: str) -> set[str]:
+        seen: set[str] = set()
+        while (parent := self.elements.get(key, {}).get("parent")) and name(parent) not in seen:
+            key = name(parent)
+            seen.add(key)
+        return seen
 
 
-def margem(m: Medidas, chave: str, lado: str) -> float | None:
-    f = m.frame(chave)
+def margin(m: Measurements, key: str, side: str) -> float | None:
+    f = m.frame(key)
     if f is None:
         return None
-    e, t, d, b = m.pai(chave)
-    return {"top": f[1] - t, "bottom": b - f[3], "left": f[0] - e, "right": d - f[2]}[lado]
+    e, t, d, b = m.parent(key)
+    return {"top": f[1] - t, "bottom": b - f[3], "left": f[0] - e, "right": d - f[2]}[side]
 
 
-def espaco(m: Medidas, a: str, b: str) -> float | None:
-    """Distância de A até B no eixo em que um está depois do outro: com as projeções sobrepostas num só eixo, a
-    distância é a do outro eixo; senão, o eixo de maior distância entre os centros. Um botão de 44 pt acima de um
-    campo da largura da tela tinha o eixo horizontal pelos centros e dava -44."""
+def space(m: Measurements, a: str, b: str) -> float | None:
+    """Distance from A to B on the axis where one comes after the other: with the projections overlapping on a single
+    axis, the distance is on the other one; otherwise, the axis with the larger distance between centers. A 44 pt button
+    above a screen-wide field used to get the horizontal axis from the centers and yield -44."""
     fa, fb = m.frame(a), m.frame(b)
     if fa is None or fb is None:
         return None
     dx = (fb[0] + fb[2]) / 2 - (fa[0] + fa[2]) / 2
     dy = (fb[1] + fb[3]) / 2 - (fa[1] + fa[3]) / 2
-    sobre_x = min(fa[2], fb[2]) > max(fa[0], fb[0])
-    sobre_y = min(fa[3], fb[3]) > max(fa[1], fb[1])
-    if sobre_x if sobre_x != sobre_y else abs(dy) >= abs(dx):
+    over_x = min(fa[2], fb[2]) > max(fa[0], fb[0])
+    over_y = min(fa[3], fb[3]) > max(fa[1], fb[1])
+    if over_x if over_x != over_y else abs(dy) >= abs(dx):
         return fb[1] - fa[3] if dy >= 0 else fa[1] - fb[3]
     return fb[0] - fa[2] if dx >= 0 else fa[0] - fb[2]
 
 
-def medir(m: Medidas, chave: str, base: str, alvo: str | None):
-    """A medida da propriedade no elemento, ou None."""
-    f, chave = m.frame(chave), m.achar(chave)
+def measure(m: Measurements, key: str, base: str, target: str | None):
+    """The property's measurement on the element, or None."""
+    f, key = m.frame(key), m.find(key)
     if f is None:
         return None
-    elemento = m.elementos[chave]
+    element = m.elements[key]
     if base == "width":
         return f[2] - f[0]
     if base == "height":
         return f[3] - f[1]
     if base.endswith(" margin"):
-        return margem(m, chave, base.split(" ", 1)[0])
+        return margin(m, key, base.split(" ", 1)[0])
     if base == "space to":
-        return espaco(m, chave, alvo) if alvo else None
-    campo = {"color": "color", "text color": "text_color", "radius": "radius", "font": "font"}.get(base)
-    return elemento.get(campo) if campo else None
+        return space(m, key, target) if target else None
+    field = {"color": "color", "text color": "text_color", "radius": "radius", "font": "font"}.get(base)
+    return element.get(field) if field else None
 
 
 def fmt(v) -> str:
@@ -421,235 +421,235 @@ def fmt(v) -> str:
     return str(v)
 
 
-def comparar(medido, esperado, tol: float, base: str) -> bool:
+def compare(measured, expected, tol: float, base: str) -> bool:
     if base in ("color", "text color"):
-        return (isinstance(medido, list) and len(medido) >= 3
-                and all(abs(float(a) - float(b)) <= tol for a, b in zip(medido[:3], esperado)))
+        return (isinstance(measured, list) and len(measured) >= 3
+                and all(abs(float(a) - float(b)) <= tol for a, b in zip(measured[:3], expected)))
     if base == "font":
-        return (isinstance(medido, dict) and abs(float(medido.get("size", -99)) - esperado[0]) <= TOL_FONTE
-                and str(medido.get("weight", "")).lower() == esperado[1])
-    return isinstance(medido, (int, float)) and abs(float(medido) - float(esperado)) <= tol + 1e-9
+        return (isinstance(measured, dict) and abs(float(measured.get("size", -99)) - expected[0]) <= TOL_FONT
+                and str(measured.get("weight", "")).lower() == expected[1])
+    return isinstance(measured, (int, float)) and abs(float(measured) - float(expected)) <= tol + 1e-9
 
 
-def avaliar_linha(m: Medidas, linha: Linha) -> str | None:
-    """`None` quando a linha passa; senão o problema."""
-    base = linha.base
-    if linha.classe == "fixed":
-        esperado = valor_fixo(linha)
-        medido = medir(m, linha.elemento, base, linha.alvo)
-        if medido is None:
-            return f"{m}: {linha}: sem medida"
-        tipo = esperado[0]
-        if tipo == "faixa":
-            ok = isinstance(medido, (int, float)) and esperado[1] - FOLGA <= medido <= esperado[2] + FOLGA
-            alvo_txt = f"{fmt(esperado[1])}–{fmt(esperado[2])}"
-        elif tipo == "font":
-            ok = comparar(medido, esperado[1:], 0, base)
-            alvo_txt = f"{fmt(esperado[1])} {esperado[2]}"
+def evaluate_row(m: Measurements, line: Row) -> str | None:
+    """`None` when the row passes; otherwise the problem."""
+    base = line.base
+    if line.class_name == "fixed":
+        expected = fixed_value(line)
+        measured = measure(m, line.element, base, line.target)
+        if measured is None:
+            return f"{m}: {line}: not measured"
+        kind = expected[0]
+        if kind == "range":
+            ok = isinstance(measured, (int, float)) and expected[1] - SLACK <= measured <= expected[2] + SLACK
+            target_text = f"{fmt(expected[1])}–{fmt(expected[2])}"
+        elif kind == "font":
+            ok = compare(measured, expected[1:], 0, base)
+            target_text = f"{fmt(expected[1])} {expected[2]}"
         else:
-            ok = comparar(medido, esperado[1], esperado[2], base)
-            alvo_txt = f"{fmt(esperado[1])} ±{fmt(esperado[2])}"
-        return None if ok else f"{m}: {linha}: medido {fmt(medido)}, esperado {alvo_txt}"
-    tipo, casou = relacao(linha.valor)
-    tol = numero(casou["tol"]) if "tol" in casou.re.groupindex and casou["tol"] else (
-        TOL_COR if base in ("color", "text color") else TOL_GEOMETRIA)
-    if tipo == "equal":
-        outro = nome(casou["b"])
-        medido, referencia = medir(m, linha.elemento, base, linha.alvo), medir(m, outro, base, linha.alvo)
-        if medido is None or referencia is None:
-            return f"{m}: {linha}: sem medida ({linha.elemento if medido is None else outro})"
-        return None if comparar(medido, referencia if base != "font" else
-                                (float(referencia.get("size", -99)), str(referencia.get("weight", "")).lower()),
+            ok = compare(measured, expected[1], expected[2], base)
+            target_text = f"{fmt(expected[1])} ±{fmt(expected[2])}"
+        return None if ok else f"{m}: {line}: measured {fmt(measured)}, expected {target_text}"
+    kind, match = relation(line.value)
+    tol = number(match["tol"]) if "tol" in match.re.groupindex and match["tol"] else (
+        TOL_COLOR if base in ("color", "text color") else TOL_GEOMETRY)
+    if kind == "equal":
+        other = name(match["b"])
+        measured, reference = measure(m, line.element, base, line.target), measure(m, other, base, line.target)
+        if measured is None or reference is None:
+            return f"{m}: {line}: not measured ({line.element if measured is None else other})"
+        return None if compare(measured, reference if base != "font" else
+                                (float(reference.get("size", -99)), str(reference.get("weight", "")).lower()),
                                 tol, base) else \
-            f"{m}: {linha}: medido {fmt(medido)}, esperado equal to {outro} ({fmt(referencia)}) ±{fmt(tol)}"
-    if tipo == "system":
-        lado = base.split(" ", 1)[0]
-        medido = margem(m, linha.elemento, lado)
-        if medido is None:
-            return f"{m}: {linha}: sem medida"
-        esperado = m.inset_do_sistema(linha.elemento, lado) + (numero(casou["n"]) if casou["n"] else 0.0)
-        return None if abs(medido - esperado) <= tol else \
-            f"{m}: {linha}: medido {fmt(medido)}, esperado system margin " \
-            f"({fmt(m.inset_do_sistema(linha.elemento, lado))}) + {casou['n'] or 0} = {fmt(esperado)} ±{fmt(tol)}"
-    if tipo == "width":
-        e, d = margem(m, linha.elemento, "left"), margem(m, linha.elemento, "right")
+            f"{m}: {line}: measured {fmt(measured)}, expected equal to {other} ({fmt(reference)}) ±{fmt(tol)}"
+    if kind == "system":
+        side = base.split(" ", 1)[0]
+        measured = margin(m, line.element, side)
+        if measured is None:
+            return f"{m}: {line}: not measured"
+        expected = m.system_inset(line.element, side) + (number(match["n"]) if match["n"] else 0.0)
+        return None if abs(measured - expected) <= tol else \
+            f"{m}: {line}: measured {fmt(measured)}, expected system margin " \
+            f"({fmt(m.system_inset(line.element, side))}) + {match['n'] or 0} = {fmt(expected)} ±{fmt(tol)}"
+    if kind == "width":
+        e, d = margin(m, line.element, "left"), margin(m, line.element, "right")
         if e is None:
-            return f"{m}: {linha}: sem medida"
-        if abs(e - d) > tol or (casou["n"] and abs(e - numero(casou["n"])) > tol):
-            return f"{m}: {linha}: margens esquerda {fmt(e)} e direita {fmt(d)}, esperado iguais" + \
-                (f" a {casou['n']}" if casou["n"] else "") + f" ±{fmt(tol)}"
+            return f"{m}: {line}: not measured"
+        if abs(e - d) > tol or (match["n"] and abs(e - number(match["n"])) > tol):
+            return f"{m}: {line}: left margin {fmt(e)} and right margin {fmt(d)}, expected equal" + \
+                (f" a {match['n']}" if match["n"] else "") + f" ±{fmt(tol)}"
         return None
-    if tipo == "cabe":
-        f, conteudo = m.frame(linha.elemento), m.elementos.get(linha.elemento, {}).get("content")
-        if f is None or not (isinstance(conteudo, list) and len(conteudo) == 2):
-            return f"{m}: {linha}: sem medida (conteudo)"
-        if conteudo[1] > f[3] - f[1] + FOLGA or conteudo[0] > f[2] - f[0] + FOLGA:
-            return f"{m}: {linha}: conteúdo {fmt(float(conteudo[0]))}×{fmt(float(conteudo[1]))} não cabe em " \
+    if kind == "fits":
+        f, content = m.frame(line.element), m.elements.get(line.element, {}).get("content")
+        if f is None or not (isinstance(content, list) and len(content) == 2):
+            return f"{m}: {line}: not measured (content)"
+        if content[1] > f[3] - f[1] + SLACK or content[0] > f[2] - f[0] + SLACK:
+            return f"{m}: {line}: content {fmt(float(content[0]))}×{fmt(float(content[1]))} does not fit in " \
                    f"{fmt(f[2] - f[0])}×{fmt(f[3] - f[1])}"
         return None
-    if tipo == "ordem":
-        nomes = [nome(n) for n in re.split(r",\s*", casou["list"])]
-        frames = [m.frame(n) for n in nomes]
+    if kind == "order":
+        names = [name(n) for n in re.split(r",\s*", match["list"])]
+        frames = [m.frame(n) for n in names]
         if None in frames:
-            return f"{m}: {linha}: sem medida ({', '.join(n for n, f in zip(nomes, frames) if f is None)})"
-        i = 1 if casou["axis"] == "vertical" else 0
-        centros = [(f[i] + f[i + 2]) / 2 for f in frames]
-        return None if all(a < b for a, b in zip(centros, centros[1:])) else \
-            f"{m}: {linha}: ordem {casou['axis']} medida {', '.join(n for _, n in sorted(zip(centros, nomes)))}"
-    f = m.frame(linha.elemento)
+            return f"{m}: {line}: not measured ({', '.join(n for n, f in zip(names, frames) if f is None)})"
+        i = 1 if match["axis"] == "vertical" else 0
+        centers = [(f[i] + f[i + 2]) / 2 for f in frames]
+        return None if all(a < b for a, b in zip(centers, centers[1:])) else \
+            f"{m}: {line}: measured {match['axis']} order {', '.join(n for _, n in sorted(zip(centers, names)))}"
+    f = m.frame(line.element)
     if f is None:
-        return f"{m}: {linha}: sem medida"
-    if tipo == "entre":
-        a, b = nome(casou["a"]), nome(casou["b"])
+        return f"{m}: {line}: not measured"
+    if kind == "between":
+        a, b = name(match["a"]), name(match["b"])
         fa, fb = m.frame(a), m.frame(b)
         if fa is None or fb is None:
-            return f"{m}: {linha}: sem medida ({a if fa is None else b})"
+            return f"{m}: {line}: not measured ({a if fa is None else b})"
         vertical = abs((fb[1] + fb[3]) - (fa[1] + fa[3])) >= abs((fb[0] + fb[2]) - (fa[0] + fa[2]))
         i = 1 if vertical else 0
-        menor, maior = (fa, fb) if fa[i] <= fb[i] else (fb, fa)
-        ok = menor[i + 2] - FOLGA <= f[i] and f[i + 2] <= maior[i] + FOLGA
-        return None if ok else f"{m}: {linha}: fora do intervalo entre {a} e {b}"
-    outro = nome(casou["b"])
-    g = m.frame(outro)
+        smaller, larger = (fa, fb) if fa[i] <= fb[i] else (fb, fa)
+        ok = smaller[i + 2] - SLACK <= f[i] and f[i + 2] <= larger[i] + SLACK
+        return None if ok else f"{m}: {line}: outside the span between {a} and {b}"
+    other = name(match["b"])
+    g = m.frame(other)
     if g is None:
-        return f"{m}: {linha}: sem medida ({outro})"
-    if tipo == "alinhado":
-        i = {"left": 0, "top": 1, "right": 2, "bottom": 3}[casou["side"]]
+        return f"{m}: {line}: not measured ({other})"
+    if kind == "aligned":
+        i = {"left": 0, "top": 1, "right": 2, "bottom": 3}[match["side"]]
         return None if abs(f[i] - g[i]) <= tol else \
-            f"{m}: {linha}: borda {casou['side']} {fmt(float(f[i]))}, {outro} {fmt(float(g[i]))} ±{fmt(tol)}"
-    i = 1 if casou["vertical"] else 0
+            f"{m}: {line}: {match['side']} edge {fmt(float(f[i]))}, {other} {fmt(float(g[i]))} ±{fmt(tol)}"
+    i = 1 if match["vertical"] else 0
     c1, c2 = (f[i] + f[i + 2]) / 2, (g[i] + g[i + 2]) / 2
-    return None if abs(c1 - c2) <= tol else f"{m}: {linha}: centro {fmt(c1)}, {outro} {fmt(c2)} ±{fmt(tol)}"
+    return None if abs(c1 - c2) <= tol else f"{m}: {line}: center {fmt(c1)}, {other} {fmt(c2)} ±{fmt(tol)}"
 
 
-def alvo_minimo(m: Medidas, chave: str, declarados: dict[str, float], padrao: float | None) -> float | None:
-    """O `minimum target` que o contrato declara no container mais próximo do elemento, ou o da plataforma."""
-    vistos: set[str] = set()
-    while chave and chave not in vistos:
-        if chave in declarados:
-            return declarados[chave]
-        vistos.add(chave)
-        chave = nome(m.elementos.get(chave, {}).get("parent") or "")
-    return padrao
+def minimum_target(m: Measurements, key: str, declared: dict[str, float], default: float | None) -> float | None:
+    """The `minimum target` the contract declares on the element's nearest container, or the platform's."""
+    seen: set[str] = set()
+    while key and key not in seen:
+        if key in declared:
+            return declared[key]
+        seen.add(key)
+        key = name(m.elements.get(key, {}).get("parent") or "")
+    return default
 
 
-def integridade(m: Medidas, declarados: dict[str, float] | None = None,
-                escopo: set[str] | None = None) -> list[str]:
-    """Checagens de integridade dos elementos do `scope` e dos seus descendentes (None: a tela inteira);
-    sobreposição conta quando um dos dois está no escopo."""
-    problemas: list[str] = []
-    s = m.segura
-    seguro = (s["left"], s["top"], m.largura - s["right"], m.altura - s["bottom"])
-    minimo = ALVO_MINIMO.get(m.plataforma or "")
-    if minimo is None:
-        problemas.append(f"{m}: plataforma {m.plataforma!r}, esperado ios ou android")
-    julgados = [k for k, e in m.elementos.items() if e.get("role") not in ("container", "system")]
-    no_escopo = {k for k in julgados if escopo is None or k in escopo or m.ancestrais(k) & escopo}
-    for chave, elemento in m.elementos.items():
-        if elemento.get("role") not in PAPEIS:
-            problemas.append(f"{m}: {chave}: papel {elemento.get('role')!r}, esperado {', '.join(PAPEIS)}")
-    for chave in (k for k in julgados if k in no_escopo):
-        elemento, f = m.elementos[chave], m.frame(chave)
-        if elemento.get("role") == "text" and "truncated" not in elemento:
-            problemas.append(f"{m}: integridade: {chave}: texto sem a medida truncado")
-        if elemento.get("truncated"):
-            problemas.append(f"{m}: integridade: {chave}: texto truncado")
-        if (f[0] < seguro[0] - FOLGA or f[1] < seguro[1] - FOLGA or f[2] > seguro[2] + FOLGA
-                or f[3] > seguro[3] + FOLGA):
-            problemas.append(f"{m}: integridade: {chave}: fora da área segura")
-        alvo = alvo_minimo(m, chave, declarados or {}, minimo)
-        if elemento.get("role") == "control" and alvo and min(f[2] - f[0], f[3] - f[1]) < alvo - FOLGA:
-            problemas.append(f"{m}: integridade: {chave}: alvo de toque {fmt(f[2] - f[0])}×{fmt(f[3] - f[1])}, "
-                             f"mínimo {fmt(alvo)}")
-    for i, a in enumerate(julgados):
-        for b in julgados[i + 1:]:
-            if a not in no_escopo and b not in no_escopo or a in m.ancestrais(b) or b in m.ancestrais(a):
+def integrity(m: Measurements, declared: dict[str, float] | None = None,
+                scope: set[str] | None = None) -> list[str]:
+    """Integrity checks of the elements in `scope` and their descendants (None: the whole screen); an overlap
+    counts when one of the two is in scope."""
+    problems: list[str] = []
+    s = m.safe
+    safe_side = (s["left"], s["top"], m.width - s["right"], m.height - s["bottom"])
+    minimum = MINIMUM_TARGET.get(m.platform or "")
+    if minimum is None:
+        problems.append(f"{m}: platform {m.platform!r}, expected ios or android")
+    judged = [k for k, e in m.elements.items() if e.get("role") not in ("container", "system")]
+    in_scope = {k for k in judged if scope is None or k in scope or m.ancestors(k) & scope}
+    for key, element in m.elements.items():
+        if element.get("role") not in ROLES:
+            problems.append(f"{m}: {key}: role {element.get('role')!r}, expected {', '.join(ROLES)}")
+    for key in (k for k in judged if k in in_scope):
+        element, f = m.elements[key], m.frame(key)
+        if element.get("role") == "text" and "truncated" not in element:
+            problems.append(f"{m}: integrity: {key}: text without the truncated measurement")
+        if element.get("truncated"):
+            problems.append(f"{m}: integrity: {key}: truncated text")
+        if (f[0] < safe_side[0] - SLACK or f[1] < safe_side[1] - SLACK or f[2] > safe_side[2] + SLACK
+                or f[3] > safe_side[3] + SLACK):
+            problems.append(f"{m}: integrity: {key}: outside the safe area")
+        target = minimum_target(m, key, declared or {}, minimum)
+        if element.get("role") == "control" and target and min(f[2] - f[0], f[3] - f[1]) < target - SLACK:
+            problems.append(f"{m}: integrity: {key}: touch target {fmt(f[2] - f[0])}×{fmt(f[3] - f[1])}, "
+                             f"minimum {fmt(target)}")
+    for i, a in enumerate(judged):
+        for b in judged[i + 1:]:
+            if a not in in_scope and b not in in_scope or a in m.ancestors(b) or b in m.ancestors(a):
                 continue
             fa, fb = m.frame(a), m.frame(b)
-            if min(min(fa[2], fb[2]) - max(fa[0], fb[0]), min(fa[3], fb[3]) - max(fa[1], fb[1])) > SOBREPOSICAO:
-                problemas.append(f"{m}: integridade: {a} sobreposto a {b}")
-    return problemas
+            if min(min(fa[2], fb[2]) - max(fa[0], fb[0]), min(fa[3], fb[3]) - max(fa[1], fb[1])) > OVERLAP:
+                problems.append(f"{m}: integrity: {a} overlaps {b}")
+    return problems
 
 
-def avaliar(contrato: str, arquivos: list[Path], commit: str | None = None) -> list[str]:
-    """Problemas das medidas contra o contrato; lista vazia quando aprovado."""
-    linhas = tabela(contrato)
-    declaradas = variantes(contrato) or {}
-    if not arquivos:
-        return ["nenhum arquivo de medidas"]
-    medidas = [Medidas(a) for a in arquivos]
-    vistas = sorted({l.vista for l in linhas if l.vista and l.vista.lower() not in TODOS})
-    alvos = [(l, v[1]) for l in linhas if l.base == "minimum target" and l.classe == "fixed" and (v := valor_fixo(l))]
-    problemas: list[str] = []
-    for m in medidas:
-        if vistas and m.vista is None:
-            problemas.append(f"{m}: sem `view`, a tabela declara {', '.join(vistas)}")
-        elif vistas and m.vista not in vistas:
-            problemas.append(f"{m}: vista {m.vista!r} fora da coluna vista da tabela ({', '.join(vistas)})")
-        if commit and m.dados.get("commit") != commit:
-            problemas.append(f"{m}: commit {m.dados.get('commit')!r}, esperado {commit}")
-        for dimensao, valor in m.variante.items():
-            if dimensao not in declaradas:
-                problemas.append(f"{m}: variante {dimensao}={valor} fora de `- variants:` do contrato")
-            elif normal(valor) not in {normal(v) for v in declaradas[dimensao]}:
-                problemas.append(f"{m}: variante {dimensao}={valor!r}, o contrato declara "
-                                 f"{', '.join(declaradas[dimensao])}")
-        aplicaveis = [l for l in linhas if l.aplica(m.variante.get("mode"), m.vista)]
-        escopo = {k for l in aplicaveis for k in m.membros(l.elemento)}
-        problemas.extend(integridade(m, {k: valor for l, valor in alvos if l in aplicaveis
-                                         for k in m.membros(l.elemento)}, escopo))
-    for dimensao, valores in declaradas.items():
-        for valor in valores:
-            if not any(normal(m.variante.get(dimensao)) == normal(valor) for m in medidas):
-                problemas.append(f"variante sem medida: {dimensao}={valor}")
-    for linha in linhas:
-        if linha.classe not in ("fixed", "relative") or not linha.medida() or linha.valor.lower() == "no source":
+def evaluate(contract: str, files: list[Path], commit: str | None = None) -> list[str]:
+    """Problems of the measurements against the contract; an empty list when approved."""
+    lines = table(contract)
+    declared_items = variants(contract) or {}
+    if not files:
+        return ["no measurements file"]
+    measurements = [Measurements(a) for a in files]
+    views = sorted({l.view for l in lines if l.view and l.view.lower() not in ALL})
+    targets = [(l, v[1]) for l in lines if l.base == "minimum target" and l.class_name == "fixed" and (v := fixed_value(l))]
+    problems: list[str] = []
+    for m in measurements:
+        if views and m.view is None:
+            problems.append(f"{m}: without `view`, the table declares {', '.join(views)}")
+        elif views and m.view not in views:
+            problems.append(f"{m}: view {m.view!r} not in the table's view column ({', '.join(views)})")
+        if commit and m.data.get("commit") != commit:
+            problems.append(f"{m}: commit {m.data.get('commit')!r}, expected {commit}")
+        for dimension, value in m.variant.items():
+            if dimension not in declared_items:
+                problems.append(f"{m}: variant {dimension}={value} not in the contract's `- variants:`")
+            elif normalized(value) not in {normalized(v) for v in declared_items[dimension]}:
+                problems.append(f"{m}: variant {dimension}={value!r}, the contract declares "
+                                 f"{', '.join(declared_items[dimension])}")
+        applicable = [l for l in lines if l.applies(m.variant.get("mode"), m.view)]
+        scope = {k for l in applicable for k in m.members(l.element)}
+        problems.extend(integrity(m, {k: value for l, value in targets if l in applicable
+                                         for k in m.members(l.element)}, scope))
+    for dimension, values in declared_items.items():
+        for value in values:
+            if not any(normalized(m.variant.get(dimension)) == normalized(value) for m in measurements):
+                problems.append(f"variant not measured: {dimension}={value}")
+    for line in lines:
+        if line.class_name not in ("fixed", "relative") or not line.measurement() or line.value.lower() == "no source":
             continue
-        if linha.classe == "fixed" and valor_fixo(linha) is None or linha.classe == "relative" and (
-                relacao(linha.valor) is None):
-            problemas.append(f"{linha}: valor ilegível {linha.valor!r} (confira com `appearance.py contract`)")
+        if line.class_name == "fixed" and fixed_value(line) is None or line.class_name == "relative" and (
+                relation(line.value) is None):
+            problems.append(f"{line}: unreadable value {line.value!r} (check with `appearance.py contract`)")
             continue
-        aplicaveis = [m for m in medidas if linha.aplica(m.variante.get("mode"), m.vista)]
-        if not aplicaveis:
-            problemas.append(f"{linha}: sem medida em nenhuma variante")
-        if linha.base == "minimum target":
-            problemas.extend(f"{m}: {linha}: sem medida" for m in aplicaveis if not m.membros(linha.elemento))
+        applicable = [m for m in measurements if line.applies(m.variant.get("mode"), m.view)]
+        if not applicable:
+            problems.append(f"{line}: not measured in any variant")
+        if line.base == "minimum target":
+            problems.extend(f"{m}: {line}: not measured" for m in applicable if not m.members(line.element))
             continue
-        for m in aplicaveis:
-            for membro in m.membros(linha.elemento) or [linha.elemento]:
-                avaliada = linha if membro == linha.elemento else copy.copy(linha)
-                avaliada.elemento = membro
-                if p := avaliar_linha(m, avaliada):
-                    problemas.append(p)
-    return problemas
+        for m in applicable:
+            for member in m.members(line.element) or [line.element]:
+                evaluated = line if member == line.element else copy.copy(line)
+                evaluated.element = member
+                if p := evaluate_row(m, evaluated):
+                    problems.append(p)
+    return problems
 
 
 def main(argv: list[str]) -> int:
     try:
         if len(argv) >= 2 and argv[0] == "contract":
-            plataforma = None
+            platform = None
             if len(argv) == 4 and argv[2] == "--platform":
-                plataforma = argv[3]
+                platform = argv[3]
             elif len(argv) != 2:
-                raise Uso(__doc__)
-            problemas, captura = conferir_contrato(Path(argv[1]).read_text(encoding="utf-8"), plataforma)
-            print("\n".join([*(problemas or ["ok"]), *captura]))
+                raise Usage(__doc__)
+            problems, capture = check_contract(Path(argv[1]).read_text(encoding="utf-8"), platform)
+            print("\n".join([*(problems or ["ok"]), *capture]))
         elif len(argv) >= 3 and argv[0] == "measurements":
-            resto, commit = argv[2:], None
-            if "--commit" in resto:
-                i = resto.index("--commit")
-                if i + 1 >= len(resto):
-                    raise Uso(__doc__)
-                commit, resto = resto[i + 1], resto[:i] + resto[i + 2:]
-            problemas = avaliar(Path(argv[1]).read_text(encoding="utf-8"), [Path(a) for a in resto], commit)
-            print("\n".join(problemas or ["ok"]))
+            rest, commit = argv[2:], None
+            if "--commit" in rest:
+                i = rest.index("--commit")
+                if i + 1 >= len(rest):
+                    raise Usage(__doc__)
+                commit, rest = rest[i + 1], rest[:i] + rest[i + 2:]
+            problems = evaluate(Path(argv[1]).read_text(encoding="utf-8"), [Path(a) for a in rest], commit)
+            print("\n".join(problems or ["ok"]))
         else:
-            raise Uso(__doc__)
-    except (Uso, OSError, UnicodeDecodeError) as erro:
-        print(erro, file=sys.stderr)
+            raise Usage(__doc__)
+    except (Usage, OSError, UnicodeDecodeError) as error:
+        print(error, file=sys.stderr)
         return 2
-    print(f"result: {'failed' if problemas else 'approved'}")
-    return 1 if problemas else 0
+    print(f"result: {'failed' if problems else 'approved'}")
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

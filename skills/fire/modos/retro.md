@@ -12,7 +12,7 @@ Mostra ao humano o que os workers tropeçaram e contornaram sem avisar (obstácu
 ## Passos
 
 1. Sem `<run_dir>/retro.md`, rode `python3 <skill>/scripts/retro.py <run_dir>` e grave a saída em `<run_dir>/retro.md`. Saída 2: informe a linha do stderr e pare; a execução continua terminal. Com `retro.md` existente, reaproveite-o.
-2. Com `- achados: 0`, acrescente ao resumo uma linha: `retro: nenhum obstáculo declarado nem erro de ferramenta`, mais `(transcripts não encontrados: erros não verificados)` quando `- transcripts: 0`. Fim.
+2. Com `- findings: 0`, acrescente ao resumo uma linha: `retro: nenhum obstáculo declarado nem erro de ferramenta`, mais `(transcripts não encontrados: erros não verificados)` quando `- transcripts: 0`. Fim.
 3. Com achados, apresente no texto antes da pergunta o caminho de `retro.md`, as contagens do cabeçalho e as linhas de `## Declared obstacles` e `## Tool errors` (até 10 no total, as de maior contagem primeiro). Pergunte pelo gate `retro`: Propor correção; Ignorar. Recomende Propor correção quando um erro se repete em mais de um worker ou um obstáculo cita `source:` dentro de `<skill>/`; senão, Ignorar.
    - Ignorar: acrescente a `retro.md` a seção `## Fix` com `- <ISO> ignorada` e pare.
 4. Propor correção. Para cada causa, leia o achado e, quando preciso, o trecho do transcript ao redor do erro (o caminho está em `## Transcripts`). Uma proposta por causa, não por achado; no máximo 5. O alvo é:

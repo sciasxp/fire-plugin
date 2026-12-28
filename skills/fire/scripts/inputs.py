@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Monta os insumos do Developer fora do run_dir: o contrato sem Expectations e uma cópia do ticket.
+"""Assembles the Developer inputs outside run_dir: the contract without Expectations and a copy of the ticket.
 
-Uso: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>
-     python3 inputs.py --check <run_dir>/contract-rN.md
+Usage: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <inputs>
+       python3 inputs.py --check <run_dir>/contract-rN.md
 
-Grava <insumos>/implementation.md e <insumos>/ticket.md e imprime o caminho de implementation.md.
-Copia também <run_dir>/design/, quando existe, para <insumos>/design/: os caminhos relativos de
-`## Attachments` do ticket valem nas duas cópias.
-Com --check, só confere o contrato, sem gravar nada: o passo 4 da etapa 2 o roda antes do gate.
-Sai com 1 se uma entrada não existe ou há referência ambígua a Expectations fora da seção privada."""
+Writes <inputs>/implementation.md and <inputs>/ticket.md and prints the path of implementation.md.
+Also copies <run_dir>/design/, when it exists, to <inputs>/design/: the relative paths in the ticket's
+`## Attachments` hold in both copies.
+With --check, only checks the contract and writes nothing: step 4 of stage 2 runs it before the gate.
+Exits with 1 if an input is missing or there is an ambiguous reference to Expectations outside the private section."""
 from __future__ import annotations
 
 import re
@@ -20,7 +20,7 @@ EXPECTATION_ID = re.compile(r"\bE\d+\b")
 
 
 def split_contract(contract: str) -> tuple[list[str], set[str]]:
-    """Separa as linhas fora da seção Expectations e os IDs declarados nela."""
+    """Splits off the lines outside the Expectations section and the IDs it declares."""
     lines, skipping, private_ids = [], False, set()
     for line in contract.splitlines():
         if line.startswith("# "):
@@ -39,13 +39,13 @@ def split_contract(contract: str) -> tuple[list[str], set[str]]:
 
 
 def implementation_text(contract: str) -> str:
-    """Remove a seção privada; referências aos IDs dela fora da seção exigem revisão do contrato."""
+    """Removes the private section; references to its IDs outside it require a contract revision."""
     lines, private_ids = split_contract(contract)
     text = "\n".join(["# Developer inputs", *lines]).rstrip() + "\n"
     ambiguous = private_ids.intersection(EXPECTATION_ID.findall(text))
     if ambiguous:
-        raise ValueError(f"referência ambígua fora de Expectations: {', '.join(sorted(ambiguous))}; "
-                         "revise o contrato sem apagar requisitos de implementação")
+        raise ValueError(f"ambiguous reference outside Expectations: {', '.join(sorted(ambiguous))}; "
+                         "revise the contract without deleting implementation requirements")
     return text
 
 
@@ -58,7 +58,7 @@ def main(argv: list[str]) -> int:
     contract = paths[0]
     for path in paths[:2]:
         if not path.is_file():
-            print(f"arquivo ausente: {path}", file=sys.stderr)
+            print(f"missing file: {path}", file=sys.stderr)
             return 1
     try:
         text = implementation_text(contract.read_text())

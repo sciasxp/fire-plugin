@@ -17,8 +17,8 @@ RUN_FIELDS = ("protocol", "host", "environment", "ticket", "run", "repository", 
               "last validated commit", "next action", "plugin")
 # ausente = Fire normal, não entra no M03: `autodrive` é `yes`
 RUN_OPTIONAL_FIELDS = ("autodrive",)
-ETAPAS = ("collect", "contract", "worktree", "build", "qa", "review", "final")
-EVENTOS = ("stage-start", "gate", "report", "failure", "pause", "end")
+STAGES = ("collect", "contract", "worktree", "build", "qa", "review", "final")
+EVENTS = ("stage-start", "gate", "report", "failure", "pause", "end")
 PILOTO_RESP_FIELDS = ("run", "gate", "option", "answer", "rationale")  # campos de `pilot-NN.md`
 ASK_FIELDS = ("role", "run", "phase", "round", "contract", "directory", "output", "criteria")
 QA_FIELDS = ASK_FIELDS + ("commit",)
@@ -47,7 +47,7 @@ class Decision:
     at: str
     kind: str
     ref: str
-    autor: str  # `pilot` quando a linha traz ` (pilot)`; vazio é o humano
+    author: str  # `pilot` quando a linha traz ` (pilot)`; vazio é o humano
     reply: str
     gate: str = ""  # marca ` [<gate>]` da linha; vazio em linha sem marca
 
@@ -55,10 +55,10 @@ class Decision:
 @dataclass(frozen=True)
 class PilotoRow:
     iso: str
-    etapa: str
-    evento: str
-    decisao: str
-    detalhe: str
+    stage: str
+    event: str
+    decision: str
+    detail: str
     ref: str
 
 
@@ -108,15 +108,15 @@ def read_json(path: Path, fallback=None):
 
 
 def decisions(text: str) -> list[Decision]:
-    return [Decision(at, kind, ref, autor, reply, gate)
-            for at, kind, ref, gate, autor, reply in _DECISION.findall(text)]
+    return [Decision(at, kind, ref, author, reply, gate)
+            for at, kind, ref, gate, author, reply in _DECISION.findall(text)]
 
 
 def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
     """(há título `# Pilot ...`, linhas de dados da tabela abaixo dele com a `PilotoRow` ou None se malformada)."""
-    corpo = re.split(r"^# Pilot\b[^\n]*\n", text, maxsplit=1, flags=re.M)
+    body = re.split(r"^# Pilot\b[^\n]*\n", text, maxsplit=1, flags=re.M)
     out = []
-    for line in (corpo[1] if len(corpo) > 1 else "").splitlines():
+    for line in (body[1] if len(body) > 1 else "").splitlines():
         if not line.startswith("|"):
             continue
         inner = line.strip()[1:]
@@ -125,7 +125,7 @@ def _piloto_table(text: str) -> tuple[bool, list[tuple[str, PilotoRow | None]]]:
         if cells[0] == "ISO" or all(re.fullmatch(r":?-{3,}:?", cell) for cell in cells):
             continue
         out.append((line, PilotoRow(*cells) if len(cells) == 6 else None))
-    return len(corpo) > 1, out
+    return len(body) > 1, out
 
 
 def piloto_rows(text: str) -> list[PilotoRow]:
@@ -159,10 +159,10 @@ def qa_rows(text: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def gate_orquestrador(text: str, rodada: str) -> str | None:
+def gate_orquestrador(text: str, round_nn: str) -> str | None:
     """Código de saída da última nota `gate rNN: <código>` do `run.md` (vale a antiga `gate reexecutado rNN:`);
     `None` sem nota. É o gate que o Orchestrator roda na revisão (`step.py gate`)."""
-    codigos = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{rodada}: (\S+)\s*$", text)
+    codigos = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{round_nn}: (\S+)\s*$", text)
     return codigos[-1] if codigos else None
 
 

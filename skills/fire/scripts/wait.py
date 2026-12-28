@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Espera a linha de retorno de um worker do Claude Code no transcript dele.
+"""Waits for the return line of a Claude Code worker in its transcript.
 
-Uso: python3 wait.py --name <worker> <saída> [limite_s]
+Usage: python3 wait.py --name <worker> <output> [limit_s]
 
-<worker> é o `name` passado ao `Agent` (`fire-<RUN_ID>-<papel>`). O script acha o transcript pelo `name` do
-`~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, inclusive quando o meta só aparece depois do início da
-espera (chamada paralela ao `Agent`). Só conta uma linha de texto do próprio worker que seja `FIRE-DONE <saída>` ou
-`FIRE-BLOCKED <saída>`. Só BLOCKED aceita motivo após espaço ou tabulação. O texto do pedido e o retorno de um pedido
-anterior, com outra `output`, não contam. Consulta a cada 10 s (`FIRE_WAIT_INTERVAL` troca o intervalo, em
-segundos; os testes usam 0.2) até `limite_s` (padrão 570, abaixo do timeout de 600000 ms do Bash).
+<worker> is the `name` passed to `Agent` (`fire-<RUN_ID>-<role>`). The script finds the transcript by the `name` in
+`~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, even when the meta only appears after the wait has started
+(call made in parallel with `Agent`). Only a text line from the worker itself counts, and only if it is
+`FIRE-DONE <output>` or `FIRE-BLOCKED <output>`. Only BLOCKED accepts a reason after a space or tab. The request text
+and the return of a previous request, with another `output`, do not count. Polls every 10 s (`FIRE_WAIT_INTERVAL`
+changes the interval, in seconds; the tests use 0.2) up to `limit_s` (default 570, below the Bash timeout of 600000 ms).
 
-Imprime a linha encontrada e, na linha seguinte, `worker: parado` (o último evento do transcript é o fim de turno do
-worker no transcript que tem a linha) ou `worker: ativo`. Sai com 0 em `FIRE-DONE`, 1 em `FIRE-BLOCKED`, 2 quando o limite esgota sem linha de
-retorno (indeterminado) e 3 quando os argumentos são inválidos: `output` precisa ser caminho absoluto cujo diretório
-existe e não é a raiz; o 3 sai na hora, sem esperar."""
+Prints the line it found and, on the next line, `worker: stopped` (the last event of the transcript holding the line is
+the worker's end of turn) or `worker: active`. Exits with 0 on `FIRE-DONE`, 1 on `FIRE-BLOCKED`, 2 when the limit runs
+out with no return line (indeterminate) and 3 when the arguments are invalid: `output` must be an absolute path whose
+directory exists and is not the root; 3 exits at once, without waiting."""
 from __future__ import annotations
 
 import glob
@@ -23,21 +23,21 @@ import os
 import sys
 import time
 
-INTERVALO_PADRAO = 10.0
+DEFAULT_INTERVAL = 10.0
 
 
-def intervalo() -> float:
-    """Pausa entre consultas, em segundos: `FIRE_WAIT_INTERVAL` quando é um número finito de 0,05 em diante, senão
-    10 (`inf` dormiria até o prazo e um valor minúsculo viraria laço ocupado)."""
+def interval() -> float:
+    """Pause between polls, in seconds: `FIRE_WAIT_INTERVAL` when it is a finite number from 0.05 up, otherwise
+    10 (`inf` would sleep until the deadline and a tiny value would become a busy loop)."""
     try:
-        valor = float(os.environ.get("FIRE_WAIT_INTERVAL", ""))
+        value = float(os.environ.get("FIRE_WAIT_INTERVAL", ""))
     except ValueError:
-        return INTERVALO_PADRAO
-    return valor if math.isfinite(valor) and valor >= 0.05 else INTERVALO_PADRAO
+        return DEFAULT_INTERVAL
+    return value if math.isfinite(value) and value >= 0.05 else DEFAULT_INTERVAL
 
 
 def transcripts_by_name(name: str) -> list[str]:
-    """Transcripts dos workers cujo `.meta.json` tem `name` igual a `name`; meta ilegível é ignorado."""
+    """Transcripts of the workers whose `.meta.json` has `name` equal to `name`; an unreadable meta is ignored."""
     paths = []
     for meta in sorted(glob.glob(os.path.expanduser("~/.claude/projects/*/*/subagents/agent-*.meta.json"))):
         try:
@@ -65,7 +65,7 @@ def _events(path: str):
 
 
 def return_line(paths: list[str], output: str) -> tuple[str, str] | None:
-    """Última linha `FIRE-DONE|FIRE-BLOCKED <saída>` em mensagens de texto do worker e o transcript onde está."""
+    """Last `FIRE-DONE|FIRE-BLOCKED <output>` line in the worker's text messages, and the transcript holding it."""
     found = None
     blocked = f"FIRE-BLOCKED {output}"
     for path in paths:
@@ -85,23 +85,23 @@ def return_line(paths: list[str], output: str) -> tuple[str, str] | None:
 
 
 def worker_state(path: str) -> str:
-    """`worker: parado` quando o último evento do transcript é o fim de turno do worker."""
+    """`worker: stopped` when the last event of the transcript is the worker's end of turn."""
     last = None
     for last in _events(path):
         pass
     if last and last["type"] == "assistant" and (last.get("message") or {}).get("stop_reason") == "end_turn":
-        return "worker: parado"
-    return "worker: ativo"
+        return "worker: stopped"
+    return "worker: active"
 
 
 def _invalid_output(output: str) -> str | None:
     if not os.path.isabs(output):
-        return "caminho relativo"
+        return "relative path"
     parent = os.path.dirname(output)
     if parent == "/":
-        return "diretório é a raiz (variável vazia?)"
+        return "the directory is the root (empty variable?)"
     if not os.path.isdir(parent):
-        return f"diretório inexistente: {parent}"
+        return f"directory does not exist: {parent}"
     return None
 
 
@@ -112,14 +112,14 @@ def main(argv: list[str]) -> int:
     name, output = argv[1], argv[2]
     problem = _invalid_output(output)
     if problem:
-        print(f"saída inválida: {output} ({problem})", file=sys.stderr)
+        print(f"invalid output: {output} ({problem})", file=sys.stderr)
         return 3
     try:
-        limite = float(argv[3]) if len(argv) == 4 else 570
+        limit = float(argv[3]) if len(argv) == 4 else 570
     except ValueError:
-        print(f"prazo inválido: {argv[3]}", file=sys.stderr)
+        print(f"invalid time limit: {argv[3]}", file=sys.stderr)
         return 3
-    deadline = time.monotonic() + limite
+    deadline = time.monotonic() + limit
     while True:
         paths = transcripts_by_name(name)
         found = return_line(paths, output)
@@ -129,10 +129,10 @@ def main(argv: list[str]) -> int:
             print(worker_state(path))
             return 0 if line.startswith("FIRE-DONE") else 1
         if time.monotonic() >= deadline:
-            missing = "" if paths else " (worker não encontrado)"
-            print(f"sem linha de retorno para {output} de {name}{missing}", file=sys.stderr)
+            missing = "" if paths else " (worker not found)"
+            print(f"no return line for {output} from {name}{missing}", file=sys.stderr)
             return 2
-        time.sleep(min(intervalo(), max(0.0, deadline - time.monotonic())))
+        time.sleep(min(interval(), max(0.0, deadline - time.monotonic())))
 
 
 if __name__ == "__main__":

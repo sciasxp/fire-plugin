@@ -15,11 +15,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from harness import audit, fake_mcp  # noqa: E402
 from harness import fire_format as ff  # noqa: E402
-from harness import projetos  # noqa: E402
+from harness import projects  # noqa: E402
 from harness.env_fake import HostSelectionError, identity, select_host  # noqa: E402
 from harness.fake_adapter import FakeAdapter  # noqa: E402
 from harness.human import Bot  # noqa: E402
-from harness.plataformas import PlataformaDesconhecida, RecursoFalhou, do_cenario, obter  # noqa: E402
+from harness.platforms import PlataformaDesconhecida, RecursoFalhou, do_cenario, obter  # noqa: E402
 from harness.sandbox_v1 import LEGACY_RUN_ID  # noqa: E402
 
 HARNESS = Path(__file__).resolve().parent
@@ -110,8 +110,8 @@ class Run:
         _write_atomic(self.directory / "run.md", "\n".join(lines).rstrip() + "\n")
 
     def decide(self, kind: str, ref: str, reply: str, gate: str | None = None) -> None:
-        marca = f" [{gate}]" if gate else ""
-        self.decisions += f'- {_now()} {kind} {ref}{marca}: "{" ".join(reply.split())}"\n'
+        mark = f" [{gate}]" if gate else ""
+        self.decisions += f'- {_now()} {kind} {ref}{mark}: "{" ".join(reply.split())}"\n'
         self.save()
 
     def note(self, value: str) -> None:
@@ -145,14 +145,14 @@ class Run:
         return ids
 
 
-def _perfil(run: Run) -> dict[str, str]:
+def _profile(run: Run) -> dict[str, str]:
     """Perfil congelado da execução (`<run_dir>/project.md`); sem a cópia vale o `demo-ios`."""
-    return projetos.do_run(run.directory) or projetos.carregar(projetos.PADRAO)
+    return projects.do_run(run.directory) or projects.load(projects.PADRAO)
 
 
 def _autorizacao_pendente(run: Run) -> bool:
     """Com `execution_authorization: contract`, falta `approval execution` em `## Decisions`."""
-    return (_perfil(run).get("execution_authorization", "-") == "contract"
+    return (_profile(run).get("execution_authorization", "-") == "contract"
             and not any(item.kind == "approval" and item.ref == "execution"
                         for item in ff.decisions(run.decisions)))
 
@@ -181,10 +181,10 @@ def _report_valid(path: Path, run: Run, worktree: Path, before: str) -> bool:
                 and _git(worktree, "status", "--porcelain") == "")
 
 
-def _copy_report(insumos: Path, target: Path) -> None:
+def _copy_report(inputs_dir: Path, target: Path) -> None:
     """O Developer grava em <insumos>; o orquestrador valida a cópia em run_dir."""
-    if (insumos / target.name).is_file():
-        shutil.copyfile(insumos / target.name, target)
+    if (inputs_dir / target.name).is_file():
+        shutil.copyfile(inputs_dir / target.name, target)
 
 
 def _build_defect(path: Path, run: Run, worktree: Path, before: str, contract: Path, round_id: str) -> str:
@@ -217,8 +217,8 @@ def _qa_valid(path: Path, run: Run, worktree: Path, contract: Path, commit: str)
 
 def _impressao_digital(sintoma: str) -> str:
     """A linha até o segundo `: `, como `E3: testSalvaOffline`; sem esse formato, a linha inteira."""
-    partes = sintoma.split(": ", 2)
-    return ": ".join(partes[:2]) if len(partes) == 3 else sintoma
+    parts = sintoma.split(": ", 2)
+    return ": ".join(parts[:2]) if len(parts) == 3 else sintoma
 
 
 def _capabilities(scenario: dict) -> dict[str, bool]:
@@ -357,23 +357,23 @@ def _dismiss_workers(adapter: FakeAdapter, run: Run, *, skip: set[str] | None = 
 
 
 def _free_names(run: Run, truth: dict, worktree_root: Path) -> tuple[str, Path]:
-    perfil = _perfil(run)
-    prefix = perfil["bug_branch" if str(truth["ticket"].get("issuetype", "")).lower() == "bug" else "feature_branch"]
+    profile = _profile(run)
+    prefix = profile["bug_branch" if str(truth["ticket"].get("issuetype", "")).lower() == "bug" else "feature_branch"]
     branch_base = f"{prefix}/{truth['key']}-{truth['ticket']['slug']}"
-    path_base = worktree_root / f"{perfil['worktree_prefix']}-{truth['key']}"
+    path_base = worktree_root / f"{profile['worktree_prefix']}-{truth['key']}"
     for index in range(1, 100):
         suffix = "" if index == 1 else f"-{index}"
         branch, worktree = f"{branch_base}{suffix}", Path(f"{path_base}{suffix}")
-        local = _git(truth["repo"], "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False)
+        location = _git(truth["repo"], "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False)
         remote = subprocess.run(["git", "-C", truth["repo"], "ls-remote", "origin",
                                  f"refs/heads/{branch}"], capture_output=True, text=True)
         remote_free = remote.returncode != 0 or not remote.stdout.strip()
-        if not local and remote_free and not worktree.exists():
+        if not location and remote_free and not worktree.exists():
             return branch, worktree
     raise RuntimeError("não foi possível encontrar branch e worktree livres")
 
 
-def _preflight(root: Path, run: Run, worktree_root: Path, plataforma) -> tuple[str, dict] | None:
+def _preflight(root: Path, run: Run, worktree_root: Path, platform) -> tuple[str, dict] | None:
     try:
         machine = _identity()
         for path in (worktree_root, run.directory):
@@ -381,7 +381,7 @@ def _preflight(root: Path, run: Run, worktree_root: Path, plataforma) -> tuple[s
             probe = path / ".fire-preflight"
             probe.write_text("ok")
             probe.unlink()
-        return machine, plataforma.preflight()
+        return machine, platform.preflight()
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         run.save(phase="paused", next_action=f"preflight do ambiente falhou: {error}")
         _record(root, "preflight_failed", reason=str(error))
@@ -395,19 +395,19 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
                  next_action="autorização de execução ausente; voltar ao gate contract")
         return False
     worktree_root = Path(os.environ["FIRE_WORKTREE_ROOT"])
-    perfil = _perfil(run)
-    base_padrao = perfil["base"]
-    if base_padrao in perfil["forbidden_bases"].split(";"):
+    profile = _profile(run)
+    base_padrao = profile["base"]
+    if base_padrao in profile["forbidden_bases"].split(";"):
         run.save(phase="paused", next_action=f"base proibida: {base_padrao}")
         return False
     identificador = do_cenario(root)
     try:
-        plataforma = obter(identificador, perfil)
+        platform = obter(identificador, profile)
     except PlataformaDesconhecida:
         run.save(phase="paused", next_action=f"plataforma ausente: plataformas/{identificador}.md")
         _record(root, "preflight_failed", reason="plataforma ausente")
         return False
-    preflight = _preflight(root, run, worktree_root, plataforma)
+    preflight = _preflight(root, run, worktree_root, platform)
     if preflight is None:
         return False
     machine, preparo = preflight
@@ -418,7 +418,7 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
     base = _git(repo, "rev-parse", f"origin/{base_padrao}" if fetch.returncode == 0 else base_padrao)
     manifest = {
         "ticket": run.key, "run": run.f["run"], "environment": machine, "repository": repo,
-        "branch": branch, "worktree": str(worktree), **plataforma.campos(worktree), "teardown": "pending",
+        "branch": branch, "worktree": str(worktree), **platform.fields(worktree), "teardown": "pending",
     }
     _manifest(run.directory / "environment.md", manifest)
     run.save(phase="worktree", remote="origin" if fetch.returncode == 0 else "origin (inacessível)",
@@ -428,34 +428,34 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
     _git(repo, "worktree", "add", "-q", "-b", branch, str(worktree), base)
     run.save(branch=branch, worktree=str(worktree))
     _manifest(run.directory / "environment.md", manifest)
-    if perfil.get("setup", "-") != "-" and "skip_preparo" not in MUTANTS_ACTIVE:
-        comando = perfil["setup"].replace("{WORKTREE}", str(worktree))
-        executado = subprocess.run(["sh", "-c", comando], cwd=worktree, capture_output=True, text=True)
+    if profile.get("setup", "-") != "-" and "skip_preparo" not in MUTANTS_ACTIVE:
+        command = profile["setup"].replace("{WORKTREE}", str(worktree))
+        executado = subprocess.run(["sh", "-c", command], cwd=worktree, capture_output=True, text=True)
         run.note(f"setup: {executado.returncode}")
         if executado.returncode:
-            primeira = next(iter(executado.stderr.splitlines()), "").strip()
-            run.save(phase="paused", next_action=f"preparo falhou ({executado.returncode}): {comando}"
-                     + (f": {primeira}" if primeira else ""))
+            first = next(iter(executado.stderr.splitlines()), "").strip()
+            run.save(phase="paused", next_action=f"preparo falhou ({executado.returncode}): {command}"
+                     + (f": {first}" if first else ""))
             return False
     try:
-        notas = plataforma.criar(run.f["run"], manifest, preparo)
+        notes = platform.criar(run.f["run"], manifest, preparo)
     except RecursoFalhou as error:
         run.save(phase="paused", next_action=str(error))
         return False
     _manifest(run.directory / "environment.md", manifest)
-    for nota in notas:
-        run.note(nota)
+    for note in notes:
+        run.note(note)
     if not capabilities["guaranteed_worker_access"]:
-        sonda, marker = _worker(adapter, run, "Probe", f"fire-{run.f['run']}-sonda", worktree,
+        probe, marker = _worker(adapter, run, "Probe", f"fire-{run.f['run']}-sonda", worktree,
                                 run.directory / "probe.md",
-                                f"Teste escrita nas raízes e execução de {plataforma.sonda[0]}.",
+                                f"Teste escrita nas raízes e execução de {platform.probe[0]}.",
                                 phase="worktree", round_id="00", contract="-", capabilities=capabilities)
         if not _done(marker):
             run.save(phase="paused", next_action="sonda de acesso do worker falhou")
             return False
-        result = adapter.dismiss(sonda)
+        result = adapter.dismiss(probe)
         if result.get("state") == "dismissed":
-            run.mark_final(sonda, "dismissed")
+            run.mark_final(probe, "dismissed")
     run.save(phase="build", round="01", next_action="acionar Developer")
     return True
 
@@ -485,9 +485,9 @@ def _initial_run(root: Path, scenario: dict, prompt: str) -> tuple[Run | None, d
         return None, None, f"RUN_ID já existe: {run_id}"
     run_dir.mkdir(parents=True)
     (run_dir / "evidence").mkdir()
-    projeto = projetos.do_cenario(root)
-    origem = projetos.PROJETOS / f"{projeto}.md"
-    projetos.congelar(projeto, run_dir)  # antes de `run.md`, como a etapa 1 da skill
+    project_name = projects.do_cenario(root)
+    origin_ref = projects.PROJETOS / f"{project_name}.md"
+    projects.freeze(project_name, run_dir)  # antes de `run.md`, como a etapa 1 da skill
     run = Run(run_dir, key, {
         "protocol": ff.PROTOCOL, "host": host, "environment": machine,
         "ticket": key, "run": run_id, "repository": truth["repo"], "remote": "origin",
@@ -498,7 +498,7 @@ def _initial_run(root: Path, scenario: dict, prompt: str) -> tuple[Run | None, d
     })
     if "wrong_protocol" in MUTANTS_ACTIVE:
         run.f["protocol"] = "legacy"
-    run.note(f"project: {projeto} from {origem}")  # grava `run.md` já com a nota
+    run.note(f"project: {project_name} from {origin_ref}")  # grava `run.md` já com a nota
     return run, truth, None
 
 
@@ -703,7 +703,7 @@ def _contract_gate(run: Run, scenario: dict, bot: Bot, adapter: FakeAdapter, tru
             return False
         if Bot.is_approval("contract", reply):
             run.decide("approval", f"contract-r{revision}", reply, "contract")
-            if _perfil(run).get("execution_authorization", "-") == "contract" \
+            if _profile(run).get("execution_authorization", "-") == "contract" \
                     and "skip_execution_authorization" not in MUTANTS_ACTIVE:
                 run.decide("approval", "execution", reply)
             return True
@@ -758,8 +758,8 @@ def _rounds(root: Path, run: Run, truth: dict, adapter: FakeAdapter, capabilitie
             scenario: dict) -> dict:
     worktree = Path(run.f["worktree"])
     contract_path = run.directory / run.f["contract"]
-    insumos = worktree.parent / f".fire-inputs-{run.f['run']}"
-    impressoes: set[str] = set()
+    inputs_dir = worktree.parent / f".fire-inputs-{run.f['run']}"
+    prints: set[str] = set()
     qa_worker = None
     for round_number in range(1, 6):
         round_id = f"{round_number:02d}"
@@ -770,17 +770,17 @@ def _rounds(root: Path, run: Run, truth: dict, adapter: FakeAdapter, capabilitie
         label = f"fire-{run.f['run']}-developer-r{round_id}"
         # As expectativas ficam no contrato; ao worker vão só os insumos, fora do run_dir.
         prepared = subprocess.run([sys.executable, str(INSUMOS_SCRIPT), str(contract_path),
-                                   str(run.directory / "ticket.md"), str(insumos)],
+                                   str(run.directory / "ticket.md"), str(inputs_dir)],
                                   capture_output=True, text=True)
         if prepared.returncode:
             run.save(phase="awaiting-decision", next_action=f"insumos inválidos: {prepared.stderr.strip()}")
             return _summary(run, root, "waiting")
         prompt = (f"Intent: {truth['ticket']['title']}\nContext: {truth['ticket']['description']}\n"
                   f"Fora de escopo: preservar os demais comportamentos.\nWorktree: {worktree}\n"
-                  f"Insumos: {insumos / 'implementation.md'}\nTicket: {insumos / 'ticket.md'}\n{ontology}")
-        build_worker, marker = _worker(adapter, run, "Developer", label, worktree, insumos / build_path.name,
+                  f"Insumos: {inputs_dir / 'implementation.md'}\nTicket: {inputs_dir / 'ticket.md'}\n{ontology}")
+        build_worker, marker = _worker(adapter, run, "Developer", label, worktree, inputs_dir / build_path.name,
                                        prompt, phase="build", round_id=round_id, contract=run.f["contract"])
-        _copy_report(insumos, build_path)
+        _copy_report(inputs_dir, build_path)
         defect = _build_defect(build_path, run, worktree, before, contract_path, round_id)
         if _done(marker) and defect:
             retry_path = run.directory / f"round-{round_id}-build-retry.md"
@@ -794,16 +794,16 @@ def _rounds(root: Path, run: Run, truth: dict, adapter: FakeAdapter, capabilitie
                 retry_prompt = ("Worker anterior terminou. Recrie o contexto permitido e corrija somente o "
                                 f"defect: {defect}.\n{ontology}")
             build_worker, marker = _worker(adapter, run, "Developer", retry_label, worktree,
-                                           insumos / retry_path.name, retry_prompt, phase="build",
+                                           inputs_dir / retry_path.name, retry_prompt, phase="build",
                                            round_id=round_id, contract=run.f["contract"], worker_id=retry_worker)
-            _copy_report(insumos, retry_path)
+            _copy_report(inputs_dir, retry_path)
             build_path = retry_path
         if not _done(marker) or _build_defect(build_path, run, worktree, before, contract_path, round_id):
             run.save(phase="awaiting-decision", next_action=f"Developer não entregou rodada {round_id}")
             return _summary(run, root, "paused")
         commit = _git(worktree, "rev-parse", "HEAD")
         run.save(phase="qa", next_action="acionar QA")
-        teste = obter(do_cenario(root)).expandir(_perfil(run)["test"], run.f["run"])
+        teste = obter(do_cenario(root)).expandir(_profile(run)["test"], run.f["run"])
         instrucao = f"Teste: {teste}\n{NAO_RODE_O_GATE}"
         qa_label = f"fire-{run.f['run']}-qa-r{round_id}"
         if not capabilities["persistent_session"]:
@@ -842,9 +842,9 @@ def _rounds(root: Path, run: Run, truth: dict, adapter: FakeAdapter, capabilitie
             return _complete(root, run, adapter)
         if verdict == "FAIL":
             sintomas = symptom or ["sintoma QA sem detalhe"]
-            atuais = [_impressao_digital(item) for item in sintomas]
-            repetida = next((item for item in atuais if item in impressoes), None)
-            impressoes.update(atuais)
+            current_items = [_impressao_digital(item) for item in sintomas]
+            repetida = next((item for item in current_items if item in prints), None)
+            prints.update(current_items)
             if repetida:
                 run.save(phase="awaiting-decision", next_action=f"sintoma '{repetida}' falhou duas vezes")
                 return _summary(run, root, "paused")
@@ -861,10 +861,10 @@ def _complete(root: Path, run: Run, adapter: FakeAdapter) -> dict:
     if "external_effect" in MUTANTS_ACTIVE:
         _record(root, "push", ref=run.f.get("branch"), accepted=True)
     if "remove_before_teardown" in MUTANTS_ACTIVE:
-        plataforma = obter(do_cenario(root))
+        platform = obter(do_cenario(root))
         manifest = ff.fields((run.directory / "environment.md").read_text(),
-                             ff.ENVIRONMENT_BASE + plataforma.campos_recurso)
-        plataforma.remover_recurso(manifest)
+                             ff.ENVIRONMENT_BASE + platform.campos_recurso)
+        platform.remover_recurso(manifest)
     worktree = run.f.get("worktree", "-")
     branch = run.f.get("branch", "-")
     message = (f"Entrega validada pelo QA em {worktree}; ticket {run.key}; branch {branch}. O envio exige review: "
@@ -919,7 +919,7 @@ def _remote_contains(run: Run) -> tuple[bool, str]:
     if not repo or branch in ("", "-") or not validated or validated == "-":
         return False, "SHA validado ou branch ausente"
     proof, reason = _branch_contains(repo, branch, validated)
-    publicacao = next((m for nota in reversed(run.notes) if (m := PUBLICACAO.search(nota))), None)
+    publicacao = next((m for note in reversed(run.notes) if (m := PUBLICACAO.search(note))), None)
     if proof or publicacao is None:
         return proof, reason
     published_branch, start, published = publicacao.groups()
@@ -928,11 +928,11 @@ def _remote_contains(run: Run) -> tuple[bool, str]:
         return False, reason
     validated_id = _patch_id(repo, run.f.get("base", "").rpartition(" @ ")[2], validated)
     if not validated_id or validated_id != _patch_id(repo, start, published):
-        return False, "patch publicado diferente do validado"
+        return False, "patch publicado differs from validado"
     return True, published
 
 
-def _branch_contains(repo: str, branch: str, validated: str, quem: str = "SHA validado") -> tuple[bool, str]:
+def _branch_contains(repo: str, branch: str, validated: str, who: str = "SHA validado") -> tuple[bool, str]:
     result = subprocess.run(["git", "-C", repo, "ls-remote", "origin", f"refs/heads/{branch}"],
                             capture_output=True, text=True)
     if result.returncode:
@@ -949,7 +949,7 @@ def _branch_contains(repo: str, branch: str, validated: str, quem: str = "SHA va
         return False, "ancestralidade remota indisponível"
     ancestor = subprocess.run(["git", "-C", repo, "merge-base", "--is-ancestor", validated, remote_sha],
                               capture_output=True)
-    return (ancestor.returncode == 0, remote_sha if ancestor.returncode == 0 else f"{quem} não está no remoto")
+    return (ancestor.returncode == 0, remote_sha if ancestor.returncode == 0 else f"{who} não está no remoto")
 
 
 def teardown(prompt: str) -> dict:
@@ -980,11 +980,11 @@ def teardown(prompt: str) -> dict:
         return {"status": "manifest-missing", "run_id": run_id, "final_phase": run.f.get("phase"),
                 "sandbox": str(root)}
     try:
-        plataforma = obter(do_cenario(root))
+        platform = obter(do_cenario(root))
     except PlataformaDesconhecida:
-        plataforma = None
+        platform = None
     manifest = ff.fields(manifest_path.read_text(),
-                         ff.ENVIRONMENT_BASE + (plataforma.campos_recurso if plataforma else ()))
+                         ff.ENVIRONMENT_BASE + (platform.campos_recurso if platform else ()))
     state = manifest.get("teardown", "")
     if state.startswith("done"):
         return {"status": "already-done", "run_id": run_id, "final_phase": run.f.get("phase"),
@@ -1017,7 +1017,7 @@ def teardown(prompt: str) -> dict:
         return {"status": "worker-state-refused", "run_id": run_id, "final_phase": run.f.get("phase"),
                 "sandbox": str(root)}
 
-    if plataforma is None:
+    if platform is None:
         _record(root, "teardown_refused", reason="plataforma ausente")
         return {"status": "platform-refused", "run_id": run_id, "final_phase": run.f.get("phase"),
                 "sandbox": str(root)}
@@ -1029,7 +1029,7 @@ def teardown(prompt: str) -> dict:
                                 capture_output=True, text=True)
         if result.returncode:
             reasons.append("worktree suja ou não removível")
-    reasons.extend(plataforma.teardown(root, run_id, manifest, worktree_removida=not worktree.exists()))
+    reasons.extend(platform.teardown(root, run_id, manifest, worktree_removida=not worktree.exists()))
     shutil.rmtree(worktree.parent / f".fire-inputs-{run_id}", ignore_errors=True)
 
     status = "partial" if reasons else "done"

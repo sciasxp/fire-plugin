@@ -1,20 +1,20 @@
 #!/bin/sh
-# Access probe do Fire. Uso: sh probe.sh <worktree> <insumos> <relatório em run_dir> <comando> [argumento...]
-# Cria e apaga .fire-probe na worktree e em insumos, executa o comando da plataforma dentro da worktree e grava o relatório.
-# Sai com 0 só quando tudo funcionou; erros das ferramentas seguem no stderr.
-[ "$#" -ge 4 ] || { echo "uso: sh probe.sh <worktree> <insumos> <relatório> <comando> [argumento...]" >&2; exit 2; }
+# Fire access probe. Usage: sh probe.sh <worktree> <inputs> <report in run_dir> <command> [argument...]
+# Creates and deletes .fire-probe in the worktree and in inputs, runs the platform command in the worktree and writes the report.
+# Exits with 0 only when everything worked; tool errors stay on stderr.
+[ "$#" -ge 4 ] || { echo "usage: sh probe.sh <worktree> <inputs> <report> <command> [argument...]" >&2; exit 2; }
 wt=$1
 status=0
 report=""
 for dir in "$1" "$2"; do
-  # `true`, não `:`: no dash, redirecionamento que falha num builtin especial encerra o script
-  if true > "$dir/.fire-probe" && rm "$dir/.fire-probe"; then result=ok; else result=falhou; status=1; fi
-  report="$report- escrita em $dir: $result
+  # `true`, not `:`: in dash, a failed redirection on a special builtin ends the script
+  if true > "$dir/.fire-probe" && rm "$dir/.fire-probe"; then result=ok; else result=failed; status=1; fi
+  report="$report- write to $dir: $result
 "
 done
 out=$3
 shift 3
-if (cd "$wt" && "$@" > /dev/null); then result=ok; else result=falhou; status=1; fi
+if (cd "$wt" && "$@" > /dev/null); then result=ok; else result=failed; status=1; fi
 report="$report- $*: $result
 "
 printf '# Access probe\n\n%s' "$report" > "$out" || status=1

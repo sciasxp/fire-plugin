@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Monta o pedido de um papel a partir do modelo em `skills/fire/pedidos/` e dos arquivos da execução.
+"""Assembles a role's request from the template in `skills/fire/pedidos/` and the run files.
 
-O modelo tem campos `{{name}}` e blocos `{{#name}}...{{/name}}`, que ficam só quando a condição vale. Ao texto
-preenchido, `assemble` acrescenta `pedidos/comum.md` e `pedidos/hosts/<host>.md` e grava o pedido em
-`<run_dir>/requests/`. Quem chama é `request.py assemble`, que confere o arquivo gravado antes do envio.
+The template has `{{name}}` fields and `{{#name}}...{{/name}}` blocks, kept only when the condition holds. To the filled
+text, `assemble` appends `pedidos/comum.md` and `pedidos/hosts/<host>.md` and writes the request to
+`<run_dir>/requests/`. The caller is `request.py assemble`, which checks the written file before sending.
 
-No Critic, no Reviewer e no Pilot, os trechos que a skill também usa (o modelo de `contract-rN-critique.md`, o de
-`review-NN.md`, a política e os tetos do auto drive, o modelo de `pilot-NN.md`) são lidos da skill a cada pedido:
-trecho ausente ou repetido sai com 2."""
+For the Critic, the Reviewer and the Pilot, the excerpts the skill also uses (the `contract-rN-critique.md` template, the
+`review-NN.md` one, the autodrive policy and caps, the `pilot-NN.md` template) are read from the skill on each request:
+a missing or repeated excerpt exits with 2."""
 from __future__ import annotations
 
 import json
@@ -22,545 +22,546 @@ import final
 import request
 import rounds
 
-MODELOS = Path(__file__).resolve().parent.parent / "pedidos"
-BLOCO = re.compile(r"\{\{#([a-z_]+)\}\}(.*?)\{\{/\1\}\}", re.S)
-CAMPO = re.compile(r"\{\{([a-z_]+)\}\}")
-NOTA_TESTE_ALVO = re.compile(r"^- \S+ effective test: (.+?)\s*$", re.M)
-INDICE_PADRAO = "_docs/ddd/state/ontology-index.jsonl"
-DOMINIO_PADRAO = "DemoAppTests/DomainInvariants"
-ONTOLOGIA_MUDA = re.compile(r"^- (creates|changes|retires):", re.M)
-ONTOLOGIA_EVIDENCIA = re.compile(r"^- (creates|changes):", re.M)
-VARIANTES = {"Planner": "retry", "Developer": "retry", "QA": "reask",  # seguimento ao mesmo worker; `gate` é pedido novo
+TEMPLATES = Path(__file__).resolve().parent.parent / "pedidos"
+BLOCK = re.compile(r"\{\{#([a-z_]+)\}\}(.*?)\{\{/\1\}\}", re.S)
+FIELD = re.compile(r"\{\{([a-z_]+)\}\}")
+TARGET_TEST_NOTE = re.compile(r"^- \S+ effective test: (.+?)\s*$", re.M)
+DEFAULT_INDEX = "_docs/ddd/state/ontology-index.jsonl"
+DEFAULT_DOMAIN = "DemoAppTests/DomainInvariants"
+ONTOLOGY_CHANGES = re.compile(r"^- (creates|changes|retires):", re.M)
+ONTOLOGY_EVIDENCE = re.compile(r"^- (creates|changes):", re.M)
+VARIANTS = {"Planner": "retry", "Developer": "retry", "QA": "reask",  # follow-up to the same worker; `gate` is a new request
              "Critic": "retry", "Reviewer": "retry", "Pilot": "retry"}
-CRITERIO = ("relatório gravado na saída antes de responder; depois responda FIRE-DONE {saida} ou, se não der, "
-            "FIRE-BLOCKED {saida} com motivo, evidência e ação necessária")
+CRITERIA = ("report written to the output before answering; then answer FIRE-DONE {output} or, if not possible, "
+            "FIRE-BLOCKED {output} with reason, evidence and required action")
 
-TICKET_TITULO = re.compile(r"^# (\S+) (.+?)\s*$", re.M)
-CONTRATO_N = re.compile(r"contract-r(\d+)\.md")
+TICKET_TITLE = re.compile(r"^# (\S+) (.+?)\s*$", re.M)
+CONTRACT_N = re.compile(r"contract-r(\d+)\.md")
 BASE = re.compile(r"(\S+) @ ([0-9a-f]{7,40})")
-CRITERIO_REASK = ("relatório com - run, - round, - contract, - commit, - verdict: PASS|FAIL|BLOCKED e uma "
-                  "linha | En | resultado | evidence/r{nn}-<arquivo> | por expectativa; depois responda "
-                  "FIRE-DONE {saida} ou FIRE-BLOCKED {saida}")
+CRITERIA_REASK = ("report with - run, - round, - contract, - commit, - verdict: PASS|FAIL|BLOCKED and one "
+                  "line | En | result | evidence/r{nn}-<file> | per expectation; then answer "
+                  "FIRE-DONE {output} ou FIRE-BLOCKED {output}")
 
 
-SKILL = MODELOS.parent / "SKILL.md"
-AUTODRIVE = MODELOS.parent / "modos" / "autodrive.md"
-REVISAO = MODELOS.parent / "modos" / "revisao.md"
+SKILL = TEMPLATES.parent / "SKILL.md"
+AUTODRIVE = TEMPLATES.parent / "modos" / "autodrive.md"
+REVISION = TEMPLATES.parent / "modos" / "revisao.md"
 REVIEW = final.REVIEW
-GATE_PILOTO = re.compile(r"contract|limit|decision|review-(\d{2})")
-LACUNA = re.compile(r"- ((?:open|resolved) gap): (.*)")
-DIARIO = re.compile(r"^\|\s*(\d{4}-\d\d-\d\dT[\d:]+Z)\s*\|[^|]*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|[^|]*\|\s*([^|]*?)\s*\|",
+PILOT_GATE = re.compile(r"contract|limit|decision|review-(\d{2})")
+GAP = re.compile(r"- ((?:open|resolved) gap): (.*)")
+JOURNAL = re.compile(r"^\|\s*(\d{4}-\d\d-\d\dT[\d:]+Z)\s*\|[^|]*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|[^|]*\|\s*([^|]*?)\s*\|",
                     re.M)
-CATALOGO_REVIEW = ["Fix a selection (`answer:` com os ids, ex.: `fix F1 F2`)", "Approve without fixes"]
-FALHA = "Fail (rótulo reservado do Pilot; o motivo vai em `answer:`)"
-TETOS = {"contract": ("No máximo 3 revisões de contrato",),  # itens de `## Tetos` que afetam cada gate
+REVIEW_CATALOG = ["Fix a selection (`answer:` with the ids, e.g. `fix F1 F2`)", "Approve without fixes"]
+FAILURE = "Fail (label reserved for the Pilot; the reason goes in `answer:`)"
+CAPS = {"contract": ("No máximo 3 revisões de contrato",),  # items of `## Tetos` that affect each gate
          "review": ("No máximo 3 revisões de código", "No máximo uma rodada de correção só de `minor`"),
          "limit": ("Rodadas:",), "decision": ("A regra da skill de duas tentativas",)}
 
 
-class Falta(Exception):
-    """Dado da execução que impede o pedido e que o Orchestrator corrige (saída 1 de `request.py assemble`)."""
+class Missing(Exception):
+    """Run data that blocks the request and that the Orchestrator fixes (exit 1 of `request.py assemble`)."""
 
 
-def preencher(modelo: str, campos: dict[str, str], ligados: set[str]) -> str:
-    texto = modelo
-    while BLOCO.search(texto):  # bloco dentro de bloco
-        texto = BLOCO.sub(lambda bloco: bloco[2] if bloco[1] in ligados else "", texto)
+def fill(template: str, fields: dict[str, str], enabled: set[str]) -> str:
+    text = template
+    while BLOCK.search(text):  # block inside block
+        text = BLOCK.sub(lambda block: block[2] if block[1] in enabled else "", text)
 
-    def valor(campo: re.Match[str]) -> str:
-        if campo[1] not in campos:
-            raise request.Uso(f"campo sem valor: {{{{{campo[1]}}}}}")
-        return campos[campo[1]]
+    def value(field: re.Match[str]) -> str:
+        if field[1] not in fields:
+            raise request.Usage(f"field without a value: {{{{{field[1]}}}}}")
+        return fields[field[1]]
 
-    return re.sub(r"\n{3,}", "\n\n", CAMPO.sub(valor, texto))
-
-
-def trecho(arquivo: Path, padrao: str) -> str:
-    """O único trecho de `arquivo` que casa `padrao` (o grupo 1, se houver); ausente ou repetido é `Uso`."""
-    achados = re.findall(padrao, arquivo.read_text(encoding="utf-8"), re.M | re.S)
-    if len(achados) != 1:
-        raise request.Uso(f"{arquivo.name}: {len(achados)} trechos para {padrao!r}, esperado 1")
-    return achados[0]
+    return re.sub(r"\n{3,}", "\n\n", FIELD.sub(value, text))
 
 
-def comando_efetivo(ex: rounds.Execucao, campo: str) -> str:
-    """`test` ou `gate` como a execução roda: o da última nota `<campo> efetivo:`, sem troca; senão o
-    do perfil, com `{WORKTREE}` trocado pela worktree e o placeholder da plataforma pelo UDID de `environment.md` quando
-    vem depois de `id=`, ou por `fire-<execução>` (o nome que o `step.py gate` usa)."""
-    if campo == "gate":
-        return rounds.comando_do_gate(ex)
-    if efetivo := NOTA_TESTE_ALVO.findall(ex.texto):
-        return efetivo[-1]
-    comando, marca = ex.perfil[campo], ex.placeholder
-    if marca != "-":
-        partes = comando.split(marca)
-        comando = partes[0]
-        for parte in partes[1:]:
-            if comando.endswith("id="):
-                if not ex.destinos:
-                    raise Falta(f"environment.md sem UDID para o {campo}")
-                comando += sorted(ex.destinos)[0]
+def excerpt(file: Path, default: str) -> str:
+    """The only excerpt of `file` that matches `default` (group 1, if any); missing or repeated is `Usage`."""
+    findings = re.findall(default, file.read_text(encoding="utf-8"), re.M | re.S)
+    if len(findings) != 1:
+        raise request.Usage(f"{file.name}: {len(findings)} excerpts for {default!r}, expected 1")
+    return findings[0]
+
+
+def effective_command(ex: rounds.Run, field: str) -> str:
+    """`test` or `gate` as the run executes it: the one in the last `effective <field>:` note, unchanged; otherwise the
+    profile's, with `{WORKTREE}` replaced by the worktree and the platform placeholder by the UDID in `environment.md`
+    when it follows `id=`, or by `fire-<run>` (the name `step.py gate` uses)."""
+    if field == "gate":
+        return rounds.gate_command(ex)
+    if effective := TARGET_TEST_NOTE.findall(ex.text):
+        return effective[-1]
+    command, mark = ex.profile[field], ex.placeholder
+    if mark != "-":
+        parts = command.split(mark)
+        command = parts[0]
+        for part in parts[1:]:
+            if command.endswith("id="):
+                if not ex.destinations:
+                    raise Missing(f"environment.md without a UDID for {field}")
+                command += sorted(ex.destinations)[0]
             else:
-                comando += f"fire-{ex.id}"
-            comando += parte
-    return request.project.trocar_worktree(comando, ex.worktree)
+                command += f"fire-{ex.id}"
+            command += part
+    return request.project.replace_worktree(command, ex.worktree)
 
 
-def _cabecalho(run: dict[str, str], diretorio: str, saida: Path) -> dict[str, str]:
+def _header(run: dict[str, str], directory: str, output: Path) -> dict[str, str]:
     return {"run": run.get("run", ""), "phase": run.get("phase", ""), "round": run.get("round", ""),
-            "contract": run.get("contract", ""), "directory": diretorio, "output": str(saida),
-            "criteria": CRITERIO.format(saida=saida)}
+            "contract": run.get("contract", ""), "directory": directory, "output": str(output),
+            "criteria": CRITERIA.format(output=output)}
 
 
-LIMITE_PADRAO = 5
-DECISAO_LIMITE = re.compile(r'^- \S+ limit \S+(?: \[limit\])?(?: \(pilot\))?: "(.*)"$', re.M)
+DEFAULT_LIMIT = 5
+LIMIT_DECISION = re.compile(r'^- \S+ limit \S+(?: \[limit\])?(?: \(pilot\))?: "(.*)"$', re.M)
 
 
-def limite_rodadas(texto_run: str) -> int:
-    """Limite de rodadas vigente: o padrão de 5, ou o total da última decisão `limit` de `## Decisions` (o último
-    número da resposta, maior que o anterior); sem número legível, soma 5 por decisão `limit`."""
-    limite = LIMITE_PADRAO
-    for resposta in DECISAO_LIMITE.findall(final.secao(texto_run, "Decisions")):
-        numeros = [int(n) for n in re.findall(r"\d+", resposta)]
-        limite = numeros[-1] if numeros and numeros[-1] > limite else limite + 5
-    return limite
+def round_limit(run_text: str) -> int:
+    """Round limit in force: the default of 5, or the total in the last `limit` decision of `## Decisions` (the last
+    number in the answer, greater than the previous one); without a readable number, adds 5 per `limit` decision."""
+    limit = DEFAULT_LIMIT
+    for answer in LIMIT_DECISION.findall(final.section(run_text, "Decisions")):
+        numbers = [int(n) for n in re.findall(r"\d+", answer)]
+        limit = numbers[-1] if numbers and numbers[-1] > limit else limit + 5
+    return limit
 
 
-def _envoltorio(ex: rounds.Execucao, campos: dict[str, str], ligados: set[str]) -> None:
-    if (envoltorio := ex.perfil.get("command_wrapper", "-")) != "-":
-        campos["command_wrapper"] = envoltorio
-        ligados.add("command_wrapper")
+def _wrapper(ex: rounds.Run, fields: dict[str, str], enabled: set[str]) -> None:
+    if (wrapper := ex.profile.get("command_wrapper", "-")) != "-":
+        fields["command_wrapper"] = wrapper
+        enabled.add("command_wrapper")
 
 
-def _comum(papel: str, ex: rounds.Execucao, run: dict[str, str], run_dir: Path,
-           campos: dict[str, str], ligados: set[str]) -> None:
-    """Literais de Developer e QA: `Trabalhe só em`, a rodada contra o limite, a autorização do papel e os
-    obstáculos de rodadas anteriores."""
-    _envoltorio(ex, campos, ligados)
-    campos["trabalhe_so"] = request.TRABALHE_SO
-    campos["rodadas"] = (f"Esta é a rodada {ex.nn} de até {limite_rodadas((run_dir / 'run.md').read_text(encoding='utf-8'))}"
-                         "; passado o limite, o humano decide se o Fire continua.")
-    if ex.perfil.get("execution_authorization") == "contract":
-        campos["autorizacao"] = request.AUTORIZACAO[papel]
-        ligados.add("autorizacao")
-    if linhas := request.obstaculos(run_dir, papel, run)[0]:
-        campos["obstaculos"] = "\n".join(f"- {linha}" for linha in linhas)
-        ligados.add("obstaculos")
+def _common(role: str, ex: rounds.Run, run: dict[str, str], run_dir: Path,
+           fields: dict[str, str], enabled: set[str]) -> None:
+    """Developer and QA literals: `Work only in`, the round against the limit, the role's authorization and the
+    obstacles from previous rounds."""
+    _wrapper(ex, fields, enabled)
+    fields["work_only"] = request.WORK_ONLY
+    fields["rounds"] = (f"This is round {ex.nn} of at most {round_limit((run_dir / 'run.md').read_text(encoding='utf-8'))}"
+                         "; past the limit, the human decides whether Fire continues.")
+    if ex.profile.get("execution_authorization") == "contract":
+        fields["authorization"] = request.AUTHORIZATION[role]
+        enabled.add("authorization")
+    if lines := request.obstacles(run_dir, role, run)[0]:
+        fields["obstacles"] = "\n".join(f"- {line}" for line in lines)
+        enabled.add("obstacles")
 
 
-def _programador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rounds.Execucao(run_dir, "test", "gate")
-    contrato = ex.contrato()
-    arquivos = [linha.strip() for linha in final.secao(contrato, "Files").splitlines()
-                if linha.strip().startswith("- ")]
-    if not arquivos:
-        raise Falta("contrato sem ## Files")
-    pilha = ex.perfil.get("pilha", "").splitlines()
-    if len(pilha) != 2:
-        raise Falta(f"project.md: ## Stack precisa de duas linhas, tem {len(pilha)}")
-    sufixo = "-retry" if variante == "retry" else ""
-    campos = {**_cabecalho(ex.run, ex.worktree, ex.insumos / f"round-{ex.nn}-build{sufixo}.md"),
-              "implementacao": str(ex.insumos / "implementation.md"), "ticket": str(ex.insumos / "ticket.md"),
-              "arquivos": "\n".join(arquivos), "pilha": "\n".join(pilha),
-              "test": comando_efetivo(ex, "test"), "gate": comando_efetivo(ex, "gate")}
-    ligados: set[str] = set()
-    conhecimento = final.secao(contrato, "Knowledge").strip()
-    if conhecimento and conhecimento != "-":
-        ligados.add("knowledge")
-    if ex.perfil.get("ontology") == "yes" and ONTOLOGIA_MUDA.search(final.secao(contrato, "Ontology")):
-        ligados.add("ontology")
-        campos["dominio_ontologia"] = dominio_da_ontologia(ex.run.get("repository", ""), _base(ex.run)[2])
-    _comum("Developer", ex, ex.run, run_dir, campos, ligados)
-    return f"developer-r{ex.nn}{sufixo}", campos, ligados
+def _developer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    ex = rounds.Run(run_dir, "test", "gate")
+    contract = ex.contract()
+    files = [line.strip() for line in final.section(contract, "Files").splitlines()
+                if line.strip().startswith("- ")]
+    if not files:
+        raise Missing("contract without ## Files")
+    stack = ex.profile.get("stack", "").splitlines()
+    if len(stack) != 2:
+        raise Missing(f"project.md: ## Stack needs two lines, has {len(stack)}")
+    suffix = "-retry" if variant == "retry" else ""
+    fields = {**_header(ex.run, ex.worktree, ex.inputs_dir / f"round-{ex.nn}-build{suffix}.md"),
+              "implementation": str(ex.inputs_dir / "implementation.md"), "ticket": str(ex.inputs_dir / "ticket.md"),
+              "files": "\n".join(files), "stack": "\n".join(stack),
+              "test": effective_command(ex, "test"), "gate": effective_command(ex, "gate")}
+    enabled: set[str] = set()
+    knowledge = final.section(contract, "Knowledge").strip()
+    if knowledge and knowledge != "-":
+        enabled.add("knowledge")
+    if ex.profile.get("ontology") == "yes" and ONTOLOGY_CHANGES.search(final.section(contract, "Ontology")):
+        enabled.add("ontology")
+        fields["ontology_domain"] = ontology_domain(ex.run.get("repository", ""), _base(ex.run)[2])
+    _common("Developer", ex, ex.run, run_dir, fields, enabled)
+    return f"developer-r{ex.nn}{suffix}", fields, enabled
 
 
-def codigo_do_gate(texto_run: str, nn: str) -> str | None:
-    """O código da última nota `gate rNN:` de `run.md`, ou `None` sem nota."""
-    return next(iter(reversed(re.findall(rf"^- \S+ gate r{nn}: (\d+)\s*$", texto_run, re.M))), None)
+def gate_code(run_text: str, nn: str) -> str | None:
+    """The code in the last `gate rNN:` note of `run.md`, or `None` without a note."""
+    return next(iter(reversed(re.findall(rf"^- \S+ gate r{nn}: (\d+)\s*$", run_text, re.M))), None)
 
 
-def _log_do_gate(run_dir: Path, nn: str) -> Path:
+def _gate_log(run_dir: Path, nn: str) -> Path:
     return run_dir / "evidence" / f"r{nn}-gate-orchestrator.txt"
 
 
-def _correcao_rapida(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
-    """Variante `gate` do Developer (`modos/revisao.md`, "Correção rápida"): um worker novo conserta o que o gate
-    apontou. O log vai para `<insumos>`, porque o Developer não recebe o `run_dir`."""
-    ex = rounds.Execucao(run_dir, "test", "gate")
-    if codigo_do_gate(ex.texto, ex.nn) in (None, "0"):
-        raise Falta(f"gate r{ex.nn} sem falha registrada: a correção rápida parte do gate vermelho")
-    k = next((k for k in (1, 2) if not (ex.insumos / f"gate-r{ex.nn}-fix-{k}.md").exists()), None)
+def _quick_fix(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
+    """`gate` variant of the Developer (`modos/revisao.md`, "Correção rápida"): a new worker fixes what the gate
+    reported. The log goes to `<inputs>`, because the Developer does not receive the `run_dir`."""
+    ex = rounds.Run(run_dir, "test", "gate")
+    if gate_code(ex.text, ex.nn) in (None, "0"):
+        raise Missing(f"gate r{ex.nn} without a recorded failure: the quick fix starts from a red gate")
+    k = next((k for k in (1, 2) if not (ex.inputs_dir / f"gate-r{ex.nn}-fix-{k}.md").exists()), None)
     if k is None:
-        raise Falta(f"duas correções rápidas já feitas em r{ex.nn}: leve o caso ao gate decision")
-    log = ex.insumos / f"gate-r{ex.nn}-fix-{k}.log"
+        raise Missing(f"two quick fixes already made in r{ex.nn}: take the case to the decision gate")
+    log = ex.inputs_dir / f"gate-r{ex.nn}-fix-{k}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    request.gravar_atomico(log, _log_do_gate(run_dir, ex.nn).read_bytes())
-    campos = {**_cabecalho(ex.run, ex.worktree, log.with_suffix(".md")), "tentativa": str(k), "gate_log": str(log),
-              "gate": comando_efetivo(ex, "gate"), "test": comando_efetivo(ex, "test"),
-              "implementacao": str(ex.insumos / "implementation.md"), "trabalhe_so": request.TRABALHE_SO}
-    ligados: set[str] = set()
-    _envoltorio(ex, campos, ligados)
-    if ex.perfil.get("execution_authorization") == "contract":
-        campos["autorizacao"] = request.AUTORIZACAO["Developer"]
-        ligados.add("autorizacao")
-    return f"developer-r{ex.nn}-gate-{k}", campos, ligados
+    request.write_atomic(log, _gate_log(run_dir, ex.nn).read_bytes())
+    fields = {**_header(ex.run, ex.worktree, log.with_suffix(".md")), "attempt": str(k), "gate_log": str(log),
+              "gate": effective_command(ex, "gate"), "test": effective_command(ex, "test"),
+              "implementation": str(ex.inputs_dir / "implementation.md"), "work_only": request.WORK_ONLY}
+    enabled: set[str] = set()
+    _wrapper(ex, fields, enabled)
+    if ex.profile.get("execution_authorization") == "contract":
+        fields["authorization"] = request.AUTHORIZATION["Developer"]
+        enabled.add("authorization")
+    return f"developer-r{ex.nn}-gate-{k}", fields, enabled
 
 
-def _recursos(run_dir: Path) -> str:
-    """Linhas de recurso de `environment.md`: as que vêm depois de `worktree` e antes de `teardown`."""
-    arquivo, linhas, dentro = run_dir / "environment.md", [], False
-    for linha in arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []:
-        if not (casou := request.CAMPO_RUN.fullmatch(linha.strip())):
+def _resources(run_dir: Path) -> str:
+    """Resource lines of `environment.md`: those after `worktree` and before `teardown`."""
+    file, lines, inside = run_dir / "environment.md", [], False
+    for line in file.read_text(encoding="utf-8").splitlines() if file.is_file() else []:
+        if not (match := request.RUN_FIELD.fullmatch(line.strip())):
             continue
-        if casou[1].strip() == "teardown":
+        if match[1].strip() == "teardown":
             break
-        if dentro:
-            linhas.append(linha.strip())
-        dentro = dentro or casou[1].strip() == "worktree"
-    return "\n".join(linhas) or "-"
+        if inside:
+            lines.append(line.strip())
+        inside = inside or match[1].strip() == "worktree"
+    return "\n".join(lines) or "-"
 
 
-def _qa(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rounds.Execucao(run_dir, "test")
+def _qa(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    ex = rounds.Run(run_dir, "test")
     commit = rounds.head(ex.worktree)
     if not commit:
-        raise Falta(f"HEAD ilegível em {ex.worktree}")
-    if not re.search(rf"^- \S+ build r{ex.nn}: rounds\.py 0\s*$", ex.texto, re.M):
-        raise Falta(f"build r{ex.nn} sem nota: rode step.py build")
-    sufixo = "-reask" if variante == "reask" else ""
-    saida = run_dir / f"round-{ex.nn}-qa{sufixo}.md"
-    campos = {**_cabecalho(ex.run, ex.worktree, saida), "commit": commit,
-              "contrato_caminho": str(run_dir / ex.run["contract"]), "recursos": _recursos(run_dir),
-              "run_dir": str(run_dir), "prefixo": f"evidence/r{ex.nn}-",
-              "test": comando_efetivo(ex, "test")}
-    if variante == "reask":
-        campos["criteria"] = CRITERIO_REASK.format(nn=ex.nn, saida=saida)
-    ligados = {"commit"}
-    if ex.perfil.get("ontology") == "yes" and ONTOLOGIA_EVIDENCIA.search(final.secao(ex.contrato(), "Ontology")):
-        ligados.add("ontology")
+        raise Missing(f"unreadable HEAD in {ex.worktree}")
+    if not re.search(rf"^- \S+ build r{ex.nn}: rounds\.py 0\s*$", ex.text, re.M):
+        raise Missing(f"build r{ex.nn} without a note: run step.py build")
+    suffix = "-reask" if variant == "reask" else ""
+    output = run_dir / f"round-{ex.nn}-qa{suffix}.md"
+    fields = {**_header(ex.run, ex.worktree, output), "commit": commit,
+              "contract_path": str(run_dir / ex.run["contract"]), "resources": _resources(run_dir),
+              "run_dir": str(run_dir), "prefix": f"evidence/r{ex.nn}-",
+              "test": effective_command(ex, "test")}
+    if variant == "reask":
+        fields["criteria"] = CRITERIA_REASK.format(nn=ex.nn, output=output)
+    enabled = {"commit"}
+    if ex.profile.get("ontology") == "yes" and ONTOLOGY_EVIDENCE.search(final.section(ex.contract(), "Ontology")):
+        enabled.add("ontology")
     try:
-        appearance.tabela(ex.contrato())
-        ligados.add("aparencia")
-    except appearance.Uso:
+        appearance.table(ex.contract())
+        enabled.add("appearance")
+    except appearance.Usage:
         pass
-    _comum("QA", ex, ex.run, run_dir, campos, ligados)
-    return f"qa-r{ex.nn}{sufixo}", campos, ligados
+    _common("QA", ex, ex.run, run_dir, fields, enabled)
+    return f"qa-r{ex.nn}{suffix}", fields, enabled
 
 
-def _perfil(run_dir: Path) -> dict[str, str]:
-    projeto = run_dir / "project.md"
-    if not projeto.is_file():
-        raise request.Uso(f"project.md ausente: {projeto}")
-    return request.project.carregar(projeto)
+def _profile(run_dir: Path) -> dict[str, str]:
+    project_name = run_dir / "project.md"
+    if not project_name.is_file():
+        raise request.Usage(f"missing project.md: {project_name}")
+    return request.project.load(project_name)
 
 
-def _campos_da_ontologia(repo: str, sha: str, campos: tuple[str, ...]) -> list[str] | None:
-    """Os campos de texto do `ontologia.json` em `<sha>`, ou `None` em base sem o arquivo. `ontologia.json` que existe e
-    não dá um dos campos é erro, não motivo para cair no caminho padrão. Lê só pelo SHA, nunca pelo checkout."""
-    arvore = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", sha, "--", "ontologia.json"],
+def _ontology_fields(repo: str, sha: str, fields: tuple[str, ...]) -> list[str] | None:
+    """The text fields of `ontologia.json` at `<sha>`, or `None` for a base without the file. An `ontologia.json` that
+    exists but lacks one of the fields is an error, not a reason to fall back to the default path. Reads only by SHA,
+    never from the checkout."""
+    tree = subprocess.run(["git", "-C", repo, "ls-tree", "--name-only", sha, "--", "ontologia.json"],
                             capture_output=True, text=True)
-    if arvore.returncode:  # SHA ausente ou repositório inválido não é "base sem ontologia"
-        raise Falta(f"base {sha} ilegível em {repo or '(repositório vazio)'}: {arvore.stderr.strip()}")
-    if not arvore.stdout.strip():
+    if tree.returncode:  # a missing SHA or invalid repository is not a "base without ontology"
+        raise Missing(f"unreadable base {sha} in {repo or '(empty repository)'}: {tree.stderr.strip()}")
+    if not tree.stdout.strip():
         return None
-    lido = subprocess.run(["git", "-C", repo, "show", f"{sha}:ontologia.json"], capture_output=True)
-    if lido.returncode:
-        raise Falta(f"ontologia.json ilegível em {sha}: {lido.stderr.decode(errors='replace').strip()}")
+    read_text = subprocess.run(["git", "-C", repo, "show", f"{sha}:ontologia.json"], capture_output=True)
+    if read_text.returncode:
+        raise Missing(f"unreadable ontologia.json at {sha}: {read_text.stderr.decode(errors='replace').strip()}")
     try:
-        dados = json.loads(lido.stdout)  # bytes: UTF-8 inválido também é ValueError
+        data = json.loads(read_text.stdout)  # bytes: invalid UTF-8 is also a ValueError
     except ValueError:
-        dados = None
-    valores = []
-    for campo in campos:
-        valor = dados.get(campo) if isinstance(dados, dict) else None
-        if not isinstance(valor, str) or not valor.strip():
-            raise Falta(f"ontologia.json em {sha} sem o campo `{campo}` (texto com o caminho), com JSON inválido ou fora de UTF-8")
-        valores.append(valor.strip())
-    return valores
+        data = None
+    values = []
+    for field in fields:
+        value = data.get(field) if isinstance(data, dict) else None
+        if not isinstance(value, str) or not value.strip():
+            raise Missing(f"ontologia.json at {sha} without the field `{field}` (text with the path), with invalid JSON or not UTF-8")
+        values.append(value.strip())
+    return values
 
 
-def indice_da_ontologia(repo: str, sha: str) -> str:
-    """O caminho do índice da ontologia na base; em base sem `ontologia.json`, o caminho padrão (o arquivo ausente na
-    base vira nota no contrato)."""
-    lido = _campos_da_ontologia(repo, sha, ("indice",))
-    return lido[0] if lido else INDICE_PADRAO
+def ontology_index(repo: str, sha: str) -> str:
+    """The path of the ontology index at the base; for a base without `ontologia.json`, the default path (a file missing
+    at the base becomes a note in the contract)."""
+    read_text = _ontology_fields(repo, sha, ("indice",))
+    return read_text[0] if read_text else DEFAULT_INDEX
 
 
-def dominio_da_ontologia(repo: str, sha: str) -> str:
-    """A pasta das regras na base, `<testes>/<dominio>` do `ontologia.json`; sem o arquivo, a pasta padrão."""
-    lido = _campos_da_ontologia(repo, sha, ("testes", "dominio"))
-    return "/".join(lido) if lido else DOMINIO_PADRAO
+def ontology_domain(repo: str, sha: str) -> str:
+    """The rules folder at the base, `<testes>/<dominio>` of `ontologia.json`; without the file, the default folder."""
+    read_text = _ontology_fields(repo, sha, ("testes", "dominio"))
+    return "/".join(read_text) if read_text else DEFAULT_DOMAIN
 
 
-def _ontologia(perfil_dados: dict[str, str], run: dict[str, str], sha: str, campos: dict[str, str],
-               ligados: set[str]) -> None:
-    """Só com `ontology: yes` no perfil o pedido fala de ontologia."""
-    if perfil_dados.get("ontology") != "yes":
+def _ontology(profile_data: dict[str, str], run: dict[str, str], sha: str, fields: dict[str, str],
+               enabled: set[str]) -> None:
+    """The request only mentions ontology with `ontology: yes` in the profile."""
+    if profile_data.get("ontology") != "yes":
         return
     repo = run.get("repository", "")
-    campos.update(indice_ontologia=indice_da_ontologia(repo, sha), dominio_ontologia=dominio_da_ontologia(repo, sha))
-    ligados.add("ontology")
+    fields.update(ontology_index=ontology_index(repo, sha), ontology_domain=ontology_domain(repo, sha))
+    enabled.add("ontology")
 
 
-def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, texto = request.ler_run(run_dir)
-    numero = CONTRATO_N.fullmatch(run.get("contract", ""))
+def _planner(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    run, text = request.read_run(run_dir)
+    number = CONTRACT_N.fullmatch(run.get("contract", ""))
     base = BASE.fullmatch(run.get("base", ""))
     ticket = run_dir / "ticket.md"
-    titulo = TICKET_TITULO.search(ticket.read_text(encoding="utf-8")) if ticket.is_file() else None
-    if not numero or not base or not titulo:
-        raise Falta("run.md precisa de contrato: contract-rN.md e base: <branch> @ <SHA>, e ticket.md da linha "
-                    "# <TICKET> <título>")
-    perfil_dados, n = _perfil(run_dir), int(numero[1])
-    campos = {**_cabecalho(run, str(run_dir), run_dir / run["contract"]), "key": titulo[1], "n": str(n),
+    title = TICKET_TITLE.search(ticket.read_text(encoding="utf-8")) if ticket.is_file() else None
+    if not number or not base or not title:
+        raise Missing("run.md needs contract: contract-rN.md and base: <branch> @ <SHA>, and ticket.md the line "
+                    "# <TICKET> <title>")
+    profile_data, n = _profile(run_dir), int(number[1])
+    fields = {**_header(run, str(run_dir), run_dir / run["contract"]), "key": title[1], "n": str(n),
               "ticket": str(ticket), "repository": run.get("repository", ""), "base": base[1], "sha": base[2],
-              "database_trigger": perfil_dados.get("database_trigger", "database")}
-    ligados: set[str] = set()
-    _ontologia(perfil_dados, run, base[2], campos, ligados)
-    if (caminhos := perfil_dados.get("knowledge", "-")) != "-":
-        campos["knowledge"] = " ".join(shlex.quote(c) for c in caminhos.split(";"))
-        ligados.add("knowledge")
-    if (comando := perfil_dados.get("knowledge_command", "-")) != "-":
-        campos["knowledge_command"] = f'{comando} {shlex.quote(f"{titulo[1]} {titulo[2]}")}'
-        ligados.add("knowledge_command")
-    if "ontology" in ligados and re.search(r"^- \S+ ontology: unavailable at base", texto, re.M):
-        ligados.add("ontologia_indisponivel")
+              "database_trigger": profile_data.get("database_trigger", "database")}
+    enabled: set[str] = set()
+    _ontology(profile_data, run, base[2], fields, enabled)
+    if (paths := profile_data.get("knowledge", "-")) != "-":
+        fields["knowledge"] = " ".join(shlex.quote(c) for c in paths.split(";"))
+        enabled.add("knowledge")
+    if (command := profile_data.get("knowledge_command", "-")) != "-":
+        fields["knowledge_command"] = f'{command} {shlex.quote(f"{title[1]} {title[2]}")}'
+        enabled.add("knowledge_command")
+    if "ontology" in enabled and re.search(r"^- \S+ ontology: unavailable at base", text, re.M):
+        enabled.add("ontology_unavailable")
     if n > 1:
-        campos["contrato_anterior"] = str(run_dir / f"contract-r{n - 1}.md")
-        ligados.add("revision")
+        fields["previous_contract"] = str(run_dir / f"contract-r{n - 1}.md")
+        enabled.add("revision")
     else:
-        ligados.add("primeira")  # a consulta repete o título da tarefa: só a r1 a faz
-    sufixo = "-retry" if variante == "retry" else ""
-    return f"planner-r{n}{sufixo}", campos, ligados
+        enabled.add("first")  # the lookup repeats the task title: only r1 does it
+    suffix = "-retry" if variant == "retry" else ""
+    return f"planner-r{n}{suffix}", fields, enabled
 
 
-def _sonda(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rounds.Execucao(run_dir, aceita_00=True)
-    plataforma = ex.perfil.get("platform", "")
-    sonda = request.project.carregar(request.project.arquivo_da_plataforma(plataforma)).get("probe") if plataforma else None
-    if not sonda:
-        raise Falta(f"plataforma sem sonda: {plataforma or '-'}")
-    campos = {**_cabecalho(ex.run, ex.worktree, run_dir / "probe.md"), "skill": str(Path(__file__).resolve().parent.parent),
-              "worktree": ex.worktree, "insumos": str(ex.insumos), "run_dir": str(run_dir), "probe": sonda}
-    return "probe", campos, set()
+def _probe(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    ex = rounds.Run(run_dir, accepts_00=True)
+    platform = ex.profile.get("platform", "")
+    probe = request.project.load(request.project.platform_file(platform)).get("probe") if platform else None
+    if not probe:
+        raise Missing(f"platform without a probe: {platform or '-'}")
+    fields = {**_header(ex.run, ex.worktree, run_dir / "probe.md"), "skill": str(Path(__file__).resolve().parent.parent),
+              "worktree": ex.worktree, "inputs_dir": str(ex.inputs_dir), "run_dir": str(run_dir), "probe": probe}
+    return "probe", fields, set()
 
 
 def _base(run: dict[str, str]) -> re.Match[str]:
     if not (base := BASE.fullmatch(run.get("base", ""))):
-        raise Falta("run.md precisa de base: <branch> @ <SHA>")
+        raise Missing("run.md needs base: <branch> @ <SHA>")
     return base
 
 
-def _testes_alterados(worktree: str, caminhos: str, intervalo: str) -> list[str]:
-    """Arquivos de teste que já existiam no início do intervalo e mudaram ou sumiram; o renomeado conta como apagado."""
-    feito = rounds.git(worktree, "diff", "--name-status", "-z", "--no-renames", "--diff-filter=MD", intervalo, "--", caminhos)
-    if feito.returncode != 0:
-        raise Falta(f"git diff falhou no intervalo {intervalo}: {feito.stderr.strip()}")
-    partes = feito.stdout.split("\0")
-    return [f"`{nome}`" + (" (apagado)" if estado == "D" else "") for estado, nome in zip(partes[::2], partes[1::2])]
+def _changed_tests(worktree: str, paths: str, interval: str) -> list[str]:
+    """Test files that already existed at the start of the range and changed or vanished; a renamed one is deleted."""
+    result = rounds.git(worktree, "diff", "--name-status", "-z", "--no-renames", "--diff-filter=MD", interval, "--", paths)
+    if result.returncode != 0:
+        raise Missing(f"git diff failed for the range {interval}: {result.stderr.strip()}")
+    parts = result.stdout.split("\0")
+    return [f"`{name}`" + (" (deleted)" if state == "D" else "") for state, name in zip(parts[::2], parts[1::2])]
 
 
-def _design(run_dir: Path, campos: dict[str, str], ligados: set[str]) -> None:
+def _design(run_dir: Path, fields: dict[str, str], enabled: set[str]) -> None:
     if (run_dir / "design").is_dir():
-        campos["design"] = str(run_dir / "design")
-        ligados.add("design")
+        fields["design"] = str(run_dir / "design")
+        enabled.add("design")
 
 
-def _critico(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, _ = request.ler_run(run_dir)
-    if not (numero := CONTRATO_N.fullmatch(run.get("contract", ""))):
-        raise Falta("run.md precisa de contrato: contract-rN.md")
-    n, sha, sufixo = numero[1], _base(run)[2], "-retry" if variante else ""
-    modelo = trecho(SKILL, r"^`contract-rN-critique\.md`:\s*\n+```markdown\n(.*?)```").strip()
-    campos = {**_cabecalho(run, str(run_dir), run_dir / f"contract-r{n}-critique{sufixo}.md"),
-              "ticket": str(run_dir / "ticket.md"), "contrato_caminho": str(run_dir / run["contract"]),
+def _critic(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    run, _ = request.read_run(run_dir)
+    if not (number := CONTRACT_N.fullmatch(run.get("contract", ""))):
+        raise Missing("run.md needs contract: contract-rN.md")
+    n, sha, suffix = number[1], _base(run)[2], "-retry" if variant else ""
+    template = excerpt(SKILL, r"^`contract-rN-critique\.md`:\s*\n+```markdown\n(.*?)```").strip()
+    fields = {**_header(run, str(run_dir), run_dir / f"contract-r{n}-critique{suffix}.md"),
+              "ticket": str(run_dir / "ticket.md"), "contract_path": str(run_dir / run["contract"]),
               "repository": run.get("repository", ""), "sha": sha,
-              "modelo": modelo.replace("contract-rN", f"contract-r{n}").replace("<RUN_ID>", run.get("run", "")),
-              "regras": trecho(SKILL, r"^(`verdict` é `READY`[^\n]*)$")}
-    ligados: set[str] = set()
-    _ontologia(_perfil(run_dir), run, sha, campos, ligados)
-    _design(run_dir, campos, ligados)
-    return f"critic-r{n}{sufixo}", campos, ligados
+              "template": template.replace("contract-rN", f"contract-r{n}").replace("<RUN_ID>", run.get("run", "")),
+              "rules": excerpt(SKILL, r"^(`verdict` é `READY`[^\n]*)$")}
+    enabled: set[str] = set()
+    _ontology(_profile(run_dir), run, sha, fields, enabled)
+    _design(run_dir, fields, enabled)
+    return f"critic-r{n}{suffix}", fields, enabled
 
 
-def _revisor(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, texto = request.ler_run(run_dir)
-    pedida = request.REVISAO_PEDIDA.search(run.get("next action", ""))
+def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], set[str]]:
+    run, text = request.read_run(run_dir)
+    requested = request.REQUESTED_REVIEW.search(run.get("next action", ""))
     commit = run.get("last validated commit", "")
-    if not pedida or not commit:
-        raise Falta("run.md precisa de last validated commit e da next action await Reviewer review-NN (full) "
-                    "ou (fix review-MM), da etapa 1 de modos/revisao.md")
-    nn, mm, sufixo = pedida[1], pedida[2], "-retry" if variante else ""
-    rodada_nn = run.get("round", "")
-    if codigo_do_gate(texto, rodada_nn) != "0":
-        raise Falta(f"gate r{rodada_nn} sem código 0: rode step.py gate")
-    log = _log_do_gate(run_dir, rodada_nn)
+    if not requested or not commit:
+        raise Missing("run.md needs last validated commit and the next action await Reviewer review-NN (full) "
+                    "or (fix review-MM), from stage 1 of modos/revisao.md")
+    nn, mm, suffix = requested[1], requested[2], "-retry" if variant else ""
+    round_id = run.get("round", "")
+    if gate_code(text, round_id) != "0":
+        raise Missing(f"gate r{round_id} without code 0: run step.py gate")
+    log = _gate_log(run_dir, round_id)
     if not log.is_file() or not log.read_bytes().startswith(f"commit: {commit}\n".encode()):
-        raise Falta(f"log do gate r{rodada_nn} não é do last validated commit: rode step.py gate")
-    artefatos = sorted(p for p in log.parent.glob(f"r{rodada_nn}-gate-*") if p != log)
-    modelo = trecho(REVISAO, r"^## Modelo\n.*?```markdown\n(.*?)```").strip()
-    modelo = (modelo.replace("# Review NN", f"# Review {nn}").replace("- review: NN", f"- review: {nn}")
+        raise Missing(f"gate log of r{round_id} is not from the last validated commit: run step.py gate")
+    artifact_paths = sorted(p for p in log.parent.glob(f"r{round_id}-gate-*") if p != log)
+    template = excerpt(REVISION, r"^## Modelo\n.*?```markdown\n(.*?)```").strip()
+    template = (template.replace("# Review NN", f"# Review {nn}").replace("- review: NN", f"- review: {nn}")
               .replace("<RUN_ID>", run.get("run", "")).replace("<sha completo revisado>", commit))
-    campos = {**_cabecalho(run, run.get("worktree", ""), run_dir / f"review-{nn}{sufixo}.md"), "commit": commit,
-              "contrato_caminho": str(run_dir / run.get("contract", "")), "ticket": str(run_dir / "ticket.md"),
-              "gate_log": str(log), "artefatos": ", ".join(f"`{p}`" for p in artefatos) or "-"}
-    ligados = {"commit"}
-    if correcoes := re.findall(rf"^- \S+ quick fix r{rodada_nn}: (\S+)\s*$", texto, re.M):
-        campos["correcoes"] = ", ".join(f"`{c}`" for c in correcoes)
-        causas = sorted(run_dir.glob(f"gate-r{rodada_nn}-fix-*.md"))
-        campos["causas"] = ", ".join(f"`{p}`" for p in causas) or "-"
-        ligados.add("correcao_rapida")
+    fields = {**_header(run, run.get("worktree", ""), run_dir / f"review-{nn}{suffix}.md"), "commit": commit,
+              "contract_path": str(run_dir / run.get("contract", "")), "ticket": str(run_dir / "ticket.md"),
+              "gate_log": str(log), "artifact_paths": ", ".join(f"`{p}`" for p in artifact_paths) or "-"}
+    enabled = {"commit"}
+    if fixes := re.findall(rf"^- \S+ quick fix r{round_id}: (\S+)\s*$", text, re.M):
+        fields["fixes"] = ", ".join(f"`{c}`" for c in fixes)
+        causes = sorted(run_dir.glob(f"gate-r{round_id}-fix-*.md"))
+        fields["causes"] = ", ".join(f"`{p}`" for p in causes) or "-"
+        enabled.add("quick_fix")
     if mm:
-        anterior, resposta, selecionados = final.selecao_da_revisao(run_dir, texto, mm)
-        if not anterior or resposta is None:
-            raise Falta(f"revisão de correção sem review-{mm}.md ou sem a linha adjustment review-{mm} em ## Decisions")
-        relatorio, achados = anterior.read_text(encoding="utf-8"), [a[0] for a in selecionados]
-        if not achados:
-            raise Falta(f"adjustment review-{mm} não seleciona achado de {anterior.name}: {resposta!r}")
-        campos.update(mm=mm, intervalo=f"{final.campos(relatorio).get('commit', '')}..{commit}",
-                      achados="| Id | Severity | Location | Finding | Suggestion |\n|---|---|---|---|---|\n" + "\n".join(achados))
-        modelo = modelo.replace("review-MM", f"review-{mm}")
-        ligados.add("correction")
+        previous, answer, selected = final.review_selection(run_dir, text, mm)
+        if not previous or answer is None:
+            raise Missing(f"fix review without review-{mm}.md or without the line adjustment review-{mm} in ## Decisions")
+        report, findings = previous.read_text(encoding="utf-8"), [a[0] for a in selected]
+        if not findings:
+            raise Missing(f"adjustment review-{mm} selects no finding of {previous.name}: {answer!r}")
+        fields.update(mm=mm, interval=f"{final.fields(report).get('commit', '')}..{commit}",
+                      findings="| Id | Severity | Location | Finding | Suggestion |\n|---|---|---|---|---|\n" + "\n".join(findings))
+        template = template.replace("review-MM", f"review-{mm}")
+        enabled.add("correction")
     else:
-        campos["intervalo"] = f"{_base(run)[2]}..{commit}"
-        modelo = re.sub(r"^- scope: [^\n]*\n", "", modelo, flags=re.M)
-        ligados.add("completa")
-    campos["modelo"] = modelo
-    perfil = _perfil(run_dir)
-    if alterados := _testes_alterados(run.get("worktree", ""), perfil["test_paths"], campos["intervalo"]):
-        campos["testes_alterados"] = ", ".join(alterados)
-        ligados.add("testes_alterados")
-    if perfil.get("execution_authorization") == "contract":
-        ligados.add("autorizacao_revisor")
-    _design(run_dir, campos, ligados)
-    return f"reviewer-{nn}{sufixo}", campos, ligados
+        fields["interval"] = f"{_base(run)[2]}..{commit}"
+        template = re.sub(r"^- scope: [^\n]*\n", "", template, flags=re.M)
+        enabled.add("full")
+    fields["template"] = template
+    profile = _profile(run_dir)
+    if changed := _changed_tests(run.get("worktree", ""), profile["test_paths"], fields["interval"]):
+        fields["changed_tests"] = ", ".join(changed)
+        enabled.add("changed_tests")
+    if profile.get("execution_authorization") == "contract":
+        enabled.add("reviewer_authorization")
+    _design(run_dir, fields, enabled)
+    return f"reviewer-{nn}{suffix}", fields, enabled
 
 
-def contadores(run_dir: Path, texto_run: str) -> tuple[str, str]:
-    """Os contadores dos Tetos de `modos/autodrive.md` desde a última linha `adjustment final` de `## Decisions` (ou desde o
-    início): revisões de contrato e de código pelas linhas `report` de `pilot.md` (uma por número), aumentos de
-    limite pelas linhas `gate` com `Raise` e gates `planner` pelas notas `planner: re-asked (mechanical)`."""
-    desde = max(re.findall(r"^- (\S+) adjustment final\b", final.secao(texto_run, "Decisions"), re.M), default="")
-    diario = run_dir / "pilot.md"
-    linhas = [c for c in DIARIO.findall(diario.read_text(encoding="utf-8") if diario.is_file() else "") if c[0] > desde]
-    contratos = sorted({int(n) for iso, evento, _, ref in linhas if evento == "report"
+def counters(run_dir: Path, run_text: str) -> tuple[str, str]:
+    """The counters for the caps of `modos/autodrive.md` since the last `adjustment final` line of `## Decisions` (or
+    since the start): contract revisions and code reviews by the `report` lines of `pilot.md` (one per number), limit
+    raises by the `gate` lines with `Raise`, and `planner` gates by the `planner: re-asked (mechanical)` notes."""
+    since = max(re.findall(r"^- (\S+) adjustment final\b", final.section(run_text, "Decisions"), re.M), default="")
+    journal = run_dir / "pilot.md"
+    lines = [c for c in JOURNAL.findall(journal.read_text(encoding="utf-8") if journal.is_file() else "") if c[0] > since]
+    contracts = sorted({int(n) for iso, event, _, ref in lines if event == "report"
                         for n in re.findall(r"^contract-r(\d+)\.md$", ref)})
-    revisoes = sorted({c[1] for iso, evento, _, ref in linhas if evento == "report" and (c := REVIEW.fullmatch(ref))})
-    aumentos = sum(1 for _, evento, decisao, _ in linhas if evento == "gate" and decisao.startswith("Raise"))
-    planejador = sum(1 for iso in re.findall(r"^- (\S+) planner: re-asked \(mechanical\)", texto_run, re.M)
-                     if iso > desde)
+    reviews = sorted({c[1] for iso, event, _, ref in lines if event == "report" and (c := REVIEW.fullmatch(ref))})
+    increases = sum(1 for _, event, decision, _ in lines if event == "gate" and decision.startswith("Raise"))
+    planner = sum(1 for iso in re.findall(r"^- (\S+) planner: re-asked \(mechanical\)", run_text, re.M)
+                     if iso > since)
 
-    def lista(nomes: list[str]) -> str:
-        return f"{len(nomes)}" + (f" ({', '.join(nomes)})" if nomes else "")
-    return desde or "início do run", (f"revisões de contrato: {lista([f'contract-r{n}' for n in contratos])}; "
-                                      f"revisões de código: {lista([f'review-{n}' for n in revisoes])}; "
-                                      f"aumentos de limite: {aumentos}; gates `planner`: {planejador}")
+    def listing(names: list[str]) -> str:
+        return f"{len(names)}" + (f" ({', '.join(names)})" if names else "")
+    return since or "start of the run", (f"contract revisions: {listing([f'contract-r{n}' for n in contracts])}; "
+                                      f"code reviews: {listing([f'review-{n}' for n in reviews])}; "
+                                      f"limit raises: {increases}; `planner` gates: {planner}")
 
 
-def _piloto(run_dir: Path, variante: str | None, gate: str) -> tuple[str, dict[str, str], set[str]]:
-    if not (casou := GATE_PILOTO.fullmatch(gate)):
-        raise request.Uso(f"gate fora do Pilot: {gate!r} (contrato, limite, decisao ou review-NN)")
-    run, texto = request.ler_run(run_dir)
-    nn, tipo = request.proximo_piloto(run_dir), "review" if casou[1] else gate
-    contrato = run_dir / run.get("contract", "")
-    arquivos = [run_dir / "run.md", contrato]
-    qas = final.mais_recente(run_dir, "round", request.RELATORIOS["QA"])
+def _pilot(run_dir: Path, variant: str | None, gate: str) -> tuple[str, dict[str, str], set[str]]:
+    if not (match := PILOT_GATE.fullmatch(gate)):
+        raise request.Usage(f"gate outside the Pilot: {gate!r} (contract, limit, decision or review-NN)")
+    run, text = request.read_run(run_dir)
+    nn, kind = request.next_pilot(run_dir), "review" if match[1] else gate
+    contract = run_dir / run.get("contract", "")
+    files = [run_dir / "run.md", contract]
+    qas = final.latest(run_dir, "round", request.REPORTS["QA"])
     if gate == "contract":
-        if contrato.is_file() and (sensiveis := rounds.sensiveis(rounds.Execucao(run_dir, aceita_00=True))):
-            raise Falta(f"contrato altera caminho sensível ({', '.join(sensiveis)}): o gate contract é do humano "
+        if contract.is_file() and (sensitive := rounds.sensitive(rounds.Run(run_dir, accepts_00=True))):
+            raise Missing(f"the contract changes a sensitive path ({', '.join(sensitive)}): the contract gate belongs to the human "
                         "(modos/autodrive.md, \"Contrato sensível\")")
-        arquivos += [run_dir / "ticket.md"] + [c for c in (run_dir / f"{contrato.stem}-critique{s}.md"
+        files += [run_dir / "ticket.md"] + [c for c in (run_dir / f"{contract.stem}-critique{s}.md"
                                                             for s in ("-retry", "")) if c.is_file()][:1]
-    elif casou[1]:
-        if not (revisao := final.mais_recente(run_dir, "review", REVIEW).get(casou[1])):
-            raise Falta(f"{gate}.md ausente: o gate {gate} abre depois do relatório aceito")
-        arquivos.append(revisao)
+    elif match[1]:
+        if not (review := final.latest(run_dir, "review", REVIEW).get(match[1])):
+            raise Missing(f"missing {gate}.md: the {gate} gate opens after the accepted report")
+        files.append(review)
     elif gate == "limit":
-        arquivos += [qas[k] for k in sorted(qas, key=int)[-2:]]
-    elif relatorio := qas.get(run.get("round", "")) or final.mais_recente(
-            run_dir, "round", request.RELATORIOS["Developer"]).get(run.get("round", "")):
-        arquivos.append(relatorio)
-    gate_vermelho = gate == "decision" and codigo_do_gate(texto, run.get("round", "")) not in (None, "0")
-    if gate_vermelho:
-        arquivos += [_log_do_gate(run_dir, run["round"]),
-                     *sorted(request.pasta_insumos(run, texto).glob(f"gate-r{run['round']}-fix-*.md"))]
-    if casou[1]:
-        opcoes = list(CATALOGO_REVIEW)
+        files += [qas[k] for k in sorted(qas, key=int)[-2:]]
+    elif report := qas.get(run.get("round", "")) or final.latest(
+            run_dir, "round", request.REPORTS["Developer"]).get(run.get("round", "")):
+        files.append(report)
+    red_gate = gate == "decision" and gate_code(text, run.get("round", "")) not in (None, "0")
+    if red_gate:
+        files += [_gate_log(run_dir, run["round"]),
+                     *sorted(request.inputs_folder(run, text).glob(f"gate-r{run['round']}-fix-*.md"))]
+    if match[1]:
+        options = list(REVIEW_CATALOG)
     else:
-        opcoes = [o.strip() for o in trecho(SKILL, rf"^\| `{gate}` \|[^|\n]*\|([^|\n]*)\|").split(";")
+        options = [o.strip() for o in excerpt(SKILL, rf"^\| `{gate}` \|[^|\n]*\|([^|\n]*)\|").split(";")
                   if o.strip() != "Close"]
     if gate == "limit":
-        if not (limite := re.search(r"limit of (\d+) rounds reached", run.get("next action", ""))):
-            raise Falta("run.md sem next action: limit of L rounds reached")
-        opcoes = [o.replace("\\<L+5\\>", str(int(limite[1]) + 5)) for o in opcoes]
-    notas_qa = re.findall(rf"^- \S+ qa r{run.get('round')}: rounds\.py\b([^\n]*)", texto, re.M)
-    if gate == "decision" and (gate_vermelho or not (notas_qa and "formal PASS" in notas_qa[-1])):
-        opcoes = [o for o in opcoes if not o.startswith("Record erratum")]  # só com formal `PASS` (etapa 5, passo 4)
-    tetos = [item for item in final.secao(AUTODRIVE.read_text(encoding="utf-8"), "Tetos").splitlines()
-             if item.startswith(tuple(f"- {prefixo}" for prefixo in TETOS[tipo]))]
-    if len(tetos) != len(TETOS[tipo]):
-        raise request.Uso(f"autodrive.md: itens de ## Tetos do gate {gate} não encontrados")
-    desde, contagem = contadores(run_dir, texto)
-    modelo = trecho(AUTODRIVE, r"^- (Modelo de `pilot-NN\.md`\.[^\n]*\n\n  ```markdown\n.*?\n  ```)$")
-    campos = {**_cabecalho(run, str(run_dir), run_dir / f"pilot-{nn}.md"), "gate": gate,
-              "arquivos": "\n".join(f"- `{a}`" for a in arquivos), "catalogo": "; ".join(opcoes + [FALHA]),
-              "premissas": "\n".join(final.premissas(run_dir)) or "none",
-              "politica": trecho(AUTODRIVE, r"^## Política por gate\n\n([^\n]+)$"),
-              "linha": trecho(AUTODRIVE, rf"^(\| `{'review-NN' if casou[1] else gate}` \|[^\n]*)$"),
-              "tetos": "\n".join(tetos), "desde": desde, "contadores": contagem,
-              "modelo": re.sub(r"^  ", "", modelo, flags=re.M)}
-    ligados: set[str] = set()
-    if gate == "contract" and contrato.is_file():
-        lacunas = [f"- {numero}: {c[1]}: {c[2].split(' (reading', 1)[0]}"
-                   for numero, linha in enumerate(contrato.read_text(encoding="utf-8").splitlines(), 1)
-                   if (c := LACUNA.fullmatch(linha.strip()))]
-        if lacunas:
-            campos.update(lacunas="\n".join(lacunas), total_lacunas=str(len(lacunas)))
-            ligados.add("lacunas")
-    return f"pilot-{nn}", campos, ligados
+        if not (limit := re.search(r"limit of (\d+) rounds reached", run.get("next action", ""))):
+            raise Missing("run.md without next action: limit of L rounds reached")
+        options = [o.replace("\\<L+5\\>", str(int(limit[1]) + 5)) for o in options]
+    qa_notes = re.findall(rf"^- \S+ qa r{run.get('round')}: rounds\.py\b([^\n]*)", text, re.M)
+    if gate == "decision" and (red_gate or not (qa_notes and "formal PASS" in qa_notes[-1])):
+        options = [o for o in options if not o.startswith("Record erratum")]  # only with a formal `PASS` (stage 5, step 4)
+    caps = [item for item in final.section(AUTODRIVE.read_text(encoding="utf-8"), "Tetos").splitlines()
+             if item.startswith(tuple(f"- {prefix}" for prefix in CAPS[kind]))]
+    if len(caps) != len(CAPS[kind]):
+        raise request.Usage(f"autodrive.md: ## Tetos items of the {gate} gate not found")
+    since, count = counters(run_dir, text)
+    template = excerpt(AUTODRIVE, r"^- (Modelo de `pilot-NN\.md`\.[^\n]*\n\n  ```markdown\n.*?\n  ```)$")
+    fields = {**_header(run, str(run_dir), run_dir / f"pilot-{nn}.md"), "gate": gate,
+              "files": "\n".join(f"- `{a}`" for a in files), "catalog": "; ".join(options + [FAILURE]),
+              "premises": "\n".join(final.premises(run_dir)) or "none",
+              "policy": excerpt(AUTODRIVE, r"^## Política por gate\n\n([^\n]+)$"),
+              "line": excerpt(AUTODRIVE, rf"^(\| `{'review-NN' if match[1] else gate}` \|[^\n]*)$"),
+              "caps": "\n".join(caps), "since": since, "counters": count,
+              "template": re.sub(r"^  ", "", template, flags=re.M)}
+    enabled: set[str] = set()
+    if gate == "contract" and contract.is_file():
+        gaps = [f"- {number}: {c[1]}: {c[2].split(' (reading', 1)[0]}"
+                   for number, line in enumerate(contract.read_text(encoding="utf-8").splitlines(), 1)
+                   if (c := GAP.fullmatch(line.strip()))]
+        if gaps:
+            fields.update(gaps="\n".join(gaps), total_gaps=str(len(gaps)))
+            enabled.add("gaps")
+    return f"pilot-{nn}", fields, enabled
 
 
-CONTEXTOS = {"Planner": _planejador, "Probe": _sonda, "Developer": _programador, "QA": _qa,
-             "Critic": _critico, "Reviewer": _revisor, "Pilot": _piloto}
+CONTEXTS = {"Planner": _planner, "Probe": _probe, "Developer": _developer, "QA": _qa,
+             "Critic": _critic, "Reviewer": _reviewer, "Pilot": _pilot}
 
 
-def montar(run_dir: Path, papel: str, variante: str | None = None, nota: str | None = None,
+def assemble_request(run_dir: Path, role: str, variant: str | None = None, note: str | None = None,
            gate: str | None = None) -> Path:
-    """Grava `<run_dir>/requests/<papel>-rNN[-variante].md` e devolve o caminho; rodar de novo regrava."""
-    if papel not in CONTEXTOS:
-        raise request.Uso(f"papel fora do escopo do montar: {papel!r} (só {', '.join(CONTEXTOS)})")
-    correcao = (papel, variante) == ("Developer", "gate")
-    if variante and not correcao and VARIANTES.get(papel) != variante:
-        raise request.Uso(f"variante {variante} não vale para {papel}")
-    if (gate is None) == (papel == "Pilot"):
-        raise request.Uso("o Pilot exige --gate contract|limit|decision|review-NN" if gate is None
-                         else "--gate só vale para o Pilot")
-    run, _ = request.ler_run(run_dir)
+    """Writes `<run_dir>/requests/<role>-rNN[-variant].md` and returns the path; running again rewrites it."""
+    if role not in CONTEXTS:
+        raise request.Usage(f"role out of the assemble scope: {role!r} (only {', '.join(CONTEXTS)})")
+    fix = (role, variant) == ("Developer", "gate")
+    if variant and not fix and VARIANTS.get(role) != variant:
+        raise request.Usage(f"variant {variant} does not apply to {role}")
+    if (gate is None) == (role == "Pilot"):
+        raise request.Usage("the Pilot requires --gate contract|limit|decision|review-NN" if gate is None
+                         else "--gate only applies to the Pilot")
+    run, _ = request.read_run(run_dir)
     host = run.get("host", "")
-    literais_host = MODELOS / "hosts" / f"{host}.md"
-    if not host or not literais_host.is_file():
-        raise request.Uso(f"host sem literais: {host or '-'}")
-    nome, campos, ligados = (_correcao_rapida(run_dir) if correcao else _piloto(run_dir, variante, gate) if gate
-                             else CONTEXTOS[papel](run_dir, variante))
-    if nota and nota.strip():
-        campos["nota"] = nota.strip()
-        ligados.add("nota")
-    elif variante and not correcao:
-        raise Falta("nota obrigatória no seguimento: diga ao worker o que corrigir")
-    elif "revision" in ligados:
-        raise Falta("nota obrigatória na revisão do contrato: a resposta do humano, os achados ou as condições que falharam")
-    if variante and not correcao:  # seguimento ao mesmo worker: cabeçalho, nota e literais do papel, sem o resto do modelo
-        campos["role"] = papel
-        if papel in request.COM_WORKTREE:
-            ligados.add("trabalhe")
-    modelo = MODELOS / ("correcao-rapida.md" if correcao else "seguimento.md" if variante else f"{papel.lower().replace('í', 'i')}.md")
-    texto = preencher(modelo.read_text(encoding="utf-8"), campos, ligados).rstrip()
-    # o shell dos comandos do worker é o da sessão
+    host_literals = TEMPLATES / "hosts" / f"{host}.md"
+    if not host or not host_literals.is_file():
+        raise request.Usage(f"host without literals: {host or '-'}")
+    name, fields, enabled = (_quick_fix(run_dir) if fix else _pilot(run_dir, variant, gate) if gate
+                             else CONTEXTS[role](run_dir, variant))
+    if note and note.strip():
+        fields["note"] = note.strip()
+        enabled.add("note")
+    elif variant and not fix:
+        raise Missing("a note is required on follow-up: tell the worker what to fix")
+    elif "revision" in enabled:
+        raise Missing("a note is required on a contract revision: the human's answer, the findings or the conditions that failed")
+    if variant and not fix:  # follow-up to the same worker: header, note and role literals, without the rest of the template
+        fields["role"] = role
+        if role in request.WITH_WORKTREE:
+            enabled.add("work")
+    template = TEMPLATES / ("correcao-rapida.md" if fix else "seguimento.md" if variant else f"{role.lower().replace('í', 'i')}.md")
+    text = fill(template.read_text(encoding="utf-8"), fields, enabled).rstrip()
+    # the shell of the worker's commands is the session's
     shell = {"zsh"} if os.path.basename(os.environ.get("SHELL", "")) == "zsh" else set()
-    for extra in (MODELOS / "comum.md", literais_host):
-        if conteudo := preencher(extra.read_text(encoding="utf-8"), {}, shell).strip():
-            texto += f"\n\n{conteudo}"
-    arquivo = run_dir / "requests" / f"{nome}.md"
-    arquivo.parent.mkdir(exist_ok=True)
-    request.gravar_atomico(arquivo, (texto + "\n").encode("utf-8"))
-    return arquivo
+    for extra in (TEMPLATES / "comum.md", host_literals):
+        if content := fill(extra.read_text(encoding="utf-8"), {}, shell).strip():
+            text += f"\n\n{content}"
+    file = run_dir / "requests" / f"{name}.md"
+    file.parent.mkdir(exist_ok=True)
+    request.write_atomic(file, (text + "\n").encode("utf-8"))
+    return file

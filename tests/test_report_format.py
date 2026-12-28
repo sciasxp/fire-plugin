@@ -40,13 +40,13 @@ class ReportFormatTest(unittest.TestCase):
         self.assertEqual(ff.fields("- verdict: pass", ff.REPORT_FIELDS), {"verdict": "pass"})
 
     def test_gate_do_orquestrador_vem_da_nota_gate_rnn_do_run(self):
-        notas = "## Notes\n- 2026-11-20T10:00:00Z gate r01: 0\n"
-        self.assertEqual(ff.gate_orquestrador(notas, "01"), "0")
-        self.assertEqual(ff.gate_orquestrador(notas + "- 2026-11-20T10:05:00Z gate r01: 2\n", "01"), "2")
+        notes = "## Notes\n- 2026-11-20T10:00:00Z gate r01: 0\n"
+        self.assertEqual(ff.gate_orquestrador(notes, "01"), "0")
+        self.assertEqual(ff.gate_orquestrador(notes + "- 2026-11-20T10:05:00Z gate r01: 2\n", "01"), "2")
         self.assertEqual(ff.gate_orquestrador("- 2026-11-20T10:00:00Z gate reexecutado r01: 0\n", "01"), "0")
-        for texto in (notas, "- 2026-11-20T10:00:00Z effective gate: make verify-lite\n", "gate r01: 0\n", ""):
-            with self.subTest(texto=texto):
-                self.assertIsNone(ff.gate_orquestrador(texto, "02"))
+        for text in (notes, "- 2026-11-20T10:00:00Z effective gate: make verify-lite\n", "gate r01: 0\n", ""):
+            with self.subTest(text=text):
+                self.assertIsNone(ff.gate_orquestrador(text, "02"))
 
 
 class ReportValidationTest(unittest.TestCase):

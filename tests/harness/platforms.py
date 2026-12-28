@@ -12,7 +12,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from . import env_fake, projetos
+from . import env_fake, projects
 from . import fire_format as ff
 
 
@@ -32,7 +32,7 @@ def do_cenario(root: Path) -> str:
         cenario = {}
     if "platform" in cenario:
         return cenario["platform"]
-    return projetos.carregar(projetos.do_cenario(root))["platform"]
+    return projects.load(projects.do_cenario(root))["platform"]
 
 
 def ferramentas_ausentes(ferramentas: tuple[str, ...]) -> list[str]:
@@ -40,7 +40,7 @@ def ferramentas_ausentes(ferramentas: tuple[str, ...]) -> list[str]:
     return [ferramenta for ferramenta in ferramentas if not shutil.which(ferramenta) or ferramenta in simuladas]
 
 
-def _exigir(ferramentas: tuple[str, ...]) -> None:
+def _require(ferramentas: tuple[str, ...]) -> None:
     if ferramentas_ausentes(ferramentas):
         raise ValueError(f"{' ou '.join(ferramentas)} indisponível")
 
@@ -61,23 +61,23 @@ class _Plataforma:
     def remover_recurso(self, manifest: dict[str, str]) -> None:
         """Apaga o recurso da execução fora do teardown (usado só pelo mutante `remove_before_teardown`)."""
 
-    def expandir(self, comando: str, run_id: str) -> str:
+    def expandir(self, command: str, run_id: str) -> str:
         """O comando com o placeholder trocado pelo recurso da execução (`fire-<run_id>`), como o Orchestrator faz."""
-        return comando if self.placeholder is None else comando.replace(self.placeholder, f"fire-{run_id}")
+        return command if self.placeholder is None else command.replace(self.placeholder, f"fire-{run_id}")
 
 
 class IosSimulator(_Plataforma):
     id = "ios-simulator"
     placeholder = "{SIMULATOR}"
     ferramentas = ("xcodebuild", "xcrun")
-    sonda = ("xcrun", "simctl", "list", "devices")
+    probe = ("xcrun", "simctl", "list", "devices")
     campos_recurso = ("deriveddata", "simulator")
 
     def __init__(self, xcodeproj: str = "DemoApp.xcodeproj"):
         self.xcodeproj = xcodeproj
 
     def preflight(self) -> dict:
-        _exigir(self.ferramentas)
+        _require(self.ferramentas)
         runtimes = json.loads(subprocess.run(["xcrun", "simctl", "list", "runtimes", "--json"],
                                              check=True, capture_output=True, text=True).stdout)["runtimes"]
         types = json.loads(subprocess.run(["xcrun", "simctl", "list", "devicetypes", "--json"],
@@ -86,7 +86,7 @@ class IosSimulator(_Plataforma):
         selected_runtime = env_fake.latest_ios_runtime(runtimes)
         return {"type": selected_type, "runtime": selected_runtime}
 
-    def campos(self, worktree: Path) -> dict[str, str]:
+    def fields(self, worktree: Path) -> dict[str, str]:
         return {"deriveddata": f"WorkspacePath={worktree / self.xcodeproj}", "simulator": "-"}
 
     def remover_recurso(self, manifest: dict[str, str]) -> None:
@@ -160,13 +160,13 @@ class Sintetica(_Plataforma):
 
     id = "sintetica"
     ferramentas = ("true",)
-    sonda = ("true",)
+    probe = ("true",)
 
     def preflight(self) -> dict:
-        _exigir(self.ferramentas)
+        _require(self.ferramentas)
         return {}
 
-    def campos(self, worktree: Path) -> dict[str, str]:
+    def fields(self, worktree: Path) -> dict[str, str]:
         return {}
 
     def criar(self, run_id: str, manifest: dict[str, str], preparo: dict) -> list[str]:
@@ -185,7 +185,7 @@ class Generic(Sintetica):
 
     id = "generic"
     ferramentas = ("git",)
-    sonda = ("git", "status", "--short")
+    probe = ("git", "status", "--short")
 
 
 class JvmGradle(_Plataforma):
@@ -193,14 +193,14 @@ class JvmGradle(_Plataforma):
 
     id = "jvm-gradle"
     ferramentas = ("java",)
-    sonda = ("./gradlew", "-q", "help")
+    probe = ("./gradlew", "-q", "help")
     campos_recurso = ("emulator",)
 
     def preflight(self) -> dict:
-        _exigir(self.ferramentas)
+        _require(self.ferramentas)
         return {}
 
-    def campos(self, worktree: Path) -> dict[str, str]:
+    def fields(self, worktree: Path) -> dict[str, str]:
         return {"emulator": "-"}
 
     def criar(self, run_id: str, manifest: dict[str, str], preparo: dict) -> list[str]:
@@ -217,10 +217,10 @@ class JvmGradle(_Plataforma):
 REGISTRO: dict[str, type] = {Generic.id: Generic, IosSimulator.id: IosSimulator, JvmGradle.id: JvmGradle, Sintetica.id: Sintetica}
 
 
-def obter(plataforma: str, perfil: dict[str, str] | None = None) -> IosSimulator | JvmGradle | Sintetica:
+def obter(platform: str, profile: dict[str, str] | None = None) -> IosSimulator | JvmGradle | Sintetica:
     """Modelo da plataforma; no iOS, o `xcodeproj` do perfil (quando há) vale no lugar do padrão."""
-    if plataforma not in REGISTRO:
-        raise PlataformaDesconhecida(plataforma)
-    if plataforma == IosSimulator.id and (xcodeproj := (perfil or {}).get("xcodeproj", "-")) not in ("", "-"):
+    if platform not in REGISTRO:
+        raise PlataformaDesconhecida(platform)
+    if platform == IosSimulator.id and (xcodeproj := (profile or {}).get("xcodeproj", "-")) not in ("", "-"):
         return IosSimulator(xcodeproj)
-    return REGISTRO[plataforma]()
+    return REGISTRO[platform]()

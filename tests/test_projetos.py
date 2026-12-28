@@ -106,11 +106,11 @@ def _perfis() -> list[Path]:
 
 class PerfisEntreguesTests(unittest.TestCase):
     def test_todo_perfil_valida(self):
-        perfis = _perfis()
-        self.assertTrue(perfis, "sem perfil de exemplo")
-        for caminho in perfis:
-            with self.subTest(perfil=caminho.stem):
-                self.assertEqual(project.validar(project.carregar_perfil(caminho), caminho.stem), [])
+        profiles = _perfis()
+        self.assertTrue(profiles, "sem perfil de exemplo")
+        for path in profiles:
+            with self.subTest(profile=path.stem):
+                self.assertEqual(project.validate(project.load_profile(path), path.stem), [])
 
     def test_caminhos_sensiveis_cobrem_login_banco_e_ci_sem_pegar_teste_nem_tela(self):
         java = "app/src/main/java/com/example/demo"
@@ -126,31 +126,31 @@ class PerfisEntreguesTests(unittest.TestCase):
                              ("app/src/test/java/com/example/demo/database/migrations/Migration_1Test.kt",
                               f"{java}/fragments/HomeFragment.kt")),
         }
-        for nome, (dentro, fora) in casos.items():
-            globs = project.carregar(PROJETOS / f"{nome}.md")["sensitive_paths"].split(";")
-            for caminho, esperado in [(c, True) for c in dentro] + [(c, False) for c in fora]:
-                with self.subTest(projeto=nome, caminho=caminho):
-                    self.assertEqual(any(fnmatchcase(caminho, g) for g in globs), esperado)
+        for name, (inside, outside) in casos.items():
+            globs = project.load(PROJETOS / f"{name}.md")["sensitive_paths"].split(";")
+            for path, expected in [(c, True) for c in inside] + [(c, False) for c in outside]:
+                with self.subTest(project_name=name, path=path):
+                    self.assertEqual(any(fnmatchcase(path, g) for g in globs), expected)
 
     def test_demo_ios_preserva_valores_de_antes(self):
-        dados = project.carregar(PROJETOS / "demo-ios.md")
-        pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
-        self.assertEqual(dados, DEMO_IOS)
-        self.assertEqual(pilha, DEMO_IOS_PILHA)
+        data = project.load(PROJETOS / "demo-ios.md")
+        stack = data.pop("stack")
+        self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
+        self.assertEqual(data, DEMO_IOS)
+        self.assertEqual(stack, DEMO_IOS_PILHA)
 
     def test_demo_ios_simulador_vai_pelo_destino_documentado_do_makefile(self):
         """O Makefile trata SIMULATOR_DEVICE como modelo de aparelho: o simulador do Fire entra por SIM_DESTINATION."""
-        dados = project.carregar(PROJETOS / "demo-ios.md")
-        for campo, seletor in (("test", "id"), ("gate", "name")):
-            destino = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULATOR}}'"
-            self.assertIn(destino, dados[campo])
-            self.assertNotIn("SIMULATOR_DEVICE", dados[campo])
+        data = project.load(PROJETOS / "demo-ios.md")
+        for field, seletor in (("test", "id"), ("gate", "name")):
+            destination = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULATOR}}'"
+            self.assertIn(destination, data[field])
+            self.assertNotIn("SIMULATOR_DEVICE", data[field])
 
     def test_demo_ios_testes_padrao_conta_xctest_e_swift_testing(self):
         """A etapa 4 com o perfil: `func test…` (XCTest) e `@Test` (Swift Testing), sem helper nem comentário."""
-        dados = project.carregar(PROJETOS / "demo-ios.md")
-        arquivos = {
+        data = project.load(PROJETOS / "demo-ios.md")
+        files = {
             "DemoAppTests/ATests.swift": "final class ATests: XCTestCase {\n    func testSoma() {}\n"
                                                 "    func ajuda() {}\n}\n",
             "DemoAppTests/BTests.swift": "struct BTests {\n    @Test(\"título\") func soma() {}\n\n"
@@ -160,66 +160,66 @@ class PerfisEntreguesTests(unittest.TestCase):
                                                 "    @TestHelper func ajuda() {}\n}\n",
             "DemoApp/Fora.swift": "@Test func fora() {}\n",
         }
-        with tempfile.TemporaryDirectory() as raiz:
-            lista = self._git_grep(raiz, arquivos, dados)
-        self.assertEqual(lista.returncode, 0, lista.stderr)
-        achados = [linha.strip() for linha in lista.stdout.splitlines()]
-        self.assertEqual(sorted(achados), sorted(["func testSoma", "@Test(", "@Test", "@Test("]), lista.stdout)
+        with tempfile.TemporaryDirectory() as root:
+            listing = self._git_grep(root, files, data)
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        findings = [line.strip() for line in listing.stdout.splitlines()]
+        self.assertEqual(sorted(findings), sorted(["func testSoma", "@Test(", "@Test", "@Test("]), listing.stdout)
 
     @staticmethod
-    def _git_grep(raiz, arquivos, dados):
-        ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        for caminho, texto in arquivos.items():
-            (Path(raiz) / caminho).parent.mkdir(parents=True, exist_ok=True)
-            (Path(raiz) / caminho).write_text(texto)
-        subprocess.run(["git", "-C", raiz, "init", "-q"], check=True, env=ambiente)
-        subprocess.run(["git", "-C", raiz, "add", "."], check=True, env=ambiente)
-        return subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["test_pattern"], "--",
-                               dados["test_paths"]], capture_output=True, text=True, env=ambiente)
+    def _git_grep(root, files, data):
+        environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        for path, text in files.items():
+            (Path(root) / path).parent.mkdir(parents=True, exist_ok=True)
+            (Path(root) / path).write_text(text)
+        subprocess.run(["git", "-C", root, "init", "-q"], check=True, env=environment)
+        subprocess.run(["git", "-C", root, "add", "."], check=True, env=environment)
+        return subprocess.run(["git", "-C", root, "grep", "-h", "-o", "-E", data["test_pattern"], "--",
+                               data["test_paths"]], capture_output=True, text=True, env=environment)
 
     def test_demo_uikit_segue_a_spec(self):
-        dados = project.carregar(PROJETOS / "demo-uikit.md")
-        pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
-        self.assertEqual(dados, DEMO_UIKIT)
-        self.assertEqual(pilha, DEMO_UIKIT_PILHA)
+        data = project.load(PROJETOS / "demo-uikit.md")
+        stack = data.pop("stack")
+        self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
+        self.assertEqual(data, DEMO_UIKIT)
+        self.assertEqual(stack, DEMO_UIKIT_PILHA)
 
     def test_simulador_do_fire_vai_pela_linha_de_comando(self):
-        dados = project.carregar(PROJETOS / "demo-uikit.md")
-        for campo in ("test", "gate"):
-            self.assertIn(" SIM_DESTINATION='platform=iOS Simulator,", dados[campo])
-            self.assertIn("{SIMULATOR}", dados[campo])
-        self.assertIn(",OS=26.5'", dados["gate"])
+        data = project.load(PROJETOS / "demo-uikit.md")
+        for field in ("test", "gate"):
+            self.assertIn(" SIM_DESTINATION='platform=iOS Simulator,", data[field])
+            self.assertIn("{SIMULATOR}", data[field])
+        self.assertIn(",OS=26.5'", data["gate"])
 
     def test_demo_android_valido(self):
-        caminho = PROJETOS / "demo-android.md"
-        self.assertEqual(project.validar(project.carregar(caminho), "demo-android"), [])
+        path = PROJETOS / "demo-android.md"
+        self.assertEqual(project.validate(project.load(path), "demo-android"), [])
 
     def test_demo_android_campos(self):
-        dados = project.carregar(PROJETOS / "demo-android.md")
-        self.assertEqual(dados["base"], "master")
-        self.assertEqual(dados["forbidden_bases"], "develop")
-        self.assertEqual(dados["platform"], "jvm-gradle")
-        self.assertEqual(dados["handoff"], "-")
-        self.assertEqual(dados["execution_authorization"], "contract")
-        self.assertEqual(dados["gate"], "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3")
-        self.assertTrue(dados["test"].endswith(" --rerun -PtestMetaspace=1g -PtestForks=3"), dados["test"])
-        self.assertIn("{WORKTREE}", dados["setup"])
-        pilha = dados.pop("pilha")
-        self.assertNotIn(dados.pop("sensitive_paths"), ("", "-"))
-        self.assertEqual(dados, DEMO_ANDROID)
-        self.assertEqual(pilha, DEMO_ANDROID_PILHA)
+        data = project.load(PROJETOS / "demo-android.md")
+        self.assertEqual(data["base"], "master")
+        self.assertEqual(data["forbidden_bases"], "develop")
+        self.assertEqual(data["platform"], "jvm-gradle")
+        self.assertEqual(data["handoff"], "-")
+        self.assertEqual(data["execution_authorization"], "contract")
+        self.assertEqual(data["gate"], "./gradlew assembleDebug app:testDebugUnitTest --rerun -PtestMetaspace=1g -PtestForks=3")
+        self.assertTrue(data["test"].endswith(" --rerun -PtestMetaspace=1g -PtestForks=3"), data["test"])
+        self.assertIn("{WORKTREE}", data["setup"])
+        stack = data.pop("stack")
+        self.assertNotIn(data.pop("sensitive_paths"), ("", "-"))
+        self.assertEqual(data, DEMO_ANDROID)
+        self.assertEqual(stack, DEMO_ANDROID_PILHA)
 
     def test_demo_android_selecionado_pelo_nome(self):
         # com `name`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
         with tempfile.TemporaryDirectory() as cwd:
-            escolhido = project.selecionar(PROJETOS, cwd=Path(cwd), nome="demo-android")
-        self.assertEqual(escolhido, PROJETOS / "demo-android.md")
+            chosen = project.select(PROJETOS, cwd=Path(cwd), name="demo-android")
+        self.assertEqual(chosen, PROJETOS / "demo-android.md")
 
     def test_demo_android_testes_padrao_conta_um_por_teste(self):
         """O comando da etapa 4 com o perfil: um item por `@Test`, Kotlin e Java, sem helper nem comentário."""
-        dados = project.carregar(PROJETOS / "demo-android.md")
-        arquivos = {
+        data = project.load(PROJETOS / "demo-android.md")
+        files = {
             "app/src/test/java/a/ATest.kt": "class ATest {\n    @Test\n    fun `soma dois`() {}\n\n"
                                             "    @Test\n    @Config(qualifiers = \"land\")\n    fun girado() {}\n\n"
                                             "    private fun ajuda(x: Int) = x\n    // @Test\n    /* @Test */\n}\n",
@@ -227,17 +227,17 @@ class PerfisEntreguesTests(unittest.TestCase):
                                               "    public void testFalha() {}\n}\n",
             "app/src/main/java/a/A.kt": "@Test\nfun fora() {}\n",
         }
-        ambiente = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        with tempfile.TemporaryDirectory() as raiz:
-            for caminho, texto in arquivos.items():
-                (Path(raiz) / caminho).parent.mkdir(parents=True, exist_ok=True)
-                (Path(raiz) / caminho).write_text(texto)
-            subprocess.run(["git", "-C", raiz, "init", "-q"], check=True, env=ambiente)
-            subprocess.run(["git", "-C", raiz, "add", "."], check=True, env=ambiente)
-            lista = subprocess.run(["git", "-C", raiz, "grep", "-h", "-o", "-E", dados["test_pattern"], "--",
-                                    dados["test_paths"]], capture_output=True, text=True, env=ambiente)
-        self.assertEqual(lista.returncode, 0, lista.stderr)
-        self.assertEqual([linha.strip() for linha in lista.stdout.splitlines()], ["@Test"] * 3, lista.stdout)
+        environment = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        with tempfile.TemporaryDirectory() as root:
+            for path, text in files.items():
+                (Path(root) / path).parent.mkdir(parents=True, exist_ok=True)
+                (Path(root) / path).write_text(text)
+            subprocess.run(["git", "-C", root, "init", "-q"], check=True, env=environment)
+            subprocess.run(["git", "-C", root, "add", "."], check=True, env=environment)
+            listing = subprocess.run(["git", "-C", root, "grep", "-h", "-o", "-E", data["test_pattern"], "--",
+                                    data["test_paths"]], capture_output=True, text=True, env=environment)
+        self.assertEqual(listing.returncode, 0, listing.stderr)
+        self.assertEqual([line.strip() for line in listing.stdout.splitlines()], ["@Test"] * 3, listing.stdout)
 
 
 if __name__ == "__main__":

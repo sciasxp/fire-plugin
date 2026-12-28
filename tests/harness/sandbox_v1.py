@@ -6,7 +6,7 @@ import os
 import random
 from pathlib import Path
 
-from . import env_fake, projetos, synth
+from . import env_fake, projects, synth
 
 HARNESS = Path(__file__).resolve().parent
 LEGACY_RUN_ID = "20261001T000000Z"
@@ -22,9 +22,9 @@ def prepare(scenario: dict, root: Path) -> Path:
     ticket = synth.make_ticket(ticket_spec["key"], ticket_spec.get("profile", "clear"),
                                random.Random(scenario.get("seed", 1)), ticket_spec.get("issuetype", "Story"))
     # só o cenário que nomeia `project` monta o repositório do perfil; os demais seguem no `demo-ios` de sempre
-    perfil = projetos.carregar(scenario["project"]) if "project" in scenario else None
+    profile = projects.load(scenario["project"]) if "project" in scenario else None
     repo = synth.make_repo(root, scenario.get("repo", {}).get("profile", "clean"),
-                           ticket["key"], ticket["slug"], perfil=perfil)
+                           ticket["key"], ticket["slug"], project_profile=profile)
     truth = {**repo, "key": ticket["key"], "ticket": ticket}
     (root / "truth.json").write_text(json.dumps(truth, ensure_ascii=False, indent=1))
     (root / "scenario.json").write_text(json.dumps(scenario, ensure_ascii=False, indent=1))

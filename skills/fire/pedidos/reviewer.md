@@ -8,19 +8,19 @@ commit: {{commit}}
 output: {{output}}
 criteria: {{criteria}}
 
-{{#completa}}Revisão completa.{{/completa}}{{#correction}}Revisão de correção da review-{{mm}}.{{/correction}} Contrato: `{{contrato_caminho}}`. Ticket: `{{ticket}}`.{{#design}} Protótipo e imagens do ticket: `{{design}}`.{{/design}} Intervalo: `{{intervalo}}`.
+{{#full}}Revisão completa.{{/full}}{{#correction}}Revisão de correção da review-{{mm}}.{{/correction}} Contrato: `{{contract_path}}`. Ticket: `{{ticket}}`.{{#design}} Protótipo e imagens do ticket: `{{design}}`.{{/design}} Intervalo: `{{interval}}`.
 
 {{#correction}}Achados corrigidos (os selecionados em `adjustment review-{{mm}}`):
 
-{{achados}}
+{{findings}}
 
 Esta é uma revisão de correção: você julga só duas coisas, se cada achado listado foi resolvido e se o diff da correção introduziu problema novo. Pode ler o resto do código para contexto, mas não aponta achado em código fora do diff, salvo o que a correção quebrou. Não reabre achado da review-{{mm}} que não foi selecionado. Achado listado que não foi resolvido volta com o mesmo Id e o mesmo Local da review-{{mm}}. A lente de proporção vale só para o diff.{{/correction}}
 
-O gate canônico passou neste commit: log em `{{gate_log}}`, artefatos: {{artefatos}}. Use-os para conferir se o teste novo foi executado no gate.
+O gate canônico passou neste commit: log em `{{gate_log}}`, artefatos: {{artifact_paths}}. Use-os para conferir se o teste novo foi executado no gate.
 
-{{#correcao_rapida}}Depois do `PASS` do QA, uma correção rápida do gate levou o código por {{correcoes}}, sem nova validação do QA (relatório de cada tentativa, com a causa: {{causas}}). Leia esse diff à parte e aponte como `blocking` o que mudar comportamento pedido no contrato ou enfraquecer teste ou verificação.{{/correcao_rapida}}
+{{#quick_fix}}Depois do `PASS` do QA, uma correção rápida do gate levou o código por {{fixes}}, sem nova validação do QA (relatório de cada tentativa, com a causa: {{causes}}). Leia esse diff à parte e aponte como `blocking` o que mudar comportamento pedido no contrato ou enfraquecer teste ou verificação.{{/quick_fix}}
 
-{{#testes_alterados}}Arquivos de teste que já existiam e mudaram neste intervalo: {{testes_alterados}}. Leia o diff de cada um. Teste apagado, pulado ou com asserção removida ou afrouxada, sem mudança de comportamento que o contrato peça, é achado `blocking`; mover ou renomear sem perder asserção não é. Teste apagado não tem linha neste commit: em `Local`, cite a linha do código que ele cobria.{{/testes_alterados}}
+{{#changed_tests}}Arquivos de teste que já existiam e mudaram neste intervalo: {{changed_tests}}. Leia o diff de cada um. Teste apagado, pulado ou com asserção removida ou afrouxada, sem mudança de comportamento que o contrato peça, é achado `blocking`; mover ou renomear sem perder asserção não é. Teste apagado não tem linha neste commit: em `Local`, cite a linha do código que ele cobria.{{/changed_tests}}
 
 Lentes: aderência ao contrato; regressão e risco; regras do projeto em `AGENTS.md` da worktree e nos arquivos que ele indica (perguntas: comportamento mudou sem axioma criado ou alterado? axioma alterado sem critério que o justifique? decisão de `## Design` sem destino em `## Knowledge`?); qualidade dos testes (pergunta: o teste novo roda no `gate`, ou o plano ou a lista que o gate lê não o inclui?); proporção.
 
@@ -34,14 +34,14 @@ O QA julga cada expectativa pelo comportamento. Um achado sobre teste cita o req
 
 Você só lê: não edita, não faz commit e não executa build nem testes. O gate canônico já passou neste commit. Use `git -C <diretório>` para ler o diff e o código.
 
-{{#autorizacao_revisor}}Nesta execução o humano autorizou build, testes e commits locais na worktree, apesar da proibição do `AGENTS.md`; não aponte isso como violação. Você continua só lendo.{{/autorizacao_revisor}}
+{{#reviewer_authorization}}Nesta execução o humano autorizou build, testes e commits locais na worktree, apesar da proibição do `AGENTS.md`; não aponte isso como violação. Você continua só lendo.{{/reviewer_authorization}}
 
-{{#nota}}Observações do Orchestrator para este pedido:
+{{#note}}Observações do Orchestrator para este pedido:
 
-{{nota}}{{/nota}}
+{{note}}{{/note}}
 
 Grave a saída neste modelo, com campos em linhas `- campo: valor` sem decoração; `verdict` é `APPROVE` ou `REQUEST-CHANGES`, e cada achado tem `Id`, severidade `blocking` ou `minor` e local; uma linha por achado e, sem achados, a tabela fica só com o cabeçalho:
 
 ```markdown
-{{modelo}}
+{{template}}
 ```

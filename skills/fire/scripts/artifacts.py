@@ -1,9 +1,9 @@
-"""Artefatos do gate do Orchestrator, copiados pelo `step.py gate` para `<run_dir>/evidence/rNN-gate-*`.
+"""Artifacts of the Orchestrator gate, copied by `step.py gate` to `<run_dir>/evidence/rNN-gate-*`.
 
-Hoje só há o resumo dos `.xcresult`: com a linha `- deriveddata: WorkspacePath=<caminho>` em `environment.md` (a chave
-de posse que a plataforma declara), cada `.xcresult` em `Logs/Test` do DerivedData de `WorkspacePath` igual,
-criado depois do início do gate, vira `rNN-gate-xcresult-<n>.json` pelo `xcresulttool`. Sem a linha, não há cópia.
-A cópia nunca levanta: devolve a linha `artifacts: ...` que o `step.py` imprime.
+Today this covers only the `.xcresult` summary: with the line `- deriveddata: WorkspacePath=<path>` in
+`environment.md` (the ownership key the platform declares), each `.xcresult` in `Logs/Test` of the DerivedData with the
+same `WorkspacePath`, created after the gate started, becomes `rNN-gate-xcresult-<n>.json` through `xcresulttool`.
+Without the line there is no copy. The copy never raises: it returns the `artifacts: ...` line that `step.py` prints.
 """
 from __future__ import annotations
 
@@ -13,27 +13,27 @@ import re
 import subprocess
 from pathlib import Path
 
-DERIVED_DATA: Path | None = None  # None: ~/Library/Developer/Xcode/DerivedData, lido na hora
+DERIVED_DATA: Path | None = None  # None: ~/Library/Developer/Xcode/DerivedData, read at call time
 XCRUN = "xcrun"
 DERIVEDDATA = re.compile(r"^- deriveddata: `?WorkspacePath=(.+?)`?\s*$", re.M)
 
 
 def _workspace(run_dir: Path) -> str | None:
     try:
-        casou = DERIVEDDATA.search((run_dir / "environment.md").read_text(encoding="utf-8"))
+        match = DERIVEDDATA.search((run_dir / "environment.md").read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError):
         return None
-    return casou[1].rstrip("/") if casou else None
+    return match[1].rstrip("/") if match else None
 
 
-def _xcresults(workspace: str, inicio: float) -> list[Path]:
-    raiz = DERIVED_DATA or Path.home() / "Library/Developer/Xcode/DerivedData"
-    achados: list[tuple[float, Path]] = []
-    for plist in raiz.glob("*/info.plist"):
+def _xcresults(workspace: str, start: float) -> list[Path]:
+    root = DERIVED_DATA or Path.home() / "Library/Developer/Xcode/DerivedData"
+    findings: list[tuple[float, Path]] = []
+    for plist in root.glob("*/info.plist"):
         try:
-            with plist.open("rb") as entrada:
-                info = plistlib.load(entrada)
-        except Exception:  # plist de outro projeto ilegível (XML truncado levanta ExpatError): só não é o nosso
+            with plist.open("rb") as entry:
+                info = plistlib.load(entry)
+        except Exception:  # unreadable plist of another project (truncated XML raises ExpatError): it just isn't ours
             continue
         if not isinstance(info, dict) or info.get("WorkspacePath") != workspace:
             continue
@@ -42,38 +42,38 @@ def _xcresults(workspace: str, inicio: float) -> list[Path]:
                 mtime = xcresult.stat().st_mtime
             except OSError:
                 continue
-            if mtime >= inicio:
-                achados.append((mtime, xcresult))
-    return [caminho for _, caminho in sorted(achados)]
+            if mtime >= start:
+                findings.append((mtime, xcresult))
+    return [path for _, path in sorted(findings)]
 
 
-def copiar(run_dir: Path, evidencia: Path, nn: str, inicio: float) -> str | None:
-    """Copia os artefatos do gate da rodada `nn`; `None` quando `environment.md` não indica artefato."""
+def copy_artifacts(run_dir: Path, evidence: Path, nn: str, start: float) -> str | None:
+    """Copies the gate artifacts of round `nn`; `None` when `environment.md` names no artifact."""
     workspace = _workspace(run_dir)
     if workspace is None:
         return None
-    gravados: list[Path] = []
+    written: list[Path] = []
     try:
-        for n, xcresult in enumerate(_xcresults(workspace, inicio), start=1):
-            feito = subprocess.run([XCRUN, "xcresulttool", "get", "test-results", "summary", "--path", str(xcresult)],
+        for n, xcresult in enumerate(_xcresults(workspace, start), start=1):
+            result = subprocess.run([XCRUN, "xcresulttool", "get", "test-results", "summary", "--path", str(xcresult)],
                                    capture_output=True, text=True, timeout=120)
-            if feito.returncode != 0:
-                raise RuntimeError(f"xcresulttool {feito.returncode} em {xcresult}: {feito.stderr.strip()[:200]}")
-            destino = evidencia / f"r{nn}-gate-xcresult-{n}.json"
-            temporario = destino.with_name(destino.name + ".tmp")
-            temporario.write_text(feito.stdout, encoding="utf-8")
-            os.replace(temporario, destino)
-            gravados.append(destino)
-    except Exception as erro:  # a cópia nunca muda o código de saída do step.py gate
-        for caminho in (*gravados, *evidencia.glob(f"r{nn}-gate-xcresult-*.tmp")):
-            caminho.unlink(missing_ok=True)
-        return f"artifacts: falhou: {' '.join(str(erro).split())}"
-    return f"artifacts: {' '.join(str(p) for p in gravados)}" if gravados else "artifacts: none"
+            if result.returncode != 0:
+                raise RuntimeError(f"xcresulttool {result.returncode} on {xcresult}: {result.stderr.strip()[:200]}")
+            destination = evidence / f"r{nn}-gate-xcresult-{n}.json"
+            temp = destination.with_name(destination.name + ".tmp")
+            temp.write_text(result.stdout, encoding="utf-8")
+            os.replace(temp, destination)
+            written.append(destination)
+    except Exception as error:  # the copy never changes the exit code of step.py gate
+        for path in (*written, *evidence.glob(f"r{nn}-gate-xcresult-*.tmp")):
+            path.unlink(missing_ok=True)
+        return f"artifacts: failed: {' '.join(str(error).split())}"
+    return f"artifacts: {' '.join(str(p) for p in written)}" if written else "artifacts: none"
 
 
-def limpar(evidencia: Path, nn: str) -> None:
-    """Apaga os artefatos de um gate anterior da rodada `nn`, menos o log do gate (e o temporário dele)."""
+def clean(evidence: Path, nn: str) -> None:
+    """Deletes the artifacts of a previous gate of round `nn`, except the gate log (and its temporary file)."""
     log = f"r{nn}-gate-orchestrator.txt"
-    for caminho in evidencia.glob(f"r{nn}-gate-*"):
-        if caminho.name not in (log, log + ".tmp") and caminho.is_file():
-            caminho.unlink()
+    for path in evidence.glob(f"r{nn}-gate-*"):
+        if path.name not in (log, log + ".tmp") and path.is_file():
+            path.unlink()

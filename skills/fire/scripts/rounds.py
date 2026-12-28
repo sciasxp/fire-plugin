@@ -1,82 +1,84 @@
 #!/usr/bin/env python3
-"""Contabilidade mecânica da rodada do Fire (etapas 4 e 5): as conferências que não dependem de julgamento.
+"""Mechanical bookkeeping of a Fire round (stages 4 and 5): the checks that need no judgment.
 
-Uso: python3 rounds.py before <run_dir>
-     python3 rounds.py build <run_dir> [--report round-NN-build-retry.md]
-     python3 rounds.py qa <run_dir> [--report round-NN-qa-reask.md]
-     python3 rounds.py review <run_dir> [--report review-NN-retry.md]
-    python3 rounds.py submit <run_dir>
-     python3 rounds.py obstacles <run_dir> <Developer|QA>
-     python3 rounds.py sensitive <run_dir>
+Usage: python3 rounds.py before <run_dir>
+       python3 rounds.py build <run_dir> [--report round-NN-build-retry.md]
+       python3 rounds.py qa <run_dir> [--report round-NN-qa-reask.md]
+       python3 rounds.py review <run_dir> [--report review-NN-retry.md]
+       python3 rounds.py submit <run_dir>
+       python3 rounds.py obstacles <run_dir> <Developer|QA>
+       python3 rounds.py sensitive <run_dir>
 
-`sensiveis`, antes do gate `contract` (etapa 2): imprime, um por linha como `- <caminho>`, os arquivos de `## Files`
-do contrato vigente que casam um glob de `sensitive_paths` do perfil (`*` casa também `/`); sem nenhum, `-`.
-Diretório declarado conta pelos arquivos que ele tem na base e por ele mesmo. Sai com 0, ou 2 em uso errado, `run.md`
-ilegível ou base inacessível; não grava nada.
+`sensitive`, before the `contract` gate (stage 2): prints, one per line as `- <path>`, the `## Files` entries of the
+contract in force that match a glob in the profile's `sensitive_paths` (`*` also matches `/`); with none, `-`. A declared
+directory counts through the files it has at the base and through itself. Exits with 0, or 2 on wrong usage, unreadable
+`run.md` or inaccessible base; writes nothing.
 
-`antes`, antes do pedido ao Developer da rodada vigente (`round:` de `run.md`): grava em `<run_dir>`
-`tests-before-rNN.txt` (testes do HEAD da worktree, por `test_pattern` e `test_paths` do perfil) e
-`checkout-before-rNN.txt` (HEAD da worktree, HEAD do checkout principal, SHA local de `<base>` e
-`git status --porcelain` do checkout principal). Arquivo existente não é sobrescrito: sai 1 e diz qual.
+`before`, before the request to the Developer of the current round (`round:` in `run.md`): writes to `<run_dir>`
+`tests-before-rNN.txt` (tests at the worktree HEAD, by the profile's `test_pattern` and `test_paths`) and
+`checkout-before-rNN.txt` (worktree HEAD, main checkout HEAD, local SHA of `<base>` and `git status --porcelain` of the
+main checkout). An existing file is not overwritten: exits 1 and says which.
 
-`build`, depois do `FIRE-DONE`: move o relatório de `<insumos>` para `<run_dir>` e confere a entrega
-(etapa 4 passo 3): `run`, `round` e `contract` do relatório; `commit` existente, igual ao HEAD da
-worktree e novo; worktree limpa; diff `<base>..HEAD` só em `## Files` (fora os arquivos das
-correções rápidas de rodadas anteriores) e com todo caminho de `## Knowledge`; checkout principal como antes. Com placeholder na plataforma, o comando de
-`## Checks` que é o do `test` ou do `gate` (leva o parâmetro do placeholder, como
-`SIM_DESTINATION=`, ou tem o mesmo programa e alvo, como `make verify`) traz o destino da execução: o RUN_ID ou
-o UDID registrado em `environment.md`. Um problema que começa por `checkout principal alterado` não
-tem retry (`awaiting-decision`); os demais abrem o retry.
-Ele também confere `## Red` (função `red`): rodada que altera código fora de
-`test_paths` precisa de um commit só de teste, anterior ao primeiro commit de código, com o comando que falhou
-(`<comando> → <código ≠ 0>; commit: <sha>; <teste>`); `red: waived — <motivo>` vai para `not checked:`.
-Com `red: verify` no perfil, o comando precisa ser o do `test` (com o destino da execução, havendo
-placeholder) e o script o roda com a worktree no commit só de teste, que volta à ref de antes no fim: saída 0
-reprova, timeout vai para `not checked:`; a evidência fica em `<relatório>-red.txt`.
-Vão para `not checked:`: `make ontology-diff` (com `ontology: yes` no perfil e sem a nota `ontology: unavailable at base`),
-os testes da lista de antes sem correspondente (com as contagens) e as demais linhas de `## Checks`.
+`build`, after `FIRE-DONE`: moves the report from `<inputs>` to `<run_dir>` and checks the delivery (stage 4 step 3):
+the report's `run`, `round` and `contract`; `commit` that exists, equals the worktree HEAD and is new; clean worktree;
+diff `<base>..HEAD` only in `## Files` (apart from the files of quick fixes in previous rounds) and with every path in
+`## Knowledge`; main checkout as before. With a platform placeholder, the `## Checks` command that is the `test` or
+`gate` one (carries the placeholder's parameter, like `SIM_DESTINATION=`, or has the same program and target, like
+`make verify`) carries the run's destination: the RUN_ID or the UDID recorded in `environment.md`. A problem starting
+with `main checkout changed` has no retry (`awaiting-decision`); the others open the retry.
+It also checks `## Red` (`red` function): a round that changes code outside `test_paths` needs a test-only commit, before
+the first code commit, with the command that failed (`<command> → <code ≠ 0>; commit: <sha>; <test>`);
+`red: waived — <reason>` goes to `not checked:`. With `red: verify` in the profile, the command must be the `test` one
+(with the run's destination, if there is a placeholder) and the script runs it with the worktree on the test-only commit,
+going back to the previous ref at the end: exit 0 fails, a timeout goes to `not checked:`; the evidence is in
+`<report>-red.txt`.
+These go to `not checked:`: `make ontology-diff` (with `ontology: yes` in the profile and without the note
+`ontology: unavailable at base`), the tests of the before list with no counterpart (with the counts) and the other
+`## Checks` lines.
 
-`qa`, depois do relatório do QA: aplica as condições formais do passo 2 da etapa 5, sem rodar o gate, e
-imprime `result: formal PASS|FAIL|BLOCKED|formal defect`. Em `FAIL`, imprime a impressão digital de cada
-linha de `## Symptom` e marca a que já apareceu em `FAIL` de rodada anterior. A célula de evidência pode listar
-vários arquivos (todos `evidence/rNN-`). O gate canônico não entra aqui: ele roda na revisão.
-QA reduzido: a célula de evidência `inherited rMM` herda o `PASS` da rodada MM e só vale com a nota
-`reduced qa rNN: <SHA anterior>..<SHA>` em `## Notes`, em que `<SHA>` é o HEAD, `<SHA anterior>` é o `commit` de um
-relatório `PASS` anterior com o mesmo contrato e o diff entre os dois toca só `test_paths`. Exige
-`evidence/rNN-discriminates.txt` (contraprova) não vazio e ao menos uma expectativa com evidência da própria rodada.
-QA proporcional: com a nota `proportional qa rNN: <SHA anterior>..<SHA> (review-MM)`, o diff pode tocar código de
-produto; vale só com a decisão `adjustment review-MM` sem blocking, sem `FAIL` de QA depois do `PASS` herdado e com
-`- E<n>: <motivo>` em `## Inheritance` para cada herdada; a contraprova só é exigida quando o diff toca `test_paths`.
-Aceite visual, informativo: com a coluna `class` na tabela `Appearance` do contrato, o `qa` imprime ainda as linhas
-`appearance: ...` de `appearance.py measurements` sobre `evidence/rNN-measurements-*.json` (commit igual ao HEAD), a linha
-`appearance: validador approved|failed; QA <veredito> (informativo)` e, com `PASS` do QA e o validador reprovado,
-`appearance: divergência: ...`. Elas não mudam o resultado nem o código de saída e ficam gravadas também em
-`<run_dir>/round-NN-qa[-reask]-appearance.txt`, o registro do informativo por rodada.
+`qa`, after the QA report: applies the formal conditions of step 2 of stage 5, without running the gate, and prints
+`result: formal PASS|FAIL|BLOCKED|formal defect`. On `FAIL`, prints the fingerprint of each `## Symptom` line and marks
+one that already appeared in a `FAIL` of a previous round. The evidence cell may list several files (all
+`evidence/rNN-`). The canonical gate is not part of this: it runs in the review.
+Reduced QA: the evidence cell `inherited rMM` inherits the `PASS` of round MM and only holds with the note
+`reduced qa rNN: <previous SHA>..<SHA>` in `## Notes`, where `<SHA>` is HEAD, `<previous SHA>` is the `commit` of an
+earlier `PASS` report with the same contract and the diff between the two only touches `test_paths`. Requires a non-empty
+`evidence/rNN-discriminates.txt` (counterproof) and at least one expectation with evidence from the round itself.
+Proportional QA: with the note `proportional qa rNN: <previous SHA>..<SHA> (review-MM)`, the diff may touch product code;
+it only holds with the decision `adjustment review-MM` without blocking findings, without a QA `FAIL` after the inherited
+`PASS` and with `- E<n>: <reason>` in `## Inheritance` for each inherited one; the counterproof is only required when the
+diff touches `test_paths`.
+Visual acceptance, informative: with the `class` column in the contract's `Appearance` table, `qa` also prints the
+`appearance: ...` lines of `appearance.py measurements` over `evidence/rNN-measurements-*.json` (commit equal to HEAD),
+the line `appearance: validator approved|failed; QA <verdict> (informative)` and, with a QA `PASS` and a failed validator,
+`appearance: divergence: ...`. They change neither the result nor the exit code, and are also written to
+`<run_dir>/round-NN-qa[-reask]-appearance.txt`, the per-round record of the informative check.
 
-`review`, depois do relatório do Reviewer (`modos/revisao.md`, etapa 4): lê `review-NN.md` (ou o `-retry`), com `NN`
-da `next action` de `run.md`, e confere que o `Local` de cada achado cita `caminho:linha` (ou `caminho:linha-linha`,
-vários separados por `,` ou `;`), que o caminho existe no `last validated commit` e que a linha cabe no arquivo.
-Achado sem citação verificável sai como problema (abre o único novo pedido ao Reviewer); o que o Reviewer não consegue
-localizar vai em `## Observations` como `- inferred: ...`, nunca na tabela. Não julga o conteúdo do achado.
+`review`, after the Reviewer's report (`modos/revisao.md`, stage 4): reads `review-NN.md` (or the `-retry`), with `NN`
+from the `next action` in `run.md`, and checks that the `Location` of each finding cites `path:line` (or
+`path:line-line`, several separated by `,` or `;`), that the path exists in the `last validated commit` and that the line
+fits in the file. A finding without a verifiable citation comes out as a problem (opens the only repeated request to the
+Reviewer); what the Reviewer cannot locate goes to `## Observations` as `- inferred: ...`, never to the table. Does not
+judge the content of the finding.
 
-`envio`, antes do handoff (etapa 6): o handoff só vale com a nota `gate rNN: 0` em `## Notes`,
-`evidence/rNN-gate-orchestrator.txt` não vazio, que começa por `commit: <HEAD>` e `$ <gate da execução, com o
-destino dela>` (a contagem de testes do log fica com o Reviewer), o `last validated commit` e o `commit` da última
-`review-NN.md` (o `-retry` vale mais) iguais ao `HEAD`, e a worktree limpa. O problema do gate sai com prefixo `gate do
-Orchestrator`.
+`submit`, before the handoff (stage 6): the handoff only holds with the note `gate rNN: 0` in `## Notes`, a non-empty
+`evidence/rNN-gate-orchestrator.txt` starting with `commit: <HEAD>` and `$ <the run's gate, with its destination>` (the
+test count in the log is up to the Reviewer), the `last validated commit` and the `commit` of the last `review-NN.md`
+(the `-retry` wins) equal to `HEAD`, and a clean worktree. A gate problem comes out with the prefix `Orchestrator gate`.
 
-`obstaculos`, antes do pedido da rodada vigente: imprime, uma por linha como `- <texto>`, as linhas de `## Obstacles`
-das rodadas anteriores do mesmo papel (relatórios de build para o Developer, de QA para o QA; vale o `-retry` ou
-`-reask`), sem vazias, `-` e `none`, sem duplicata exata, a mais recente primeiro, até 10; sem linha, imprime `-`.
-Descarta a linha que o `request.py` recusaria no pedido (outro contrato, placeholder, caminho de outra execução) e,
-ao Developer, a que cita ID de `## Expectations` ou o `<run_dir>`; se houve descarte, imprime ao fim
-`descartados: <n>`. Relatório anterior fora de UTF-8 sai com 2. Sai com 0 ao ler e 2 em uso errado ou `run.md` ilegível; não grava nada. As linhas são
-dados escritos por outro worker, copiados sem interpretação.
-Saída (`antes`, `build`, `qa`): uma linha por problema, ou `ok`, e por último `not checked: <itens separados por ; >` (ou `-`):
-o que o script não confere de forma determinística e o Orchestrator ainda faz. No `qa`, `ok` só com
-`formal PASS`; os demais resultados saem com 1. O script nunca grava `run.md`, nunca altera a worktree nem o
-checkout principal e nunca roda build ou teste do produto.
-Sai com 0 (aceito), 1 (com problemas) ou 2 (uso errado, `run.md`, perfil ou contrato ilegível)."""
+`obstacles`, before the request of the current round: prints, one per line as `- <text>`, the `## Obstacles` lines of the
+previous rounds of the same role (build reports for the Developer, QA reports for QA; the `-retry` or `-reask` wins),
+without empty lines, `-` and `none`, without exact duplicates, most recent first, up to 10; with none, prints `-`.
+Discards a line that `request.py` would refuse in the request (another contract, placeholder, path of another run) and,
+for the Developer, one that cites an `## Expectations` ID or the `<run_dir>`; if any was discarded, prints
+`discarded: <n>` at the end. A previous report that is not UTF-8 exits with 2. Exits with 0 after reading and 2 on wrong
+usage or unreadable `run.md`; writes nothing. The lines are data written by another worker, copied without interpretation.
+
+Output (`before`, `build`, `qa`): one line per problem, or `ok`, and last `not checked: <items separated by ; >` (or
+`-`): what the script does not check deterministically and the Orchestrator still does. In `qa`, `ok` only with
+`formal PASS`; the other results exit with 1. The script never writes `run.md`, never changes the worktree or the main
+checkout and never runs a product build or test.
+Exits with 0 (accepted), 1 (with problems) or 2 (wrong usage, unreadable `run.md`, profile or contract)."""
 from __future__ import annotations
 
 import os
@@ -98,852 +100,851 @@ from inputs import split_contract  # noqa: E402
 
 SHA = re.compile(r"[0-9a-f]{40}")
 BASE = re.compile(r".* @ ([0-9a-f]{40})")
-RODADA = re.compile(r"(?!00)[0-9]{2}")
-VERMELHO = re.compile(r"(?P<comando>.+?) → (?P<codigo>\d+); commit: (?P<sha>[0-9a-f]{40}); (?P<teste>\S.*)")
-DISPENSA = re.compile(r"red: waived — (?P<reason>\S.*)")
-VERMELHO_TIMEOUT = 1200  # segundos; espera no envoltório, build incremental e o teste direcionado
-SEM_VAGA = 75
-LINHA_TABELA = re.compile(r"E\d+")
-NOTA_ONTOLOGIA = re.compile(r"^- \S+ ontology: unavailable at base\s*$", re.M)
-CONHECIMENTO = re.compile(r"-\s*(?:adr|ddd-decision|document):\s*(\S+)")
-ONTOLOGIA = re.compile(r"-\s*(creates|changes|retires|terms):\s*(.+?)\s*$")
-RELATORIO_QA = re.compile(r"round-(\d+)-qa(-reask)?\.md")
-ZERO_TESTES = re.compile(r"(?<![\w.,])(?:0|zero)\s+(?:testes?|tests?)\b(?!\s+(?:que\s+)?(?:falh|quebr|fail|broken))",
+ROUND = re.compile(r"(?!00)[0-9]{2}")
+RED = re.compile(r"(?P<command>.+?) → (?P<code>\d+); commit: (?P<sha>[0-9a-f]{40}); (?P<teste>\S.*)")
+WAIVER = re.compile(r"red: waived — (?P<reason>\S.*)")
+RED_TIMEOUT = 1200  # seconds; wait in the wrapper, incremental build and the targeted test
+NO_SLOT = 75
+TABLE_ROW = re.compile(r"E\d+")
+ONTOLOGY_NOTE = re.compile(r"^- \S+ ontology: unavailable at base\s*$", re.M)
+KNOWLEDGE = re.compile(r"-\s*(?:adr|ddd-decision|document):\s*(\S+)")
+ONTOLOGY = re.compile(r"-\s*(creates|changes|retires|terms):\s*(.+?)\s*$")
+QA_REPORT = re.compile(r"round-(\d+)-qa(-reask)?\.md")
+ZERO_TESTS = re.compile(r"(?<![\w.,])(?:0|zero)\s+(?:testes?|tests?)\b(?!\s+(?:que\s+)?(?:falh|quebr|fail|broken))",
                          re.I)
-# O `swift test` de pacote só com XCTest termina com o "0 tests" do runner Swift Testing; o QA comenta a linha. Ela
-# não é defeito quando `## Commands` cita uma contagem positiva de testes executados.
+# A `swift test` on an XCTest-only package ends with the Swift Testing runner's "0 tests"; QA comments the line. It
+# is not a defect when `## Commands` cites a positive count of tests run.
 SWIFT_TESTING = re.compile(r"swift[- ]?testing", re.I)
-TESTES_POSITIVOS = re.compile(r"(?<![\w.,])[1-9]\d*\s+(?:testes?|tests?)\b", re.I)
+POSITIVE_TESTS = re.compile(r"(?<![\w.,])[1-9]\d*\s+(?:testes?|tests?)\b", re.I)
 UUID = re.compile(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
-NOTA_GATE = re.compile(r"^- \S+ effective gate: (.+?)\s*$", re.M)
-NOTA_REDUZIDO = re.compile(r"^- \S+ reduced qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40})\s*$", re.M)
-NOTA_PROPORCIONAL = re.compile(
+GATE_NOTE = re.compile(r"^- \S+ effective gate: (.+?)\s*$", re.M)
+REDUCED_NOTE = re.compile(r"^- \S+ reduced qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40})\s*$", re.M)
+PROPORTIONAL_NOTE = re.compile(
     r"^- \S+ proportional qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40}) \(review-(\d{2})\)\s*$", re.M)
-HERDADA = re.compile(r"inherited r(\d{2})")
-SEM_ALVO = "not checked: -"
-LOCAL_CITADO = re.compile(r"`?([^\s:`]+):(\d+)(?:-(\d+))?`?")
+INHERITED = re.compile(r"inherited r(\d{2})")
+NO_TARGET = "not checked: -"
+CITED_LOCATION = re.compile(r"`?([^\s:`]+):(\d+)(?:-(\d+))?`?")
 
 
-def revisao(ex: Execucao, relatorio: str | None) -> tuple[list[str], list[str]]:
-    """Etapa 4 de `modos/revisao.md`: cada achado de `review-NN.md` cita `caminho:linha` existente no commit validado."""
-    pedida = request.REVISAO_PEDIDA.search(ex.run.get("next action", ""))
+def review(ex: Run, report: str | None) -> tuple[list[str], list[str]]:
+    """Stage 4 of `modos/revisao.md`: each finding in `review-NN.md` cites an existing `path:line` in the validated commit."""
+    requested = request.REQUESTED_REVIEW.search(ex.run.get("next action", ""))
     commit = ex.run.get("last validated commit", "")
-    if not pedida or not SHA.fullmatch(commit):
-        raise request.Uso("run.md precisa de last validated commit e da next action await Reviewer review-NN")
-    validos = [f"review-{pedida[1]}.md", f"review-{pedida[1]}-retry.md"]
-    if relatorio is not None and relatorio not in validos:
-        raise request.Uso(f"--report {relatorio!r}, esperado {' ou '.join(validos)}")
-    texto = (ex.run_dir / (relatorio or validos[0])).read_text(encoding="utf-8")
-    problemas: list[str] = []
-    for ident, _, local in final.achados_da_revisao(texto):
-        for trecho in (t.strip() for t in re.split(r"[;,]", local) if t.strip()):
-            if not (casou := LOCAL_CITADO.fullmatch(trecho)):
-                problemas.append(f"{ident}: Local sem caminho:linha: {trecho!r}")
+    if not requested or not SHA.fullmatch(commit):
+        raise request.Usage("run.md needs last validated commit and the next action await Reviewer review-NN")
+    valid_items = [f"review-{requested[1]}.md", f"review-{requested[1]}-retry.md"]
+    if report is not None and report not in valid_items:
+        raise request.Usage(f"--report {report!r}, expected {' or '.join(valid_items)}")
+    text = (ex.run_dir / (report or valid_items[0])).read_text(encoding="utf-8")
+    problems: list[str] = []
+    for ident, _, location in final.review_findings(text):
+        for excerpt in (t.strip() for t in re.split(r"[;,]", location) if t.strip()):
+            if not (match := CITED_LOCATION.fullmatch(excerpt)):
+                problems.append(f"{ident}: Location without path:line: {excerpt!r}")
                 continue
-            caminho, inicio, fim = casou[1], int(casou[2]), int(casou[3] or casou[2])
-            feito = git(ex.worktree, "show", f"{commit}:{caminho}")
-            if feito.returncode != 0:
-                problemas.append(f"{ident}: {caminho} não existe em {commit[:9]}")
-            elif not 1 <= inicio <= fim <= len(feito.stdout.splitlines()):
-                problemas.append(f"{ident}: {trecho} fora do arquivo ({len(feito.stdout.splitlines())} linhas)")
-    return problemas, ["conteúdo dos achados (julgamento do Orchestrator)"]
+            path, start, end = match[1], int(match[2]), int(match[3] or match[2])
+            result = git(ex.worktree, "show", f"{commit}:{path}")
+            if result.returncode != 0:
+                problems.append(f"{ident}: {path} does not exist in {commit[:9]}")
+            elif not 1 <= start <= end <= len(result.stdout.splitlines()):
+                problems.append(f"{ident}: {excerpt} is outside the file ({len(result.stdout.splitlines())} lines)")
+    return problems, ["content of the findings (Orchestrator's judgment)"]
 
 
-def limpar(valor: str) -> str:
-    """Valor sem a crase ou o negrito que apenas o envolvem."""
-    return valor.strip().strip("`*").strip()
+def clean(value: str) -> str:
+    """Value without the backticks or bold that merely wrap it."""
+    return value.strip().strip("`*").strip()
 
 
-def normalizar(comando: str) -> str:
-    return " ".join(comando.replace("`", "").split())
+def normalize(command: str) -> str:
+    return " ".join(command.replace("`", "").split())
 
 
 def git(repo: str | Path, *args: str) -> subprocess.CompletedProcess:
-    ambiente = {k: v for k, v in os.environ.items() if k not in project.GIT_DO_AMBIENTE}
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=ambiente)
+    environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=environment)
 
 
 def head(repo: str | Path) -> str | None:
-    feito = git(repo, "rev-parse", "HEAD")
-    return feito.stdout.strip() if feito.returncode == 0 else None
+    result = git(repo, "rev-parse", "HEAD")
+    return result.stdout.strip() if result.returncode == 0 else None
 
 
-class Execucao:
-    """`run.md` e perfil da execução; levanta `pedido.Uso` quando falta o que a rodada precisa."""
+class Run:
+    """`run.md` and profile of the run; raises `request.Usage` when something the round needs is missing."""
 
-    def __init__(self, run_dir: Path, *exigidos: str, aceita_00: bool = False):
-        """`aceita_00`: a sonda da etapa 3 roda antes da primeira rodada, com `round: 00`."""
+    def __init__(self, run_dir: Path, *required_items: str, accepts_00: bool = False):
+        """`accepts_00`: the stage 3 probe runs before the first round, with `round: 00`."""
         self.run_dir = run_dir
-        self.run, self.texto = request.ler_run(run_dir)
-        for campo in ("run", "round", "contract", "worktree", "repository", "base"):
-            if not self.run.get(campo):
-                raise request.Uso(f"run.md sem o campo {campo}")
+        self.run, self.text = request.read_run(run_dir)
+        for field in ("run", "round", "contract", "worktree", "repository", "base"):
+            if not self.run.get(field):
+                raise request.Usage(f"run.md without the field {field}")
         self.nn = self.run["round"]
-        if not (RODADA.fullmatch(self.nn) or aceita_00 and self.nn == "00"):
-            raise request.Uso(f"rodada vigente ilegível em run.md: {self.nn!r}")
-        projeto = run_dir / "project.md"
-        if not projeto.is_file():
-            raise request.Uso(f"project.md ausente: {projeto}")
-        self.perfil = project.carregar(projeto)
-        for campo in exigidos:
-            if not self.perfil.get(campo):
-                raise request.Uso(f"project.md sem o campo {campo}")
-        self.worktree, self.repositorio = self.run["worktree"], self.run["repository"]
+        if not (ROUND.fullmatch(self.nn) or accepts_00 and self.nn == "00"):
+            raise request.Usage(f"unreadable current round in run.md: {self.nn!r}")
+        project_name = run_dir / "project.md"
+        if not project_name.is_file():
+            raise request.Usage(f"missing project.md: {project_name}")
+        self.profile = project.load(project_name)
+        for field in required_items:
+            if not self.profile.get(field):
+                raise request.Usage(f"project.md without the field {field}")
+        self.worktree, self.repository = self.run["worktree"], self.run["repository"]
         self.id = self.run["run"]
 
     @property
-    def insumos(self) -> Path:
-        return request.pasta_insumos(self.run, self.texto)
+    def inputs_dir(self) -> Path:
+        return request.inputs_folder(self.run, self.text)
 
     @property
     def placeholder(self) -> str:
-        nome = self.perfil.get("platform")
-        if not nome:
+        name = self.profile.get("platform")
+        if not name:
             return "-"
-        if not project.SLUG.fullmatch(nome):
-            raise request.Uso(f"plataforma ilegível no profile: {nome!r}")
-        return project.carregar(project.arquivo_da_plataforma(nome)).get("placeholder", "-")
+        if not project.SLUG.fullmatch(name):
+            raise request.Usage(f"unreadable platform in the profile: {name!r}")
+        return project.load(project.platform_file(name)).get("placeholder", "-")
 
-    def contrato(self) -> str:
+    def contract(self) -> str:
         return (self.run_dir / self.run["contract"]).read_text(encoding="utf-8")
 
     @property
-    def destinos(self) -> set[str]:
-        """Identificadores criados para a execução nos campos de recurso de `environment.md` (entre `worktree` e
-        `teardown`): a palavra em forma de UUID (o UDID do simulador). Runtime, tipo de dispositivo e caminho são
-        compartilhados e não identificam a execução; o token com o RUN_ID já vale por `ex.id`."""
-        arquivo = self.run_dir / "environment.md"
-        valores: set[str] = set()
-        if not arquivo.is_file():
-            return valores
-        dentro = False
-        for linha in arquivo.read_text(encoding="utf-8").splitlines():
-            if not (casou := request.CAMPO_RUN.fullmatch(linha.strip())):
+    def destinations(self) -> set[str]:
+        """Identifiers created for the run in the resource fields of `environment.md` (between `worktree` and
+        `teardown`): the UUID-shaped word (the simulator UDID). Runtime, device type and path are shared and do not
+        identify the run; the token with the RUN_ID already counts through `ex.id`."""
+        file = self.run_dir / "environment.md"
+        values: set[str] = set()
+        if not file.is_file():
+            return values
+        inside = False
+        for line in file.read_text(encoding="utf-8").splitlines():
+            if not (match := request.RUN_FIELD.fullmatch(line.strip())):
                 continue
-            nome, valor = casou[1].strip(), casou[2].strip()
-            if nome == "teardown":
+            name, value = match[1].strip(), match[2].strip()
+            if name == "teardown":
                 break
-            if dentro:
-                valores.update(p for p in valor.split() if UUID.fullmatch(p))
-            dentro = dentro or nome == "worktree"
-        return valores
+            if inside:
+                values.update(p for p in value.split() if UUID.fullmatch(p))
+            inside = inside or name == "worktree"
+        return values
 
 
-def testes(ex: Execucao) -> list[str] | None:
-    """Lista de testes do HEAD da worktree, pelo comando da etapa 4 passo 2; `None` se o git falha."""
-    feito = git(ex.worktree, "grep", "-h", "-o", "-E", "-e", ex.perfil["test_pattern"],
-                "--", ex.perfil["test_paths"])
-    if feito.returncode == 1:
+def tests(ex: Run) -> list[str] | None:
+    """List of tests at the worktree HEAD, by the command of stage 4 step 2; `None` if git fails."""
+    result = git(ex.worktree, "grep", "-h", "-o", "-E", "-e", ex.profile["test_pattern"],
+                "--", ex.profile["test_paths"])
+    if result.returncode == 1:
         return []
-    return feito.stdout.splitlines() if feito.returncode == 0 else None
+    return result.stdout.splitlines() if result.returncode == 0 else None
 
 
-def foto(ex: Execucao) -> dict[str, str | None]:
-    base = git(ex.repositorio, "rev-parse", "--verify", "-q", f"refs/heads/{ex.perfil['base']}")
-    status = git(ex.repositorio, "status", "--porcelain")
-    return {"worktree": head(ex.worktree), "checkout": head(ex.repositorio),
+def snapshot(ex: Run) -> dict[str, str | None]:
+    base = git(ex.repository, "rev-parse", "--verify", "-q", f"refs/heads/{ex.profile['base']}")
+    status = git(ex.repository, "status", "--porcelain")
+    return {"worktree": head(ex.worktree), "checkout": head(ex.repository),
             "base": base.stdout.strip() if base.returncode == 0 else "-",
             "status": status.stdout.rstrip("\n") if status.returncode == 0 else None}
 
 
-def formatar_foto(dados: dict[str, str | None]) -> str:
-    return (f"- worktree: {dados['worktree']}\n- checkout: {dados['checkout']}\n- base: {dados['base']}\n"
-            f"## status\n{dados['status']}\n")
+def format_snapshot(data: dict[str, str | None]) -> str:
+    return (f"- worktree: {data['worktree']}\n- checkout: {data['checkout']}\n- base: {data['base']}\n"
+            f"## status\n{data['status']}\n")
 
 
-def ler_foto(caminho: Path) -> dict[str, str | None]:
-    texto = caminho.read_text(encoding="utf-8")
-    return {**final.campos(texto), "status": texto.split("\n## status\n", 1)[-1].rstrip("\n")}
+def read_snapshot(path: Path) -> dict[str, str | None]:
+    text = path.read_text(encoding="utf-8")
+    return {**final.fields(text), "status": text.split("\n## status\n", 1)[-1].rstrip("\n")}
 
 
-def antes(ex: Execucao) -> tuple[list[str], list[str]]:
-    destinos = [ex.run_dir / f"tests-before-r{ex.nn}.txt", ex.run_dir / f"checkout-before-r{ex.nn}.txt"]
-    problemas = [f"{d.name}: já existe em {ex.run_dir}; não sobrescrito" for d in destinos if d.exists()]
-    lista, dados = testes(ex), foto(ex)
-    if lista is None:
-        problemas.append(f"lista de testes: git grep falhou em {ex.worktree}")
-    if None in dados.values():
-        problemas.append(f"HEAD ou status ilegível: {dados}")
-    if not problemas:
-        for destino, conteudo in zip(destinos, ("".join(f"{t}\n" for t in lista), formatar_foto(dados))):
-            with destino.open("x", encoding="utf-8") as saida:
-                saida.write(conteudo)
-    return problemas, []
+def before(ex: Run) -> tuple[list[str], list[str]]:
+    destinations = [ex.run_dir / f"tests-before-r{ex.nn}.txt", ex.run_dir / f"checkout-before-r{ex.nn}.txt"]
+    problems = [f"{d.name}: already exists in {ex.run_dir}; not overwritten" for d in destinations if d.exists()]
+    listing, data = tests(ex), snapshot(ex)
+    if listing is None:
+        problems.append(f"test list: git grep failed in {ex.worktree}")
+    if None in data.values():
+        problems.append(f"unreadable HEAD or status: {data}")
+    if not problems:
+        for destination, content in zip(destinations, ("".join(f"{t}\n" for t in listing), format_snapshot(data))):
+            with destination.open("x", encoding="utf-8") as output:
+                output.write(content)
+    return problems, []
 
 
-def secao_lista(texto: str, titulo: str) -> list[str]:
-    return [limpar(l.strip()[2:]) for l in final.secao(texto, titulo).splitlines() if l.strip().startswith("- ")]
+def section_list(text: str, title: str) -> list[str]:
+    return [clean(l.strip()[2:]) for l in final.section(text, title).splitlines() if l.strip().startswith("- ")]
 
 
-def caminhos_declarados(contrato: str) -> list[str]:
-    """Caminhos de `## Files`, sem o comentário que o contrato às vezes põe depois: item que começa por crase vale
-    pelo conteúdo da 1ª crase; senão, pelo texto antes de ` (`, ` — `, ` – `, ` - ` ou ` #` (o caminho pode ter
-    espaço). Recorrência a3f8536e → 11e42d73."""
-    caminhos = []
-    for item in final.secao(contrato, "Files").splitlines():
+def declared_paths(contract: str) -> list[str]:
+    """Paths in `## Files`, without the comment the contract sometimes puts after them: an item starting with a backtick
+    counts by the content of the 1st backticks; otherwise, by the text before ` (`, ` — `, ` – `, ` - ` or ` #` (the path
+    may have spaces). Recurrence a3f8536e → 11e42d73."""
+    paths = []
+    for item in final.section(contract, "Files").splitlines():
         item = item.strip()
         if not item.startswith("- "):
             continue
         item = item[2:].strip()
-        crase = re.match(r"`([^`]+)`", item)
-        caminhos.append(crase[1].strip() if crase else limpar(re.split(r"\s+(?:\(|[—–#]|-\s)", item, maxsplit=1)[0]))
-    return caminhos
+        backtick = re.match(r"`([^`]+)`", item)
+        paths.append(backtick[1].strip() if backtick else clean(re.split(r"\s+(?:\(|[—–#]|-\s)", item, maxsplit=1)[0]))
+    return paths
 
 
-def sensiveis(ex: Execucao) -> list[str]:
-    """Arquivos do contrato em `sensitive_paths` do perfil; o campo é opcional e `-` é lista vazia."""
-    globs = ex.perfil.get("sensitive_paths", "-")
+def sensitive(ex: Run) -> list[str]:
+    """Contract files in the profile's `sensitive_paths`; the field is optional and `-` is an empty list."""
+    globs = ex.profile.get("sensitive_paths", "-")
     if globs == "-":
         return []
     if not (base := BASE.fullmatch(ex.run["base"])):
-        raise request.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
-    candidatos: set[str] = set()
-    for declarado in caminhos_declarados(ex.contrato()):
-        na_base = git(ex.repositorio, "ls-tree", "-r", "-z", "--name-only", base[1], "--", declarado.rstrip("/"))
-        if na_base.returncode != 0:
-            raise request.Uso(f"git ls-tree falhou na base {base[1]}: {na_base.stderr.strip()}")
-        candidatos.update([declarado, *filter(None, na_base.stdout.split("\0"))])
-    return sorted(c for c in candidatos if any(fnmatchcase(c, g) for g in globs.split(";")))
+        raise request.Usage(f"base in run.md without a full SHA: {ex.run['base']!r}")
+    candidates: set[str] = set()
+    for declared_one in declared_paths(ex.contract()):
+        at_base = git(ex.repository, "ls-tree", "-r", "-z", "--name-only", base[1], "--", declared_one.rstrip("/"))
+        if at_base.returncode != 0:
+            raise request.Usage(f"git ls-tree failed at base {base[1]}: {at_base.stderr.strip()}")
+        candidates.update([declared_one, *filter(None, at_base.stdout.split("\0"))])
+    return sorted(c for c in candidates if any(fnmatchcase(c, g) for g in globs.split(";")))
 
 
-def arquivos_das_correcoes(ex: Execucao) -> set[str]:
-    """Arquivos dos commits de correção rápida das rodadas anteriores (`modos/revisao.md`), que não se prendem a
-    `## Files`: do `commit` do build aceito da rodada até o HEAD de `checkout-antes` da rodada seguinte."""
-    arquivos: set[str] = set()
+def fix_files(ex: Run) -> set[str]:
+    """Files of the quick fix commits of previous rounds (`modos/revisao.md`), which are not bound to `## Files`:
+    from the `commit` of the round's accepted build to the HEAD in `checkout-before` of the next round."""
+    files: set[str] = set()
     for n in range(1, int(ex.nn)):
         builds = [p for s in ("-retry", "") if (p := ex.run_dir / f"round-{n:02d}-build{s}.md").is_file()]
-        fim = ex.run_dir / f"checkout-before-r{n + 1:02d}.txt"
-        if not (ex.run_dir / "requests" / f"developer-r{n:02d}-gate-1.md").is_file() or not builds or not fim.is_file():
+        end = ex.run_dir / f"checkout-before-r{n + 1:02d}.txt"
+        if not (ex.run_dir / "requests" / f"developer-r{n:02d}-gate-1.md").is_file() or not builds or not end.is_file():
             continue
-        inicio = limpar(final.campos(builds[0].read_text(encoding="utf-8")).get("commit", ""))
-        arquivos.update(git(ex.worktree, "diff", "--name-only", f"{inicio}..{ler_foto(fim)['worktree']}")
+        start = clean(final.fields(builds[0].read_text(encoding="utf-8")).get("commit", ""))
+        files.update(git(ex.worktree, "diff", "--name-only", f"{start}..{read_snapshot(end)['worktree']}")
                         .stdout.splitlines())
-    return arquivos
+    return files
 
 
-def conferir_ontologia(ex: Execucao, contrato: str, base: str) -> list[str]:
-    """`make ontology-diff` roda o Makefile do produto: o script só diz o que o Orchestrator compara."""
-    if ex.perfil.get("ontology") != "yes" or NOTA_ONTOLOGIA.search(ex.texto):
+def check_ontology(ex: Run, contract: str, base: str) -> list[str]:
+    """`make ontology-diff` runs the product's Makefile: the script only says what the Orchestrator compares."""
+    if ex.profile.get("ontology") != "yes" or ONTOLOGY_NOTE.search(ex.text):
         return []
-    declarado = secao_lista(contrato, "Ontology")
-    conjuntos: dict[str, list[str]] = {"creates": [], "changes": [], "retires": [], "terms": []}
-    for linha in declarado:
-        if casou := ONTOLOGIA.fullmatch(f"- {linha}"):
-            conjuntos[casou[1]] += [("term_" if casou[1] == "terms" else "") + i for i in re.split(r"[,\s]+", casou[2])]
-    esperado = " ".join(f"{chave}={','.join(ids) or '-'}" for chave, ids in conjuntos.items())
-    return [f"`make -s ontology-diff BASE={base}` na worktree, saída 0 e created=creates, changed=changes, "
-            f"retired=retires, terms_changed=terms ({esperado}), e `fingerprints_in_base: false` dispensa"]
+    declared_one = section_list(contract, "Ontology")
+    sets: dict[str, list[str]] = {"creates": [], "changes": [], "retires": [], "terms": []}
+    for line in declared_one:
+        if match := ONTOLOGY.fullmatch(f"- {line}"):
+            sets[match[1]] += [("term_" if match[1] == "terms" else "") + i for i in re.split(r"[,\s]+", match[2])]
+    expected = " ".join(f"{key}={','.join(ids) or '-'}" for key, ids in sets.items())
+    return [f"`make -s ontology-diff BASE={base}` in the worktree, exit 0 and created=creates, changed=changes, "
+            f"retired=retires, terms_changed=terms ({expected}), and `fingerprints_in_base: false` waives it"]
 
 
-def fatiar(comando: str) -> list[str]:
+def slice_text(command: str) -> list[str]:
     try:
-        return shlex.split(comando)
+        return shlex.split(command)
     except ValueError:
-        return comando.split()
+        return command.split()
 
 
-def comando_do_perfil(ex: Execucao, comando: str) -> bool:
-    """Se `comando` é o do `test` ou do `gate`: leva o parâmetro que recebe o placeholder
-    (`SIM_DESTINATION=`) ou tem o mesmo programa e o mesmo alvo literal do perfil (`make verify`)."""
-    palavras = fatiar(comando)
-    for chave in ("test", "gate"):
-        ref = fatiar(ex.perfil.get(chave, ""))
-        for palavra in ref:
-            if ex.placeholder in palavra and (parametro := re.match(r"\w+=", palavra)) and parametro[0] in comando:
+def profile_command(ex: Run, command: str) -> bool:
+    """Whether `command` is the `test` or `gate` one: it carries the parameter that receives the placeholder
+    (`SIM_DESTINATION=`) or has the same program and the same literal target as the profile (`make verify`)."""
+    words = slice_text(command)
+    for key in ("test", "gate"):
+        ref = slice_text(ex.profile.get(key, ""))
+        for word in ref:
+            if ex.placeholder in word and (parameter := re.match(r"\w+=", word)) and parameter[0] in command:
                 return True
         if len(ref) > 1 and not re.match(r"-|.*<", ref[1]):
-            for i, palavra in enumerate(palavras):
-                seguintes = [p for p in palavras[i + 1:] if not p.startswith("-")]
-                if palavra == ref[0] and seguintes[:1] == [ref[1]]:
+            for i, word in enumerate(words):
+                following_items = [p for p in words[i + 1:] if not p.startswith("-")]
+                if word == ref[0] and following_items[:1] == [ref[1]]:
                     return True
     return False
 
 
-def conferir_verificacoes(ex: Execucao, linhas: list[str]) -> tuple[list[str], list[str]]:
-    """Com placeholder na plataforma, o comando do perfil traz o destino da execução (o RUN_ID ou o
-    UDID registrado em `environment.md`); as demais linhas, e a linha fora do modelo `<comando> → <código>` (prosa
-    como "`make verify` não rodado"), ficam para o Orchestrator."""
+def check_checks(ex: Run, lines: list[str]) -> tuple[list[str], list[str]]:
+    """With a platform placeholder, the profile's command carries the run's destination (the RUN_ID or the UDID recorded
+    in `environment.md`); the other lines, and a line outside the `<command> → <code>` template (prose like
+    "`make verify` not run"), are left to the Orchestrator."""
     if ex.placeholder == "-":
         return [], []
-    problemas, soltos = [], []
-    for linha in linhas:
-        comando = normalizar(linha.partition(" → ")[0])
-        if " → " not in linha or not comando_do_perfil(ex, comando):
-            soltos.append(comando)
-        elif ex.id not in comando and not any(d in comando for d in ex.destinos):
-            problemas.append(f"Verificações: {comando!r} sem o destino desta execução "
-                             f"({ex.id} ou UDID registrado em environment.md)")
-    pendentes = ["comandos de `## Checks` sem conferência de destino (veja se usam recurso de outra "
-                 "execução): " + ", ".join(f"`{c}`" for c in soltos)] if soltos else []
-    return problemas, pendentes
+    problems, loose = [], []
+    for line in lines:
+        command = normalize(line.partition(" → ")[0])
+        if " → " not in line or not profile_command(ex, command):
+            loose.append(command)
+        elif ex.id not in command and not any(d in command for d in ex.destinations):
+            problems.append(f"Checks: {command!r} without this run's destination "
+                             f"({ex.id} or the UDID recorded in environment.md)")
+    pending_items = ["`## Checks` commands without a destination check (see whether they use a resource of another "
+                 "run): " + ", ".join(f"`{c}`" for c in loose)] if loose else []
+    return problems, pending_items
 
 
-def arquivos_do_commit(wt: str | Path, sha: str, *caminhos: str) -> set[str]:
-    feito = git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha, *(["--", *caminhos] if caminhos else []))
-    return set(feito.stdout.splitlines()) if feito.returncode == 0 else set()
+def commit_files(wt: str | Path, sha: str, *paths: str) -> set[str]:
+    result = git(wt, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", sha, *(["--", *paths] if paths else []))
+    return set(result.stdout.splitlines()) if result.returncode == 0 else set()
 
 
-def comando_do_teste_alvo(ex: Execucao, comando: str) -> bool:
-    """Se `comando` contém, na ordem, as palavras do `test` do perfil; `<...>` e `{PLACEHOLDER}` casam qualquer
-    trecho. Impede que `## Red` cite um comando que falha à toa (`false`)."""
-    palavras = fatiar(comando)
-    restante = iter(palavras)
-    for ref in fatiar(ex.perfil.get("test", "")):
-        padrao = re.compile(".+".join(re.escape(p) for p in re.split(r"<[^>]*>|(?<!\$)\{[A-Z_]+\}", ref)) or ".+")
-        if not any(padrao.fullmatch(p) for p in restante):
+def target_test_command(ex: Run, command: str) -> bool:
+    """Whether `command` contains, in order, the words of the profile's `test`; `<...>` and `{PLACEHOLDER}` match any
+    text. Keeps `## Red` from citing a command that fails for no reason (`false`)."""
+    words = slice_text(command)
+    remaining = iter(words)
+    for ref in slice_text(ex.profile.get("test", "")):
+        default = re.compile(".+".join(re.escape(p) for p in re.split(r"<[^>]*>|(?<!\$)\{[A-Z_]+\}", ref)) or ".+")
+        if not any(default.fullmatch(p) for p in remaining):
             return False
     return True
 
 
-def envolver(comando: list[str], envoltorio: str) -> list[str]:
-    """`comando` pelo `command_wrapper` do perfil (uma fila de builds, por exemplo); com `-`, o próprio comando."""
-    return comando if envoltorio == "-" else [os.path.expanduser(p) for p in shlex.split(envoltorio)] + comando
+def wrap(command: list[str], wrapper: str) -> list[str]:
+    """`command` through the profile's `command_wrapper` (a build queue, for example); with `-`, the command itself."""
+    return command if wrapper == "-" else [os.path.expanduser(p) for p in shlex.split(wrapper)] + command
 
 
-def sem_vaga(codigo: int | None, saida: str) -> bool:
-    """O envoltório desistiu sem rodar o comando (`SEM_VAGA` também pode ser o código do próprio comando)."""
-    return codigo == SEM_VAGA and re.search(r"(?m)^\S+: sem vaga .*nada rodou$", saida) is not None
+def no_slot(code: int | None, output: str) -> bool:
+    """The wrapper gave up without running the command (`NO_SLOT` can also be the command's own exit code)."""
+    return code == NO_SLOT and re.search(r"(?m)^\S+: (?:sem vaga .*nada rodou|no slot .*nothing ran)$", output) is not None
 
 
-def rodar_vermelho(ex: Execucao, sha: str, comando: str, evidencia: Path) -> tuple[list[str], list[str]]:
-    """Perfil com `red: verify`: põe a worktree no commit só de teste, roda `comando` e a devolve à ref de antes.
-    Saída 0 é teste que não falha sem o código (problema); timeout ou checkout que falha vão para `not checked:`.
-    Grava comando, commit, código e o fim da saída em `evidencia`."""
+def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str], list[str]]:
+    """Profile with `red: verify`: puts the worktree on the test-only commit, runs `command` and returns it to the
+    previous ref. Exit 0 is a test that does not fail without the code (problem); a timeout or failed checkout goes to
+    `not checked:`. Writes command, commit, code and the end of the output to `evidence`."""
     wt = ex.worktree
-    if not comando_do_teste_alvo(ex, comando):
-        return [f"Vermelho: {comando!r} não é o test do perfil ({ex.perfil['test']}); "
-                "com red: verify, o script roda o comando declarado"], []
-    if ex.placeholder != "-" and ex.id not in comando and not any(d in comando for d in ex.destinos):
-        return [f"Vermelho: {comando!r} sem o destino desta execução ({ex.id} ou UDID registrado em environment.md)"], []
-    ramo = git(wt, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip()
-    voltar = ramo or head(wt)
+    if not target_test_command(ex, command):
+        return [f"Red: {command!r} is not the profile's test ({ex.profile['test']}); "
+                "with red: verify, the script runs the declared command"], []
+    if ex.placeholder != "-" and ex.id not in command and not any(d in command for d in ex.destinations):
+        return [f"Red: {command!r} without this run's destination ({ex.id} or the UDID recorded in environment.md)"], []
+    branch_name = git(wt, "symbolic-ref", "-q", "--short", "HEAD").stdout.strip()
+    go_back = branch_name or head(wt)
     if git(wt, "checkout", "-q", "--detach", sha).returncode != 0:
-        return [], [f"vermelho não verificado: git checkout {sha[:12]} falhou em {wt}"]
+        return [], [f"red not verified: git checkout {sha[:12]} failed in {wt}"]
     try:
-        ambiente = {k: v for k, v in os.environ.items() if k not in project.GIT_DO_AMBIENTE}
+        environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
         try:
-            feito = subprocess.run(envolver(["/bin/bash", "-c", comando], ex.perfil.get("command_wrapper", "-")), cwd=wt, capture_output=True, text=True,
-                                   env=ambiente, timeout=VERMELHO_TIMEOUT)
-            codigo, saida = feito.returncode, (feito.stdout + feito.stderr)
+            result = subprocess.run(wrap(["/bin/bash", "-c", command], ex.profile.get("command_wrapper", "-")), cwd=wt, capture_output=True, text=True,
+                                   env=environment, timeout=RED_TIMEOUT)
+            code, output = result.returncode, (result.stdout + result.stderr)
         except subprocess.TimeoutExpired:
-            codigo, saida = None, ""
+            code, output = None, ""
     finally:
-        voltou = git(wt, "checkout", "-q", voltar).returncode == 0
-    linhas = saida.splitlines()[-40:]
-    evidencia.write_text(f"- command: {comando}\n- commit: {sha}\n- código: {codigo if codigo is not None else 'timeout'}\n"
-                         "## Fim da saída\n" + "".join(f"{l}\n" for l in linhas), encoding="utf-8")
-    problemas, pendentes = [], []
-    if not voltou:
-        problemas.append(f"Vermelho: a worktree não voltou para {voltar} depois da verificação; está em {sha[:12]}")
-    if codigo is None:
-        pendentes.append(f"vermelho não verificado: {comando!r} passou de {VERMELHO_TIMEOUT} s (veja {evidencia.name})")
-    elif sem_vaga(codigo, saida):
-        pendentes.append(f"vermelho não verificado: sem vaga no envoltório para {comando!r} (veja {evidencia.name})")
-    elif codigo == 0:
-        problemas.append(f"Vermelho: {comando!r} sai com 0 no commit {sha[:12]}, sem o código: o teste não falha sem a "
-                         f"mudança (veja {evidencia.name})")
-    return problemas, pendentes
+        returned = git(wt, "checkout", "-q", go_back).returncode == 0
+    lines = output.splitlines()[-40:]
+    evidence.write_text(f"- command: {command}\n- commit: {sha}\n- code: {code if code is not None else 'timeout'}\n"
+                         "## End of the output\n" + "".join(f"{l}\n" for l in lines), encoding="utf-8")
+    problems, pending_items = [], []
+    if not returned:
+        problems.append(f"Red: the worktree did not go back to {go_back} after the check; it is at {sha[:12]}")
+    if code is None:
+        pending_items.append(f"red not verified: {command!r} took more than {RED_TIMEOUT} s (see {evidence.name})")
+    elif no_slot(code, output):
+        pending_items.append(f"red not verified: no slot in the wrapper for {command!r} (see {evidence.name})")
+    elif code == 0:
+        problems.append(f"Red: {command!r} exits with 0 at commit {sha[:12]}, without the code: the test does not fail without the "
+                         f"change (see {evidence.name})")
+    return problems, pending_items
 
 
-def vermelho(ex: Execucao, texto: str, inicio: str, evidencia: Path | None = None) -> tuple[list[str], list[str]]:
-    """Teste vermelho antes do código (etapa 4 passo 3): quando a rodada (`inicio..HEAD`) altera código fora de
-    `test_paths`, `## Red` traz `<comando> → <código ≠ 0>; commit: <sha>; <teste que falhou>` com um commit da
-    rodada que toca só `test_paths` e vem antes de qualquer commit de código; ou `red: waived — <motivo>`,
-    que vai para `not checked:`. Rodada que só altera teste não exige a seção. Confere a ordem e o que o Developer
-    declarou; com `red: verify` no perfil e `evidencia`, também roda o comando no commit só de teste
-    (`rodar_vermelho`)."""
-    wt, testes_pathspec = ex.worktree, ex.perfil["test_paths"]
-    listados = git(wt, "rev-list", "--reverse", f"{inicio}..HEAD")
-    if listados.returncode != 0:
-        return [f"red: git rev-list {inicio[:12]}..HEAD falhou em {wt}"], []
-    commits = listados.stdout.split()
-    codigo_por_commit = {c: arquivos_do_commit(wt, c) - arquivos_do_commit(wt, c, testes_pathspec) for c in commits}
-    primeiro_codigo = next((i for i, c in enumerate(commits) if codigo_por_commit[c]), None)
-    if primeiro_codigo is None:
+def red(ex: Run, text: str, start: str, evidence: Path | None = None) -> tuple[list[str], list[str]]:
+    """Red test before the code (stage 4 step 3): when the round (`start..HEAD`) changes code outside `test_paths`,
+    `## Red` has `<command> → <code ≠ 0>; commit: <sha>; <failed test>` with a commit of the round that only touches
+    `test_paths` and comes before any code commit; or `red: waived — <reason>`, which goes to `not checked:`. A round
+    that only changes tests does not need the section. Checks the order and what the Developer declared; with
+    `red: verify` in the profile and `evidence`, also runs the command on the test-only commit (`run_red`)."""
+    wt, tests_pathspec = ex.worktree, ex.profile["test_paths"]
+    listed = git(wt, "rev-list", "--reverse", f"{start}..HEAD")
+    if listed.returncode != 0:
+        return [f"red: git rev-list {start[:12]}..HEAD failed in {wt}"], []
+    commits = listed.stdout.split()
+    code_by_commit = {c: commit_files(wt, c) - commit_files(wt, c, tests_pathspec) for c in commits}
+    first_code = next((i for i, c in enumerate(commits) if code_by_commit[c]), None)
+    if first_code is None:
         return [], []
-    linhas = secao_lista(texto, "Red")
-    if not linhas:
-        return ["## Red ausente ou vazio: a rodada altera código fora de test_paths "
-                f"({', '.join(sorted(codigo_por_commit[commits[primeiro_codigo]])[:3])}); informe o commit só de teste "
-                "com o comando que falhou, ou `red: waived — <motivo>`"], []
-    problemas, pendentes, valido = [], [], None
-    for linha in linhas:
-        if dispensa := DISPENSA.fullmatch(linha):
-            pendentes.append(f"vermelho dispensado pelo Developer: {dispensa['reason']} (confira se o motivo vale)")
-        elif not (casou := VERMELHO.fullmatch(linha)):
-            problemas.append(f"Vermelho: linha fora do modelo `<comando> → <código>; commit: <sha>; <teste>`: {linha!r}")
-        elif int(casou["codigo"]) == 0:
-            problemas.append(f"Vermelho: {normalizar(casou['comando'])!r} saiu com 0; vermelho é código de saída diferente de 0")
-        elif casou["sha"] not in commits:
-            problemas.append(f"Vermelho: commit {casou['sha'][:12]} não está em {inicio[:12]}..HEAD")
+    lines = section_list(text, "Red")
+    if not lines:
+        return ["## Red missing or empty: the round changes code outside test_paths "
+                f"({', '.join(sorted(code_by_commit[commits[first_code]])[:3])}); give the test-only commit "
+                "with the command that failed, or `red: waived — <reason>`"], []
+    problems, pending_items, is_ok = [], [], None
+    for line in lines:
+        if waiver := WAIVER.fullmatch(line):
+            pending_items.append(f"red waived by the Developer: {waiver['reason']} (check whether the reason holds)")
+        elif not (match := RED.fullmatch(line)):
+            problems.append(f"Red: line outside the template `<command> → <code>; commit: <sha>; <test>`: {line!r}")
+        elif int(match["code"]) == 0:
+            problems.append(f"Red: {normalize(match['command'])!r} exited with 0; red is an exit code other than 0")
+        elif match["sha"] not in commits:
+            problems.append(f"Red: commit {match['sha'][:12]} is not in {start[:12]}..HEAD")
         else:
-            posicao = commits.index(casou["sha"])
-            if not arquivos_do_commit(wt, casou["sha"]) or codigo_por_commit[casou["sha"]]:
-                problemas.append(f"Vermelho: commit {casou['sha'][:12]} toca código fora de test_paths: "
-                                 f"{', '.join(sorted(codigo_por_commit[casou['sha']])[:3])}")
-            elif posicao > primeiro_codigo:
-                problemas.append(f"Vermelho: commit {casou['sha'][:12]} vem depois do primeiro commit de código "
-                                 f"({commits[primeiro_codigo][:12]})")
-            elif valido is None:
-                valido = casou
-    if not valido and not pendentes and not problemas:
-        problemas.append("Vermelho: nenhuma linha válida")
-    if valido and not problemas and evidencia and ex.perfil.get("red") == "verify":
-        erros, soltos = rodar_vermelho(ex, valido["sha"], normalizar(valido["comando"]), evidencia)
-        problemas += erros
-        pendentes += soltos
-    return problemas, pendentes
+            position = commits.index(match["sha"])
+            if not commit_files(wt, match["sha"]) or code_by_commit[match["sha"]]:
+                problems.append(f"Red: commit {match['sha'][:12]} touches code outside test_paths: "
+                                 f"{', '.join(sorted(code_by_commit[match['sha']])[:3])}")
+            elif position > first_code:
+                problems.append(f"Red: commit {match['sha'][:12]} comes after the first code commit "
+                                 f"({commits[first_code][:12]})")
+            elif is_ok is None:
+                is_ok = match
+    if not is_ok and not pending_items and not problems:
+        problems.append("Red: no valid line")
+    if is_ok and not problems and evidence and ex.profile.get("red") == "verify":
+        errors, loose = run_red(ex, is_ok["sha"], normalize(is_ok["command"]), evidence)
+        problems += errors
+        pending_items += loose
+    return problems, pending_items
 
 
-def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
-    problemas: list[str] = []
-    pendentes: list[str] = []
+def build(ex: Run, report: str) -> tuple[list[str], list[str]]:
+    problems: list[str] = []
+    pending_items: list[str] = []
     wt, nn = ex.worktree, ex.nn
-    em_insumos, no_run = ex.insumos / relatorio, ex.run_dir / relatorio
-    if em_insumos.is_file():
+    in_inputs, no_run = ex.inputs_dir / report, ex.run_dir / report
+    if in_inputs.is_file():
         if no_run.exists():
-            problemas.append(f"{relatorio}: existe em {ex.insumos} e na execução; não movido")
+            problems.append(f"{report}: exists in {ex.inputs_dir} and in the run; not moved")
         else:
-            shutil.move(str(em_insumos), str(no_run))
+            shutil.move(str(in_inputs), str(no_run))
 
     wt_head = head(wt)
     if wt_head is None:
-        problemas.append(f"HEAD ilegível em {wt}")
+        problems.append(f"unreadable HEAD in {wt}")
     if no_run.is_file():
-        campos = final.campos(no_run.read_text(encoding="utf-8"))
-        for campo, esperado in (("run", ex.id), ("round", nn), ("contract", ex.run["contract"])):
-            if limpar(campos.get(campo, "")) != esperado:
-                problemas.append(f"{campo}: {limpar(campos.get(campo, ''))!r}, run.md tem {esperado!r}")
-        commit = limpar(campos.get("commit", ""))
+        fields = final.fields(no_run.read_text(encoding="utf-8"))
+        for field, expected in (("run", ex.id), ("round", nn), ("contract", ex.run["contract"])):
+            if clean(fields.get(field, "")) != expected:
+                problems.append(f"{field}: {clean(fields.get(field, ''))!r}, run.md has {expected!r}")
+        commit = clean(fields.get("commit", ""))
         if not SHA.fullmatch(commit):
-            problemas.append(f"commit: {commit!r} não é um SHA completo")
+            problems.append(f"commit: {commit!r} is not a full SHA")
         else:
-            tipo = git(wt, "cat-file", "-t", commit).stdout.strip()
-            if tipo != "commit":
-                problemas.append(f"commit: {commit} não existe na worktree (cat-file -t: {tipo!r})")
+            kind = git(wt, "cat-file", "-t", commit).stdout.strip()
+            if kind != "commit":
+                problems.append(f"commit: {commit} does not exist in the worktree (cat-file -t: {kind!r})")
             if wt_head and commit != wt_head:
-                problemas.append(f"commit: {commit}, HEAD da worktree é {wt_head}")
-        verificacoes = secao_lista(no_run.read_text(encoding="utf-8"), "Checks")
+                problems.append(f"commit: {commit}, worktree HEAD is {wt_head}")
+        checks = section_list(no_run.read_text(encoding="utf-8"), "Checks")
     else:
-        problemas.append(f"relatório ausente: {relatorio}")
-        verificacoes = []
+        problems.append(f"missing report: {report}")
+        checks = []
 
-    sujo = git(wt, "status", "--porcelain").stdout.splitlines()
-    if sujo:
-        problemas.append(f"git status --porcelain da worktree não está vazio: {'; '.join(sujo[:5])}")
+    dirty = git(wt, "status", "--porcelain").stdout.splitlines()
+    if dirty:
+        problems.append(f"git status --porcelain of the worktree is not empty: {'; '.join(dirty[:5])}")
 
-    arquivo_antes = ex.run_dir / f"checkout-before-r{nn}.txt"
-    if arquivo_antes.is_file():
-        anterior, agora = ler_foto(arquivo_antes), foto(ex)
-        if wt_head and wt_head == anterior.get("worktree"):
-            problemas.append(f"HEAD da worktree {wt_head} não é novo: é o de antes da rodada")
-        for chave, rotulo in (("checkout", "HEAD do checkout principal"), ("base", f"{ex.perfil['base']} local"),
-                              ("status", "git status --porcelain do checkout principal")):
-            if agora[chave] != anterior.get(chave):
-                problemas.append(f"checkout principal alterado: {rotulo} era {anterior.get(chave)!r}, agora {agora[chave]!r}")
+    before_file = ex.run_dir / f"checkout-before-r{nn}.txt"
+    if before_file.is_file():
+        previous, now = read_snapshot(before_file), snapshot(ex)
+        if wt_head and wt_head == previous.get("worktree"):
+            problems.append(f"worktree HEAD {wt_head} is not new: it is the one from before the round")
+        for key, label in (("checkout", "main checkout HEAD"), ("base", f"local {ex.profile['base']}"),
+                              ("status", "main checkout git status --porcelain")):
+            if now[key] != previous.get(key):
+                problems.append(f"main checkout changed: {label} was {previous.get(key)!r}, now {now[key]!r}")
     else:
-        problemas.append(f"{arquivo_antes.name}: ausente; rode `rounds.py before` antes do pedido")
+        problems.append(f"{before_file.name}: missing; run `rounds.py before` before the request")
 
-    contrato = ex.contrato()
+    contract = ex.contract()
     base = BASE.fullmatch(ex.run["base"])
     if base is None:
-        raise request.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
+        raise request.Usage(f"base in run.md without a full SHA: {ex.run['base']!r}")
     diff = git(wt, "diff", "--name-only", f"{base[1]}..HEAD")
     if diff.returncode != 0:
-        problemas.append(f"git diff --name-only {base[1]}..HEAD falhou em {wt}")
+        problems.append(f"git diff --name-only {base[1]}..HEAD failed in {wt}")
     else:
-        nomes = diff.stdout.splitlines()
-        permitidos = [p.rstrip("/") for p in caminhos_declarados(contrato)]
-        livres = arquivos_das_correcoes(ex)
-        if fora := [n for n in nomes if n not in livres
-                    and not any(n == p or n.startswith(f"{p}/") for p in permitidos)]:
-            problemas.append(f"diff {base[1][:12]}..HEAD fora de ## Files: {', '.join(fora)}")
-        declarados = [casou[1].strip("`") for l in secao_lista(contrato, "Knowledge")
-                      if (casou := CONHECIMENTO.fullmatch(f"- {l}"))]
-        if faltam := [d for d in declarados if d not in nomes]:
-            problemas.append(f"## Knowledge declara e o diff não traz: {', '.join(faltam)}")
-    pendentes += conferir_ontologia(ex, contrato, base[1])
+        names = diff.stdout.splitlines()
+        allowed = [p.rstrip("/") for p in declared_paths(contract)]
+        free = fix_files(ex)
+        if outside := [n for n in names if n not in free
+                    and not any(n == p or n.startswith(f"{p}/") for p in allowed)]:
+            problems.append(f"diff {base[1][:12]}..HEAD outside ## Files: {', '.join(outside)}")
+        declared = [match[1].strip("`") for l in section_list(contract, "Knowledge")
+                      if (match := KNOWLEDGE.fullmatch(f"- {l}"))]
+        if missing := [d for d in declared if d not in names]:
+            problems.append(f"## Knowledge declares and the diff does not bring: {', '.join(missing)}")
+    pending_items += check_ontology(ex, contract, base[1])
 
-    arquivo_testes = ex.run_dir / f"tests-before-r{nn}.txt"
-    if not arquivo_testes.is_file():
-        problemas.append(f"{arquivo_testes.name}: ausente; rode `rounds.py before` antes do pedido")
+    tests_file = ex.run_dir / f"tests-before-r{nn}.txt"
+    if not tests_file.is_file():
+        problems.append(f"{tests_file.name}: missing; run `rounds.py before` before the request")
     else:
-        antigos, atuais = arquivo_testes.read_text(encoding="utf-8").splitlines(), testes(ex)
-        if atuais is None:
-            problemas.append(f"lista de testes: git grep falhou em {wt}")
+        old_items, current_items = tests_file.read_text(encoding="utf-8").splitlines(), tests(ex)
+        if current_items is None:
+            problems.append(f"test list: git grep failed in {wt}")
         else:
-            sumiram = sorted((Counter(antigos) - Counter(atuais)).elements())
-            if sumiram:
-                pendentes.append(f"testes da lista de antes sem correspondente depois ({len(antigos)} antes, "
-                                 f"{len(atuais)} agora; renomear vale, remover só se o contrato muda o comportamento "
-                                 f"dele): {', '.join(sumiram)}")
+            vanished = sorted((Counter(old_items) - Counter(current_items)).elements())
+            if vanished:
+                pending_items.append(f"tests of the before list with no counterpart after ({len(old_items)} before, "
+                                 f"{len(current_items)} now; renaming is fine, removing only if the contract changes the "
+                                 f"test's behavior): {', '.join(vanished)}")
 
     if no_run.is_file() and wt_head:
-        inicio = (ler_foto(arquivo_antes).get("worktree") if arquivo_antes.is_file() else None) or base[1]
-        erros_v, soltos_v = vermelho(ex, no_run.read_text(encoding="utf-8"), inicio,
-                                     ex.run_dir / f"{Path(relatorio).stem}-red.txt")
-        problemas += erros_v
-        pendentes += soltos_v
+        start = (read_snapshot(before_file).get("worktree") if before_file.is_file() else None) or base[1]
+        check_errors, loose_checks = red(ex, no_run.read_text(encoding="utf-8"), start,
+                                     ex.run_dir / f"{Path(report).stem}-red.txt")
+        problems += check_errors
+        pending_items += loose_checks
 
-    erros, soltos = conferir_verificacoes(ex, verificacoes)
-    return problemas + erros, pendentes + soltos
+    errors, loose = check_checks(ex, checks)
+    return problems + errors, pending_items + loose
 
 
-def trocar_base(comando: str, ex: Execucao) -> str:
-    """`{BASE_SHA}` pelo SHA da base de `run.md`; levanta `pedido.Uso` se o gate o usa e a base não tem SHA."""
-    if project.BASE_SHA not in comando:
-        return comando
+def replace_base(command: str, ex: Run) -> str:
+    """`{BASE_SHA}` replaced by the SHA of the base in `run.md`; raises `request.Usage` if the gate uses it and the base
+    has no SHA."""
+    if project.BASE_SHA not in command:
+        return command
     if not (base := BASE.fullmatch(ex.run.get("base", ""))):
-        raise request.Uso(f"base de run.md sem SHA completo: {ex.run.get('base')!r}")
-    return comando.replace(project.BASE_SHA, base[1])
+        raise request.Usage(f"base in run.md without a full SHA: {ex.run.get('base')!r}")
+    return command.replace(project.BASE_SHA, base[1])
 
 
-def gate_esperado(ex: Execucao) -> re.Pattern[str]:
-    """O `gate` da execução (ou o da nota `effective gate:`); o placeholder casa um destino e
-    `{WORKTREE}` casa o caminho da worktree (citado por `perfil.trocar_worktree`)."""
-    if efetivo := NOTA_GATE.findall(ex.texto):
-        return re.compile(re.escape(normalizar(efetivo[-1])))
-    gate = normalizar(project.trocar_worktree(trocar_base(ex.perfil["gate"], ex), ex.worktree))
-    marca = ex.placeholder
-    partes = gate.split(marca) if marca != "-" else [gate]
-    return re.compile(r"([^\s'\"{}]+)".join(re.escape(p) for p in partes))
+def expected_gate(ex: Run) -> re.Pattern[str]:
+    """The run's `gate` (or the one in the `effective gate:` note); the placeholder matches a destination and
+    `{WORKTREE}` matches the worktree path (quoted by `project.replace_worktree`)."""
+    if effective := GATE_NOTE.findall(ex.text):
+        return re.compile(re.escape(normalize(effective[-1])))
+    gate = normalize(project.replace_worktree(replace_base(ex.profile["gate"], ex), ex.worktree))
+    mark = ex.placeholder
+    parts = gate.split(mark) if mark != "-" else [gate]
+    return re.compile(r"([^\s'\"{}]+)".join(re.escape(p) for p in parts))
 
 
-def comando_do_gate(ex: Execucao) -> str:
-    """O comando que o Orchestrator roda como gate, o que `gate_esperado` casa. Com a nota `effective gate:`,
-    o da última, sem troca; senão o `gate` do perfil, com o placeholder da plataforma trocado por
-    `fire-<execução>` (só com placeholder, como em `gate_esperado`) e `{WORKTREE}` pelo caminho da worktree, citado por `perfil.trocar_worktree`.
-    Placeholder que sobra levanta `pedido.Uso`."""
-    if efetivo := NOTA_GATE.findall(ex.texto):
-        return efetivo[-1]
-    comando, marca = trocar_base(ex.perfil["gate"], ex), ex.placeholder
-    if marca != "-":
-        comando = comando.replace(marca, f"fire-{ex.id}")
-    if sobra := project.PLACEHOLDER.search(comando.replace(project.WORKTREE, "")):
-        raise request.Uso(f"gate com placeholder sem valor: {sobra[0]}")
-    return project.trocar_worktree(comando, ex.worktree)
+def gate_command(ex: Run) -> str:
+    """The command the Orchestrator runs as the gate, which `expected_gate` matches. With the `effective gate:` note, the
+    last one's, unchanged; otherwise the profile's `gate`, with the platform placeholder replaced by `fire-<run>` (only
+    with a placeholder, as in `expected_gate`) and `{WORKTREE}` by the worktree path, quoted by `project.replace_worktree`.
+    A leftover placeholder raises `request.Usage`."""
+    if effective := GATE_NOTE.findall(ex.text):
+        return effective[-1]
+    command, mark = replace_base(ex.profile["gate"], ex), ex.placeholder
+    if mark != "-":
+        command = command.replace(mark, f"fire-{ex.id}")
+    if leftover := project.PLACEHOLDER.search(command.replace(project.WORKTREE, "")):
+        raise request.Usage(f"gate with a placeholder without a value: {leftover[0]}")
+    return project.replace_worktree(command, ex.worktree)
 
 
-def problemas_gate(ex: Execucao, wt_head: str | None) -> list[str]:
-    """O gate que o Orchestrator roda na revisão (`step.py gate`): a nota `gate rNN: <código>` de
-    `## Notes` com código 0 e
-    `evidence/rNN-gate-orchestrator.txt` existente e não vazio, que começa por `commit: <SHA>` (igual ao HEAD) e
-    `$ <comando>` (o `gate` da execução, com o destino dela). A contagem de testes do log fica com o
-    Reviewer. Todo problema começa por `gate do Orchestrator`."""
-    nn, problemas = ex.nn, []
-    notas = re.findall(rf"^- \S+ gate r{nn}: (\S+)\s*$", ex.texto, re.M)
-    if not notas:
-        problemas.append(f"gate do Orchestrator sem a nota `gate r{nn}: <código>` em ## Notes")
-    elif notas[-1] != "0":
-        problemas.append(f"gate do Orchestrator → código {notas[-1]}, esperado 0")
-    evidencia = ex.run_dir / "evidence" / f"r{nn}-gate-orchestrator.txt"
-    if not evidencia.is_file() or evidencia.stat().st_size == 0:
-        return [*problemas, f"gate do Orchestrator sem {evidencia} (ausente ou vazio)"]
-    texto = evidencia.read_text(encoding="utf-8", errors="replace")
-    linhas = texto.splitlines()
-    commit = comando = None
-    if linhas and (casou := re.fullmatch(r"commit: (\S+)\s*", linhas[0])):
-        commit, linhas = casou[1], linhas[1:]
-    if linhas and linhas[0].startswith("$ "):
-        comando = linhas[0][2:]
+def gate_problems(ex: Run, wt_head: str | None) -> list[str]:
+    """The gate the Orchestrator runs in the review (`step.py gate`): the note `gate rNN: <code>` in `## Notes` with code 0
+    and an existing, non-empty `evidence/rNN-gate-orchestrator.txt` starting with `commit: <SHA>` (equal to HEAD) and
+    `$ <command>` (the run's `gate`, with its destination). The test count in the log is up to the Reviewer. Every
+    problem starts with `Orchestrator gate`."""
+    nn, problems = ex.nn, []
+    notes = re.findall(rf"^- \S+ gate r{nn}: (\S+)\s*$", ex.text, re.M)
+    if not notes:
+        problems.append(f"Orchestrator gate without the note `gate r{nn}: <code>` in ## Notes")
+    elif notes[-1] != "0":
+        problems.append(f"Orchestrator gate → code {notes[-1]}, expected 0")
+    evidence = ex.run_dir / "evidence" / f"r{nn}-gate-orchestrator.txt"
+    if not evidence.is_file() or evidence.stat().st_size == 0:
+        return [*problems, f"Orchestrator gate without {evidence} (missing or empty)"]
+    text = evidence.read_text(encoding="utf-8", errors="replace")
+    lines = text.splitlines()
+    commit = command = None
+    if lines and (match := re.fullmatch(r"commit: (\S+)\s*", lines[0])):
+        commit, lines = match[1], lines[1:]
+    if lines and lines[0].startswith("$ "):
+        command = lines[0][2:]
     if commit is None:
-        problemas.append("gate do Orchestrator sem a linha `commit: <SHA>` na evidência")
+        problems.append("Orchestrator gate without the line `commit: <SHA>` in the evidence")
     elif commit != wt_head:
-        problemas.append(f"gate do Orchestrator com commit {commit!r}, HEAD da worktree é {wt_head}")
-    if comando is None:
-        problemas.append("gate do Orchestrator sem a linha `$ <comando>` na evidência")
+        problems.append(f"Orchestrator gate with commit {commit!r}, worktree HEAD is {wt_head}")
+    if command is None:
+        problems.append("Orchestrator gate without the line `$ <command>` in the evidence")
     else:
-        padrao = gate_esperado(ex)
-        if not (casou := padrao.fullmatch(normalizar(comando))):
-            problemas.append(f"gate do Orchestrator com comando {comando!r}, esperado o gate da execução")
-        elif outros := [d for d in casou.groups() if ex.id not in d and d not in ex.destinos]:
-            problemas.append(f"gate do Orchestrator com destino {outros[0]!r}, que não é desta execução "
-                             f"({ex.id} ou UDID registrado em environment.md)")
-    return problemas
+        default = expected_gate(ex)
+        if not (match := default.fullmatch(normalize(command))):
+            problems.append(f"Orchestrator gate with command {command!r}, expected the run's gate")
+        elif others := [d for d in match.groups() if ex.id not in d and d not in ex.destinations]:
+            problems.append(f"Orchestrator gate with destination {others[0]!r}, which is not from this run "
+                             f"({ex.id} or the UDID recorded in environment.md)")
+    return problems
 
 
-def envio(ex: Execucao) -> tuple[list[str], list[str]]:
-    """Etapa 6: o gate em 0 e a última revisão, os dois no `HEAD` limpo e validado, antes de mostrar o handoff."""
-    atual = head(ex.worktree)
-    problemas = problemas_gate(ex, atual)
-    validado = ex.run.get("last validated commit", "")
-    if validado != atual:
-        problemas.append(f"last validated commit {validado!r}, HEAD da worktree é {atual}")
-    if revisoes := final.mais_recente(ex.run_dir, "review", final.REVIEW):
-        ultima = revisoes[max(revisoes, key=int)]
-        commit = limpar(final.campos(ultima.read_text(encoding="utf-8")).get("commit", ""))
-        if commit != atual:
-            problemas.append(f"{ultima.name} é do commit {commit!r}, HEAD da worktree é {atual}")
+def submission(ex: Run) -> tuple[list[str], list[str]]:
+    """Stage 6: the gate at 0 and the last review, both on the clean, validated `HEAD`, before showing the handoff."""
+    current = head(ex.worktree)
+    problems = gate_problems(ex, current)
+    validated = ex.run.get("last validated commit", "")
+    if validated != current:
+        problems.append(f"last validated commit {validated!r}, worktree HEAD is {current}")
+    if reviews := final.latest(ex.run_dir, "review", final.REVIEW):
+        last_one = reviews[max(reviews, key=int)]
+        commit = clean(final.fields(last_one.read_text(encoding="utf-8")).get("commit", ""))
+        if commit != current:
+            problems.append(f"{last_one.name} is from commit {commit!r}, worktree HEAD is {current}")
     else:
-        problemas.append("nenhum review-NN.md: o envio exige revisão")
-    if sujo := git(ex.worktree, "status", "--porcelain").stdout.splitlines():
-        problemas.append(f"git status --porcelain da worktree não está vazio: {'; '.join(sujo)}")
-    return problemas, []
+        problems.append("no review-NN.md: submission requires a review")
+    if dirty := git(ex.worktree, "status", "--porcelain").stdout.splitlines():
+        problems.append(f"git status --porcelain of the worktree is not empty: {'; '.join(dirty)}")
+    return problems, []
 
 
-def impressoes(texto: str) -> list[str]:
-    """A linha de `## Symptom` até o segundo `: `."""
-    return [": ".join(linha.split(": ", 2)[:2]) for linha in secao_lista(texto, "Symptom")]
+def prints(text: str) -> list[str]:
+    """The `## Symptom` line up to the second `: `."""
+    return [": ".join(line.split(": ", 2)[:2]) for line in section_list(text, "Symptom")]
 
 
-def anteriores_em_fail(ex: Execucao) -> dict[str, str]:
-    """Impressão digital -> primeira rodada anterior desta execução em que apareceu num `FAIL`."""
-    vistas: dict[str, str] = {}
-    for numero, arquivo in sorted(final.mais_recente(ex.run_dir, "round", RELATORIO_QA).items()):
-        texto = arquivo.read_text(encoding="utf-8")
-        if int(numero) < int(ex.nn) and limpar(final.campos(texto).get("verdict", "")) == "FAIL":
-            for digital in impressoes(texto):
-                vistas.setdefault(digital, numero)
-    return vistas
+def previously_failed(ex: Run) -> dict[str, str]:
+    """Fingerprint -> first previous round of this run where it appeared in a `FAIL`."""
+    views: dict[str, str] = {}
+    for number, file in sorted(final.latest(ex.run_dir, "round", QA_REPORT).items()):
+        text = file.read_text(encoding="utf-8")
+        if int(number) < int(ex.nn) and clean(final.fields(text).get("verdict", "")) == "FAIL":
+            for fingerprint_of in prints(text):
+                views.setdefault(fingerprint_of, number)
+    return views
 
 
-def linhas_da_tabela(texto: str) -> dict[str, list[list[str]]]:
-    """Linhas `| En | resultado | evidência |` do relatório do QA, por identificador."""
-    achadas: dict[str, list[list[str]]] = {}
-    for linha in texto.splitlines():
-        if linha.strip().startswith("|"):
-            celulas = [limpar(c) for c in linha.strip().strip("|").split("|")]
-            if len(celulas) == 3 and LINHA_TABELA.fullmatch(celulas[0]):
-                achadas.setdefault(celulas[0], []).append(celulas)
-    return achadas
+def rows_of_table(text: str) -> dict[str, list[list[str]]]:
+    """`| En | result | evidence |` rows of the QA report, by identifier."""
+    matches: dict[str, list[list[str]]] = {}
+    for line in text.splitlines():
+        if line.strip().startswith("|"):
+            cells = [clean(c) for c in line.strip().strip("|").split("|")]
+            if len(cells) == 3 and TABLE_ROW.fullmatch(cells[0]):
+                matches.setdefault(cells[0], []).append(cells)
+    return matches
 
 
-def qa_reduzido(ex: Execucao, wt_head: str | None, relatorio: str) -> tuple[str | None, set[str], list[str]]:
-    """QA reduzido ou proporcional (etapa 5): ajuste sobre um commit com formal `PASS`. Devolve a rodada do `PASS`
-    herdado, as expectativas com `PASS` nela e os problemas; as condições vêm do git e de `run.md`, não do relatório.
-    `report` é o texto do relatório do QA vigente, de onde o proporcional lê `## Inheritance`."""
-    proporcionais = [n for n in NOTA_PROPORCIONAL.findall(ex.texto) if n[0] == ex.nn]
-    notas = [n[:3] for n in proporcionais] or [n for n in NOTA_REDUZIDO.findall(ex.texto) if n[0] == ex.nn]
-    if not notas:
-        return None, set(), [f"reduced qa: sem a nota `reduced qa r{ex.nn}: <SHA anterior>..<SHA>` em ## Notes"]
-    rotulo = "proportional qa" if proporcionais else "reduced qa"
-    _, inicio, fim = notas[-1]
-    problemas: list[str] = []
-    if fim != wt_head:
-        problemas.append(f"{rotulo}: a nota termina em {fim}, HEAD da worktree é {wt_head}")
-    relatorios = sorted(final.mais_recente(ex.run_dir, "round", RELATORIO_QA).items())
-    anterior: tuple[str, str] | None = None
-    for numero, arquivo in relatorios:
-        texto = arquivo.read_text(encoding="utf-8")
-        campos = final.campos(texto)
-        if (int(numero) < int(ex.nn) and limpar(campos.get("commit", "")) == inicio
-                and limpar(campos.get("verdict", "")) == "PASS"):
-            anterior = (numero, texto)
-    if anterior is None:
-        return None, set(), [*problemas, f"{rotulo}: nenhum relatório PASS de rodada anterior com commit {inicio}"]
-    numero, texto = anterior
-    if limpar(final.campos(texto).get("contract", "")) != ex.run["contract"]:
-        problemas.append(f"{rotulo}: o contrato mudou desde o PASS herdado")
-    if git(ex.worktree, "merge-base", "--is-ancestor", inicio, fim).returncode != 0:
-        problemas.append(f"{rotulo}: {inicio} não é ancestral de {fim}")
-    todos = set(git(ex.worktree, "diff", "--name-only", inicio, fim).stdout.splitlines())
-    so_testes = set(git(ex.worktree, "diff", "--name-only", inicio, fim, "--",
-                        ex.perfil["test_paths"]).stdout.splitlines())
-    if not todos:
-        problemas.append(f"{rotulo}: {inicio}..{fim} não muda arquivo")
-    elif todos != so_testes and not proporcionais:
-        problemas.append("reduced qa: o diff toca fora de test_paths: " + ", ".join(sorted(todos - so_testes)[:5]))
-    contraprova = ex.run_dir / f"evidence/r{ex.nn}-discriminates.txt"
-    if (so_testes or not proporcionais) and (
-            not contraprova.is_file() or not contraprova.read_text(encoding="utf-8").strip()):
-        problemas.append(f"{rotulo}: contraprova ausente ou vazia: {contraprova}")
-    if proporcionais:
-        problemas.extend(elegivel_proporcional(ex, proporcionais[-1][3], numero, relatorios, relatorio))
-    herdadas = {i for i, linhas in linhas_da_tabela(texto).items() if any(l[1] == "PASS" for l in linhas)}
-    return numero, herdadas, problemas
+def reduced_qa(ex: Run, wt_head: str | None, report: str) -> tuple[str | None, set[str], list[str]]:
+    """Reduced or proportional QA (stage 5): an adjustment on top of a commit with a formal `PASS`. Returns the round of
+    the inherited `PASS`, the expectations with `PASS` in it and the problems; the conditions come from git and `run.md`,
+    not from the report. `report` is the text of the QA report in force, where proportional reads `## Inheritance`."""
+    proportional = [n for n in PROPORTIONAL_NOTE.findall(ex.text) if n[0] == ex.nn]
+    notes = [n[:3] for n in proportional] or [n for n in REDUCED_NOTE.findall(ex.text) if n[0] == ex.nn]
+    if not notes:
+        return None, set(), [f"reduced qa: without the note `reduced qa r{ex.nn}: <previous SHA>..<SHA>` in ## Notes"]
+    label = "proportional qa" if proportional else "reduced qa"
+    _, start, end = notes[-1]
+    problems: list[str] = []
+    if end != wt_head:
+        problems.append(f"{label}: the note ends at {end}, worktree HEAD is {wt_head}")
+    reports = sorted(final.latest(ex.run_dir, "round", QA_REPORT).items())
+    previous: tuple[str, str] | None = None
+    for number, file in reports:
+        text = file.read_text(encoding="utf-8")
+        fields = final.fields(text)
+        if (int(number) < int(ex.nn) and clean(fields.get("commit", "")) == start
+                and clean(fields.get("verdict", "")) == "PASS"):
+            previous = (number, text)
+    if previous is None:
+        return None, set(), [*problems, f"{label}: no PASS report of a previous round with commit {start}"]
+    number, text = previous
+    if clean(final.fields(text).get("contract", "")) != ex.run["contract"]:
+        problems.append(f"{label}: the contract changed since the inherited PASS")
+    if git(ex.worktree, "merge-base", "--is-ancestor", start, end).returncode != 0:
+        problems.append(f"{label}: {start} is not an ancestor of {end}")
+    all_items = set(git(ex.worktree, "diff", "--name-only", start, end).stdout.splitlines())
+    only_tests = set(git(ex.worktree, "diff", "--name-only", start, end, "--",
+                        ex.profile["test_paths"]).stdout.splitlines())
+    if not all_items:
+        problems.append(f"{label}: {start}..{end} changes no file")
+    elif all_items != only_tests and not proportional:
+        problems.append("reduced qa: the diff touches files outside test_paths: " + ", ".join(sorted(all_items - only_tests)[:5]))
+    counterproof = ex.run_dir / f"evidence/r{ex.nn}-discriminates.txt"
+    if (only_tests or not proportional) and (
+            not counterproof.is_file() or not counterproof.read_text(encoding="utf-8").strip()):
+        problems.append(f"{label}: missing or empty counterproof: {counterproof}")
+    if proportional:
+        problems.extend(eligible_proportional(ex, proportional[-1][3], number, reports, report))
+    inherited_rows = {i for i, lines in rows_of_table(text).items() if any(l[1] == "PASS" for l in lines)}
+    return number, inherited_rows, problems
 
 
-def elegivel_proporcional(ex: Execucao, review: str, herdado: str, relatorios: list[tuple[str, Path]],
-                          relatorio: str) -> list[str]:
-    """QA proporcional (etapa 5, passo 7): rodada aberta por `adjustment review-MM` sem achado blocking, sem `FAIL`
-    de QA depois do `PASS` herdado, e com motivo em `## Inheritance` para cada expectativa herdada."""
-    problemas: list[str] = []
-    arquivo, resposta, selecionados = final.selecao_da_revisao(ex.run_dir, ex.texto, review)
-    if resposta is None:
-        problemas.append(f"proportional qa: sem a decisão `adjustment review-{review}` em ## Decisions")
-    elif arquivo is None:
-        problemas.append(f"proportional qa: review-{review}.md ausente")
-    elif any(a[2] == "blocking" for a in selecionados):
-        problemas.append(f"proportional qa: a seleção de review-{review} inclui blocking")
-    elif not selecionados:
-        problemas.append(f"proportional qa: a seleção de review-{review} não chega a achado")
-    ajustes = re.findall(r"^- \S+ adjustment ([^\s:]+)", final.secao(ex.texto, "Decisions"), re.M)
-    if resposta is not None and ajustes[-1] != f"review-{review}":
-        problemas.append(f"proportional qa: a última decisão de ajuste é `adjustment {ajustes[-1]}`, não `adjustment review-{review}`")
-    for numero, caminho in relatorios:
-        if (int(herdado) < int(numero) < int(ex.nn)
-                and limpar(final.campos(caminho.read_text(encoding="utf-8")).get("verdict", "")) == "FAIL"):
-            problemas.append(f"proportional qa: FAIL na r{numero} depois do PASS herdado da r{herdado}")
-    motivos = {}
-    for linha in final.secao(relatorio, "Inheritance").splitlines():
-        if casou := re.fullmatch(r"-\s*[`*]*(E\d+)[`*]*\s*:\s*(.*?)\s*", linha.strip()):
-            motivos[casou[1]] = casou[2]
-    for ident, linhas in sorted(linhas_da_tabela(relatorio).items(), key=lambda i: int(i[0][1:])):
-        if any(HERDADA.fullmatch(c[2].strip("`*")) for c in linhas) and not motivos.get(ident):
-            problemas.append(f"proportional qa: {ident} herdada sem motivo em ## Inheritance")
-    return problemas
+def eligible_proportional(ex: Run, review: str, inherited: str, reports: list[tuple[str, Path]],
+                          report: str) -> list[str]:
+    """Proportional QA (stage 5, step 7): a round opened by `adjustment review-MM` without a blocking finding, without a
+    QA `FAIL` after the inherited `PASS`, and with a reason in `## Inheritance` for each inherited expectation."""
+    problems: list[str] = []
+    file, answer, selected = final.review_selection(ex.run_dir, ex.text, review)
+    if answer is None:
+        problems.append(f"proportional qa: without the decision `adjustment review-{review}` in ## Decisions")
+    elif file is None:
+        problems.append(f"proportional qa: missing review-{review}.md")
+    elif any(a[2] == "blocking" for a in selected):
+        problems.append(f"proportional qa: the selection of review-{review} includes blocking")
+    elif not selected:
+        problems.append(f"proportional qa: the selection of review-{review} reaches no finding")
+    adjustments = re.findall(r"^- \S+ adjustment ([^\s:]+)", final.section(ex.text, "Decisions"), re.M)
+    if answer is not None and adjustments[-1] != f"review-{review}":
+        problems.append(f"proportional qa: the last adjustment decision is `adjustment {adjustments[-1]}`, not `adjustment review-{review}`")
+    for number, path in reports:
+        if (int(inherited) < int(number) < int(ex.nn)
+                and clean(final.fields(path.read_text(encoding="utf-8")).get("verdict", "")) == "FAIL"):
+            problems.append(f"proportional qa: FAIL in r{number} after the PASS inherited from r{inherited}")
+    reasons = {}
+    for line in final.section(report, "Inheritance").splitlines():
+        if match := re.fullmatch(r"-\s*[`*]*(E\d+)[`*]*\s*:\s*(.*?)\s*", line.strip()):
+            reasons[match[1]] = match[2]
+    for ident, lines in sorted(rows_of_table(report).items(), key=lambda i: int(i[0][1:])):
+        if any(INHERITED.fullmatch(c[2].strip("`*")) for c in lines) and not reasons.get(ident):
+            problems.append(f"proportional qa: {ident} inherited without a reason in ## Inheritance")
+    return problems
 
 
-def qa(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
-    caminho = ex.run_dir / relatorio
-    if not caminho.is_file():
-        return [f"relatório ausente: {caminho}", "result: formal defect"], []
-    texto = caminho.read_text(encoding="utf-8")
-    campos = final.campos(texto)
-    veredito = limpar(campos.get("verdict", ""))
+def qa(ex: Run, report: str) -> tuple[list[str], list[str]]:
+    path = ex.run_dir / report
+    if not path.is_file():
+        return [f"missing report: {path}", "result: formal defect"], []
+    text = path.read_text(encoding="utf-8")
+    fields = final.fields(text)
+    verdict = clean(fields.get("verdict", ""))
     nn, wt = ex.nn, ex.worktree
 
-    comuns: list[str] = []
-    for campo, esperado in (("run", ex.id), ("round", nn), ("contract", ex.run["contract"])):
-        if limpar(campos.get(campo, "")) != esperado:
-            comuns.append(f"{campo}: {limpar(campos.get(campo, ''))!r}, run.md tem {esperado!r}")
-    wt_head, commit = head(wt), limpar(campos.get("commit", ""))
+    shared: list[str] = []
+    for field, expected in (("run", ex.id), ("round", nn), ("contract", ex.run["contract"])):
+        if clean(fields.get(field, "")) != expected:
+            shared.append(f"{field}: {clean(fields.get(field, ''))!r}, run.md has {expected!r}")
+    wt_head, commit = head(wt), clean(fields.get("commit", ""))
     if wt_head is None:
-        comuns.append(f"HEAD ilegível em {wt}")
+        shared.append(f"unreadable HEAD in {wt}")
     elif commit != wt_head:
-        comuns.append(f"commit: {commit!r}, HEAD da worktree é {wt_head}")
-    if sujo := git(wt, "status", "--porcelain").stdout.splitlines():
-        comuns.append(f"git status --porcelain da worktree não está vazio: {'; '.join(sujo[:5])}")
+        shared.append(f"commit: {commit!r}, worktree HEAD is {wt_head}")
+    if dirty := git(wt, "status", "--porcelain").stdout.splitlines():
+        shared.append(f"git status --porcelain of the worktree is not empty: {'; '.join(dirty[:5])}")
 
-    if veredito in ("FAIL", "BLOCKED"):
-        vistas = anteriores_em_fail(ex) if veredito == "FAIL" else {}
-        digitais = impressoes(texto) if veredito == "FAIL" else []
-        linhas = [f"fingerprint: {d}" + (f"; já apareceu em FAIL da rodada {vistas[d]}" if d in vistas else "")
-                  for d in digitais]
-        pendentes = ["equivalência do sintoma com o de FAIL de rodada anterior"] if veredito == "FAIL" and vistas else []
-        if veredito == "FAIL" and not digitais:
-            linhas = ["fingerprint: -"]
-        return [*comuns, f"result: {veredito}", *linhas], pendentes
+    if verdict in ("FAIL", "BLOCKED"):
+        views = previously_failed(ex) if verdict == "FAIL" else {}
+        fingerprints = prints(text) if verdict == "FAIL" else []
+        lines = [f"fingerprint: {d}" + (f"; already appeared in the FAIL of round {views[d]}" if d in views else "")
+                  for d in fingerprints]
+        pending_items = ["equivalence of the symptom with the FAIL of a previous round"] if verdict == "FAIL" and views else []
+        if verdict == "FAIL" and not fingerprints:
+            lines = ["fingerprint: -"]
+        return [*shared, f"result: {verdict}", *lines], pending_items
 
-    problemas = list(comuns)
-    if veredito != "PASS":
-        problemas.append(f"verdict: {veredito!r}, esperado PASS, FAIL ou BLOCKED em maiúsculas")
+    problems = list(shared)
+    if verdict != "PASS":
+        problems.append(f"verdict: {verdict!r}, expected PASS, FAIL or BLOCKED in capitals")
     else:
-        linhas_tabela = linhas_da_tabela(texto)
-        herdada = any(HERDADA.fullmatch(c[2].strip("`*")) for ls in linhas_tabela.values() for c in ls)
-        origem, herdadas, reduzido = qa_reduzido(ex, wt_head, texto) if herdada else (None, set(), [])
-        problemas.extend(reduzido)
-        proprias = 0
-        for ident in sorted(split_contract(ex.contrato())[1], key=lambda i: int(i[1:])):
-            if ident not in linhas_tabela:
-                problemas.append(f"{ident}: sem linha na tabela do relatório")
-            for _, resultado, evidencia in linhas_tabela.get(ident, []):
-                if resultado != "PASS":
-                    problemas.append(f"{ident}: resultado {resultado!r}, esperado 'PASS'")
-                if casou := HERDADA.fullmatch(evidencia.strip("`*")):
-                    if origem is not None and (int(casou[1]) != int(origem) or ident not in herdadas):
-                        problemas.append(f"{ident}: herdada de r{casou[1]}, mas o PASS herdado é o da r{origem}"
-                                         if int(casou[1]) != int(origem) else f"{ident}: sem PASS na r{origem}")
+        table_rows = rows_of_table(text)
+        inherited_row = any(INHERITED.fullmatch(c[2].strip("`*")) for ls in table_rows.values() for c in ls)
+        origin_ref, inherited_rows, reduced = reduced_qa(ex, wt_head, text) if inherited_row else (None, set(), [])
+        problems.extend(reduced)
+        own_items = 0
+        for ident in sorted(split_contract(ex.contract())[1], key=lambda i: int(i[1:])):
+            if ident not in table_rows:
+                problems.append(f"{ident}: no row in the report table")
+            for _, outcome, evidence in table_rows.get(ident, []):
+                if outcome != "PASS":
+                    problems.append(f"{ident}: result {outcome!r}, expected 'PASS'")
+                if match := INHERITED.fullmatch(evidence.strip("`*")):
+                    if origin_ref is not None and (int(match[1]) != int(origin_ref) or ident not in inherited_rows):
+                        problems.append(f"{ident}: inherited from r{match[1]}, but the inherited PASS is r{origin_ref}'s"
+                                         if int(match[1]) != int(origin_ref) else f"{ident}: no PASS in r{origin_ref}")
                     continue
-                proprias += 1
-                for arquivo in [a.strip("`*") for a in re.split(r"[,\s]+", evidencia)] or [""]:
-                    if not arquivo.startswith(f"evidence/r{nn}-") or ".." in arquivo.split("/"):
-                        problemas.append(f"{ident}: evidência {arquivo!r}, esperado evidence/r{nn}-<arquivo>")
-                    elif not (ex.run_dir / arquivo).is_file():
-                        problemas.append(f"{ident}: evidência ausente: {ex.run_dir / arquivo}")
-        if herdada and not proprias:
-            rotulo = "proportional qa" if any(n[0] == nn for n in NOTA_PROPORCIONAL.findall(ex.texto)) else "reduced qa"
-            problemas.append(f"{rotulo}: nenhuma expectativa com evidência da própria rodada")
-        contagem = TESTES_POSITIVOS.search(final.secao(texto, "Commands")) is not None
-        for linha in texto.splitlines():
-            if ZERO_TESTES.search(linha) and not (contagem and SWIFT_TESTING.search(linha)):
-                problemas.append(f"menção a zero testes: {linha.strip()!r}")
-    if problemas:
-        return [*problemas, "result: formal defect"], []
+                own_items += 1
+                for file in [a.strip("`*") for a in re.split(r"[,\s]+", evidence)] or [""]:
+                    if not file.startswith(f"evidence/r{nn}-") or ".." in file.split("/"):
+                        problems.append(f"{ident}: evidence {file!r}, expected evidence/r{nn}-<file>")
+                    elif not (ex.run_dir / file).is_file():
+                        problems.append(f"{ident}: missing evidence: {ex.run_dir / file}")
+        if inherited_row and not own_items:
+            label = "proportional qa" if any(n[0] == nn for n in PROPORTIONAL_NOTE.findall(ex.text)) else "reduced qa"
+            problems.append(f"{label}: no expectation with evidence from the round itself")
+        count = POSITIVE_TESTS.search(final.section(text, "Commands")) is not None
+        for line in text.splitlines():
+            if ZERO_TESTS.search(line) and not (count and SWIFT_TESTING.search(line)):
+                problems.append(f"mention of zero tests: {line.strip()!r}")
+    if problems:
+        return [*problems, "result: formal defect"], []
     return ["result: formal PASS"], []
 
 
-def informe_aparencia(ex: Execucao, relatorio: str) -> list[str]:
-    """Aceite visual em modo informativo: só com a coluna `class` na tabela `Appearance` do contrato, calcula as
-    linhas e as checagens de integridade sobre `evidence/rNN-measurements-*.json` e compara com o veredito do QA.
-    Não muda o resultado do `qa`."""
-    contrato = ex.contrato()
+def appearance_notice(ex: Run, report: str) -> list[str]:
+    """Visual acceptance in informative mode: only with the `class` column in the contract's `Appearance` table, computes
+    the rows and the integrity checks over `evidence/rNN-measurements-*.json` and compares with the QA verdict.
+    Does not change the `qa` result."""
+    contract = ex.contract()
     try:
-        appearance.tabela(contrato)
-    except appearance.Uso:
+        appearance.table(contract)
+    except appearance.Usage:
         return []
-    caminho = ex.run_dir / relatorio
-    veredito = limpar(final.campos(caminho.read_text(encoding="utf-8")).get("verdict", "")) if caminho.is_file() else ""
-    arquivos = sorted(ex.run_dir.glob(f"evidence/r{ex.nn}-measurements-*.json"))
+    path = ex.run_dir / report
+    verdict = clean(final.fields(path.read_text(encoding="utf-8")).get("verdict", "")) if path.is_file() else ""
+    files = sorted(ex.run_dir.glob(f"evidence/r{ex.nn}-measurements-*.json"))
     try:
-        problemas = appearance.avaliar(contrato, arquivos, head(ex.worktree))
-    except appearance.Uso as erro:
-        problemas = [f"medidas ilegíveis: {erro}"]
-    linhas = [f"appearance: {p}" for p in problemas[:20]]
-    if len(problemas) > 20:
-        linhas.append(f"appearance: mais {len(problemas) - 20} problemas (appearance.py measurements)")
-    linhas.append(f"appearance: validador {'failed' if problemas else 'approved'}; QA {veredito or '-'} "
-                  "(informativo)")
-    if veredito == "PASS" and problemas:
-        linhas.append("appearance: divergência: PASS do QA com linha reprovada ou sem medida")
-    return linhas
+        problems = appearance.evaluate(contract, files, head(ex.worktree))
+    except appearance.Usage as error:
+        problems = [f"unreadable measurements: {error}"]
+    lines = [f"appearance: {p}" for p in problems[:20]]
+    if len(problems) > 20:
+        lines.append(f"appearance: {len(problems) - 20} more problems (appearance.py measurements)")
+    lines.append(f"appearance: validator {'failed' if problems else 'approved'}; QA {verdict or '-'} "
+                  "(informative)")
+    if verdict == "PASS" and problems:
+        lines.append("appearance: divergence: QA PASS with a failed or unmeasured row")
+    return lines
 
 
 def main(argv: list[str]) -> int:
     sub = argv[0] if argv else ""
     if sub == "obstacles":
-        if len(argv) != 3 or argv[2] not in request.PAPEIS:
+        if len(argv) != 3 or argv[2] not in request.ROLES:
             print(__doc__, file=sys.stderr)
             return 2
         try:
             run_dir = Path(argv[1])
-            linhas, descartadas = request.obstaculos(run_dir, argv[2], request.ler_run(run_dir)[0])
-        except (request.Uso, OSError, ValueError) as erro:
-            print(erro, file=sys.stderr)
+            lines, discarded = request.obstacles(run_dir, argv[2], request.read_run(run_dir)[0])
+        except (request.Usage, OSError, ValueError) as error:
+            print(error, file=sys.stderr)
             return 2
-        print("\n".join(f"- {linha}" for linha in linhas) or "-")
-        if descartadas:
-            print(f"descartados: {descartadas}")
+        print("\n".join(f"- {line}" for line in lines) or "-")
+        if discarded:
+            print(f"discarded: {discarded}")
         return 0
     if sub == "sensitive" and len(argv) == 2:
         try:
-            linhas = sensiveis(Execucao(Path(argv[1]), aceita_00=True))
-        except (request.Uso, OSError, ValueError) as erro:
-            print(erro, file=sys.stderr)
+            lines = sensitive(Run(Path(argv[1]), accepts_00=True))
+        except (request.Usage, OSError, ValueError) as error:
+            print(error, file=sys.stderr)
             return 2
-        print("\n".join(f"- {linha}" for linha in linhas) or "-")
+        print("\n".join(f"- {line}" for line in lines) or "-")
         return 0
-    relatorio = None
+    report = None
     if sub in ("build", "qa", "review") and len(argv) == 4 and argv[2] == "--report":
-        relatorio, argv = argv[3], argv[:2]
+        report, argv = argv[3], argv[:2]
     if sub not in ("before", "build", "qa", "review", "submit") or len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        ex = Execucao(Path(argv[1]), *{"before": ("test_pattern", "test_paths", "base"),
+        ex = Run(Path(argv[1]), *{"before": ("test_pattern", "test_paths", "base"),
                                        "build": ("test_pattern", "test_paths", "base"),
                                        "qa": (), "review": (), "submit": ("gate",)}[sub])
-        tipos = {"build": ("build", "retry"), "qa": ("qa", "reask")}
-        if sub in tipos:
-            nome, sufixo = tipos[sub]
-            validos = [f"round-{ex.nn}-{nome}.md", f"round-{ex.nn}-{nome}-{sufixo}.md"]
-            if relatorio is not None and relatorio not in validos:
-                raise request.Uso(f"--report {relatorio!r}, esperado {' ou '.join(validos)}")
-            relatorio = relatorio or validos[0]
-        linhas, pendentes = {"before": lambda: antes(ex), "build": lambda: build(ex, relatorio),
-                             "qa": lambda: qa(ex, relatorio), "review": lambda: revisao(ex, relatorio),
-                             "submit": lambda: envio(ex)}[sub]()
-    except (request.Uso, OSError, ValueError) as erro:
-        print(erro, file=sys.stderr)
+        kinds = {"build": ("build", "retry"), "qa": ("qa", "reask")}
+        if sub in kinds:
+            name, suffix = kinds[sub]
+            valid_items = [f"round-{ex.nn}-{name}.md", f"round-{ex.nn}-{name}-{suffix}.md"]
+            if report is not None and report not in valid_items:
+                raise request.Usage(f"--report {report!r}, expected {' or '.join(valid_items)}")
+            report = report or valid_items[0]
+        lines, pending_items = {"before": lambda: before(ex), "build": lambda: build(ex, report),
+                             "qa": lambda: qa(ex, report), "review": lambda: review(ex, report),
+                             "submit": lambda: submission(ex)}[sub]()
+    except (request.Usage, OSError, ValueError) as error:
+        print(error, file=sys.stderr)
         return 2
-    aceito = not linhas if sub != "qa" else linhas == ["result: formal PASS"]
-    if sub != "qa" and not linhas:
-        linhas = ["ok"]
-    elif aceito:
-        linhas = ["ok", *linhas]
+    accepted_item = not lines if sub != "qa" else lines == ["result: formal PASS"]
+    if sub != "qa" and not lines:
+        lines = ["ok"]
+    elif accepted_item:
+        lines = ["ok", *lines]
     if sub == "qa":
         try:
-            informe = informe_aparencia(ex, relatorio)
-        except (OSError, ValueError) as erro:
-            informe = [f"appearance: não calculada: {erro}"]
-        if informe:  # registro por rodada, para medir a divergência com o QA sem replay (item 7 do aceite visual)
-            (ex.run_dir / f"{Path(relatorio).stem}-appearance.txt").write_text("\n".join(informe) + "\n",
+            notices = appearance_notice(ex, report)
+        except (OSError, ValueError) as error:
+            notices = [f"appearance: not computed: {error}"]
+        if notices:  # per-round record, to measure the divergence with QA without a replay (item 7 of visual acceptance)
+            (ex.run_dir / f"{Path(report).stem}-appearance.txt").write_text("\n".join(notices) + "\n",
                                                                              encoding="utf-8")
-        linhas.extend(informe)
-    print("\n".join(linhas))
-    if sub != "submit":  # o envio confere tudo o que promete
-        print("not checked: " + ("; ".join(pendentes) if pendentes else "-"))
-    return 0 if aceito else 1
+        lines.extend(notices)
+    print("\n".join(lines))
+    if sub != "submit":  # submit checks everything it promises
+        print("not checked: " + ("; ".join(pending_items) if pending_items else "-"))
+    return 0 if accepted_item else 1
 
 
 if __name__ == "__main__":

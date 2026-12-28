@@ -29,55 +29,55 @@ class ColetarTest(unittest.TestCase):
         self.bin = self.tmp / "bin"
         self.bin.mkdir()
 
-    def falso(self, nome: str, respostas: dict[str, object], codigo: int = 0) -> None:
+    def falso(self, name: str, answers: dict[str, object], code: int = 0) -> None:
         """Executável `name` que responde pelo último argumento e guarda os argumentos recebidos."""
-        (self.tmp / f"{nome}.json").write_text(json.dumps(respostas))
-        alvo = self.bin / nome
-        alvo.write_text(f"#!{sys.executable}\nimport json,sys\nopen({str(self.tmp / 'args')!r},'a').write(json.dumps(sys.argv[1:])+'\\n')\n"
-                        f"if {codigo}: sys.exit('sem acesso')\n"
-                        f"r=json.load(open({str(self.tmp / (nome + '.json'))!r}))\nprint(json.dumps(r.get(sys.argv[-1], r.get('*'))))\n")
-        alvo.chmod(0o755)
+        (self.tmp / f"{name}.json").write_text(json.dumps(answers))
+        target = self.bin / name
+        target.write_text(f"#!{sys.executable}\nimport json,sys\nopen({str(self.tmp / 'args')!r},'a').write(json.dumps(sys.argv[1:])+'\\n')\n"
+                        f"if {code}: sys.exit('sem acesso')\n"
+                        f"r=json.load(open({str(self.tmp / (name + '.json'))!r}))\nprint(json.dumps(r.get(sys.argv[-1], r.get('*'))))\n")
+        target.chmod(0o755)
 
-    def coletar(self, *args: str, entrada: str = "") -> subprocess.CompletedProcess:
+    def collect_task(self, *args: str, entry: str = "") -> subprocess.CompletedProcess:
         return subprocess.run([sys.executable, str(SCRIPTS / "collect.py"), *args, "--fire-out", str(self.out), "--run-id", RUN_ID,
-                               "--cwd", str(self.tmp)], input=entrada, capture_output=True, text=True,
+                               "--cwd", str(self.tmp)], input=entry, capture_output=True, text=True,
                               env={**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}"})
 
-    def campos(self, feito: subprocess.CompletedProcess) -> dict[str, str]:
-        self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
-        return dict(linha.split(": ", 1) for linha in feito.stdout.splitlines())
+    def fields(self, result: subprocess.CompletedProcess) -> dict[str, str]:
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return dict(line.split(": ", 1) for line in result.stdout.splitlines())
 
-    def ticket(self, campos: dict[str, str]) -> str:
-        self.assertTrue((Path(campos["run_dir"]) / "evidence").is_dir())
-        texto = (Path(campos["run_dir"]) / "ticket.md").read_text()
+    def ticket(self, fields: dict[str, str]) -> str:
+        self.assertTrue((Path(fields["run_dir"]) / "evidence").is_dir())
+        text = (Path(fields["run_dir"]) / "ticket.md").read_text()
         # o pedido do Planner lê a chave e o título daqui
-        self.assertEqual(assemble.TICKET_TITULO.search(texto).groups(), (campos["ticket"], campos["title"]))
-        return texto
+        self.assertEqual(assemble.TICKET_TITLE.search(text).groups(), (fields["ticket"], fields["title"]))
+        return text
 
     def test_texto_sem_chave_usa_o_slug(self):
-        campos = self.campos(self.coletar("text", "--type", "Bug", entrada="Ação não salva\n\nAo tocar em salvar."))
-        self.assertEqual((campos["ticket"], campos["key"], campos["slug"], campos["type"]),
+        fields = self.fields(self.collect_task("text", "--type", "Bug", entry="Ação não salva\n\nAo tocar em salvar."))
+        self.assertEqual((fields["ticket"], fields["key"], fields["slug"], fields["type"]),
                          ("acao-nao-salva", "no", "acao-nao-salva", "Bug"))
-        self.assertEqual(campos["run_dir"], str(self.out / "acao-nao-salva" / RUN_ID))
-        texto = self.ticket(campos)
-        self.assertTrue(texto.startswith("- source: text\n"))
-        self.assertIn("## Description\nAo tocar em salvar.\n", texto)
+        self.assertEqual(fields["run_dir"], str(self.out / "acao-nao-salva" / RUN_ID))
+        text = self.ticket(fields)
+        self.assertTrue(text.startswith("- source: text\n"))
+        self.assertIn("## Description\nAo tocar em salvar.\n", text)
 
     def test_arquivo_com_chave_no_titulo(self):
-        arquivo = self.tmp / "tarefa.md"
-        arquivo.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
-        campos = self.campos(self.coletar("file", str(arquivo)))
-        self.assertEqual((campos["ticket"], campos["key"], campos["title"]), ("PROJ-12", "yes", "Novo filtro"))
-        self.assertIn("## Description\nnota\ncorpo\n", self.ticket(campos))
+        file = self.tmp / "tarefa.md"
+        file.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
+        fields = self.fields(self.collect_task("file", str(file)))
+        self.assertEqual((fields["ticket"], fields["key"], fields["title"]), ("PROJ-12", "yes", "Novo filtro"))
+        self.assertIn("## Description\nnota\ncorpo\n", self.ticket(fields))
 
     def test_github(self):
         self.falso("gh", {"*": ISSUE})
-        campos = self.campos(self.coletar("github", "#7"))
-        self.assertEqual((campos["ticket"], campos["type"]), ("GH-7", "Bug"))
-        texto = self.ticket(campos)
-        for trecho in ("- source: github https://github.com/o/r/issues/7\n", "### ana em 2026-12-01T00:00:00Z\nReproduzi.",
+        fields = self.fields(self.collect_task("github", "#7"))
+        self.assertEqual((fields["ticket"], fields["type"]), ("GH-7", "Bug"))
+        text = self.ticket(fields)
+        for excerpt in ("- source: github https://github.com/o/r/issues/7\n", "### ana at 2026-12-01T00:00:00Z\nReproduzi.",
                        "- https://x.test/a.png (unavailable)"):
-            self.assertIn(trecho, texto)
+            self.assertIn(excerpt, text)
         self.assertEqual(json.loads((self.tmp / "args").read_text())[:3], ["issue", "view", "7"])
 
     def test_gitlab_por_url_ignora_nota_do_sistema(self):
@@ -86,39 +86,39 @@ class ColetarTest(unittest.TestCase):
                                    "web_url": "https://gl.test/g/sub/r/-/issues/3"},
                             f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "mudou"},
                                                                     {"author": {"username": "bia"}, "created_at": "d", "body": "ok"}]})
-        campos = self.campos(self.coletar("gitlab", "https://gl.test/g/sub/r/-/issues/3"))
-        self.assertEqual((campos["ticket"], campos["type"]), ("GL-3", "-"))  # `debug` não é a palavra bug
-        texto = self.ticket(campos)
-        self.assertIn("### bia em d\nok", texto)
-        self.assertNotIn("mudou", texto)
+        fields = self.fields(self.collect_task("gitlab", "https://gl.test/g/sub/r/-/issues/3"))
+        self.assertEqual((fields["ticket"], fields["type"]), ("GL-3", "-"))  # `debug` não é a palavra bug
+        text = self.ticket(fields)
+        self.assertIn("### bia at d\nok", text)
+        self.assertNotIn("mudou", text)
         self.assertIn('"--hostname", "gl.test"', (self.tmp / "args").read_text())
 
     def test_falha_sai_2_com_motivo_e_sem_pasta(self):
-        self.falso("gh", {}, codigo=1)
+        self.falso("gh", {}, code=1)
         casos = {"origem falhou": ("github", "7"), "ref que vira opção": ("github", "7 --web"),
                  "texto vazio": ("text",), "arquivo ausente": ("file", str(self.tmp / "nao-existe"))}
-        for nome, args in casos.items():
-            with self.subTest(nome):
-                feito = self.coletar(*args)
-                self.assertEqual(feito.returncode, 2, feito.stderr)
-                self.assertTrue(feito.stdout.startswith("reason: "), feito.stdout)
+        for name, args in casos.items():
+            with self.subTest(name):
+                result = self.collect_task(*args)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertTrue(result.stdout.startswith("reason: "), result.stdout)
                 self.assertFalse(self.out.exists())
 
     def test_resposta_fora_do_formato_sai_2(self):
         self.falso("gh", {"*": {"number": 7}})
-        self.assertIn("fora do formato esperado", self.coletar("github", "7").stdout)
+        self.assertIn("not in the expected format", self.collect_task("github", "7").stdout)
 
     def test_run_id_repetido_nao_sobrescreve(self):
-        self.campos(self.coletar("text", entrada="Tarefa\num"))
-        feito = self.coletar("text", entrada="Tarefa\ndois")
-        self.assertEqual(feito.returncode, 2)
-        self.assertIn("já existe", feito.stdout)
+        self.fields(self.collect_task("text", entry="Tarefa\num"))
+        result = self.collect_task("text", entry="Tarefa\ndois")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("already exists", result.stdout)
         self.assertIn("um", (self.out / "tarefa" / RUN_ID / "ticket.md").read_text())
 
     def test_uso_errado_sai_1(self):
         for args in (("text", "x"), ("github",), ("jira", "PROJ-1")):
             with self.subTest(args):
-                self.assertEqual(self.coletar(*args).returncode, 1)
+                self.assertEqual(self.collect_task(*args).returncode, 1)
 
     def test_slug(self):
         self.assertEqual(collect.slug("日本"), "ticket")

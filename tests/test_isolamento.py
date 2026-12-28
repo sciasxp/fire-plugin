@@ -50,7 +50,7 @@ class InsumosScriptTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
 
     def test_grava_contrato_sem_expectations_titulo_e_ids(self):
-        out = self.tmp / "insumos"
+        out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), str(out / "implementation.md"))
@@ -67,7 +67,7 @@ class InsumosScriptTest(unittest.TestCase):
     def test_copia_design_do_ticket_para_os_caminhos_relativos_valerem(self):
         (self.tmp / "design").mkdir()
         (self.tmp / "design/tela.png").write_bytes(b"\x89PNG")
-        out = self.tmp / "insumos"
+        out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((out / "design/tela.png").read_bytes(), b"\x89PNG")
@@ -75,7 +75,7 @@ class InsumosScriptTest(unittest.TestCase):
     def test_preserva_requisito_com_codigo_de_erro_do_produto(self):
         rule = "Quando o servidor retornar E42, manter os dados locais."
         (self.tmp / "contract-r1.md").write_text(CONTRACT.replace("## Context\n", f"## Context\n{rule}\n"))
-        out = self.tmp / "insumos"
+        out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn(rule, (out / "implementation.md").read_text())
@@ -92,7 +92,7 @@ class InsumosScriptTest(unittest.TestCase):
                 result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
                 self.assertEqual(result.returncode, 1)
                 self.assertIn("E1", result.stderr)
-                self.assertIn("ambígua", result.stderr)
+                self.assertIn("ambiguous reference", result.stderr)
                 self.assertEqual((self.tmp / "contract-r1.md").read_text(), contract)
                 if existing:
                     self.assertEqual((out / "implementation.md").read_text(), "insumos anteriores")
@@ -110,12 +110,12 @@ class InsumosScriptTest(unittest.TestCase):
         contract.write_text(CONTRACT + "- resolved gap: borda de E2 (reading: vazio; reason: ticket)\n")
         result = self._run("--check", str(contract))
         self.assertEqual(result.returncode, 1)
-        self.assertIn("ambígua fora de Expectations: E2", result.stderr)
+        self.assertIn("ambiguous reference outside Expectations: E2", result.stderr)
         self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), sorted(["contract-r1.md", "ticket.md"]))
         self.assertEqual(self._run("--check").returncode, 2)
 
     def test_entrada_ausente_falha_sem_gravar(self):
-        out = self.tmp / "insumos"
+        out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "nao-existe.md"), str(self.tmp / "ticket.md"), str(out))
         self.assertEqual(result.returncode, 1)
         self.assertFalse(out.exists())
@@ -126,10 +126,10 @@ class InsumosScriptTest(unittest.TestCase):
                 contract = CONTRACT.replace("- E1:", f"- {declaration}")
                 contract = contract.replace("## Context\n", "## Context\nE1 deve preservar dados.\n")
                 (self.tmp / "contract-r1.md").write_text(contract)
-                out = self.tmp / "insumos"
+                out = self.tmp / "inputs_dir"
                 result = self._run(str(self.tmp / "contract-r1.md"), str(self.tmp / "ticket.md"), str(out))
                 self.assertEqual(result.returncode, 1)
-                self.assertIn("ambígua", result.stderr)
+                self.assertIn("ambiguous reference", result.stderr)
                 self.assertFalse(out.exists())
 
 
@@ -138,30 +138,30 @@ class SondaScriptTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.tmp = Path(tmp.name)
-        self.worktree, self.insumos, self.run_dir, self.bin = (self.tmp / n for n in ("wt", "ins", "run", "bin"))
-        for path in (self.worktree, self.insumos, self.run_dir, self.bin):
+        self.worktree, self.inputs_dir, self.run_dir, self.bin = (self.tmp / n for n in ("wt", "ins", "run", "bin"))
+        for path in (self.worktree, self.inputs_dir, self.run_dir, self.bin):
             path.mkdir()
 
-    def _run(self, xcrun_exit: int, *comando: str):
+    def _run(self, xcrun_exit: int, *command: str):
         xcrun = self.bin / "xcrun"
         xcrun.write_text(f"#!/bin/sh\nexit {xcrun_exit}\n")
         xcrun.chmod(0o755)
-        return subprocess.run(["sh", str(FIRE / "scripts/probe.sh"), str(self.worktree), str(self.insumos),
-                               str(self.run_dir / "probe.md"), *comando], capture_output=True, text=True,
+        return subprocess.run(["sh", str(FIRE / "scripts/probe.sh"), str(self.worktree), str(self.inputs_dir),
+                               str(self.run_dir / "probe.md"), *command], capture_output=True, text=True,
                               env={"PATH": f"{self.bin}:/usr/bin:/bin"})
 
     def test_sucesso_apaga_marcadores_e_grava_relatorio(self):
         result = self._run(0, "xcrun", "simctl", "list", "devices")
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.insumos.iterdir())), [])
+        self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.inputs_dir.iterdir())), [])
         report = (self.run_dir / "probe.md").read_text()
-        self.assertIn(f"- escrita em {self.insumos}: ok", report)
+        self.assertIn(f"- write to {self.inputs_dir}: ok", report)
         self.assertIn("- xcrun simctl list devices: ok", report)
 
     def test_sonda_executa_o_comando_dentro_da_worktree(self):
-        marca = self.worktree / "marca"
-        marca.write_text(f"#!/bin/sh\npwd -P > {self.tmp}/pwd.txt\n")
-        marca.chmod(0o755)
+        mark = self.worktree / "marca"
+        mark.write_text(f"#!/bin/sh\npwd -P > {self.tmp}/pwd.txt\n")
+        mark.chmod(0o755)
         result = self._run(0, "./marca")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual((self.tmp / "pwd.txt").read_text().strip(), str(self.worktree.resolve()))
@@ -169,11 +169,11 @@ class SondaScriptTest(unittest.TestCase):
 
     def test_falha_de_simctl_ou_escrita_sai_com_1(self):
         self.assertEqual(self._run(1, "xcrun", "simctl", "list", "devices").returncode, 1)
-        self.assertIn("xcrun simctl list devices: falhou", (self.run_dir / "probe.md").read_text())
-        self.insumos.rmdir()
+        self.assertIn("xcrun simctl list devices: failed", (self.run_dir / "probe.md").read_text())
+        self.inputs_dir.rmdir()
         result = self._run(0, "xcrun", "simctl", "list", "devices")
         self.assertEqual(result.returncode, 1)
-        self.assertIn(f"- escrita em {self.insumos}: falhou", result.stdout)
+        self.assertIn(f"- write to {self.inputs_dir}: failed", result.stdout)
 
     def test_comando_da_plataforma_aparece_no_relatorio(self):
         result = self._run(0, "xcrun", "--version")  # o xcrun falso sai com 0 para qualquer argumento
@@ -187,16 +187,16 @@ class SondaScriptTest(unittest.TestCase):
         ok = self._run(1, "test", "-d", str(existente))
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn(f"- test -d {existente}: ok", (self.run_dir / "probe.md").read_text())
-        falha = self._run(0, "test", "-d", str(inexistente))
-        self.assertEqual(falha.returncode, 1)
-        self.assertIn(f"- test -d {inexistente}: falhou", (self.run_dir / "probe.md").read_text())
+        fail = self._run(0, "test", "-d", str(inexistente))
+        self.assertEqual(fail.returncode, 1)
+        self.assertIn(f"- test -d {inexistente}: failed", (self.run_dir / "probe.md").read_text())
 
     def test_formato_antigo_de_tres_argumentos_sai_com_2(self):
         result = self._run(0)  # sem comando
         self.assertEqual(result.returncode, 2)
-        self.assertIn("uso:", result.stderr)
+        self.assertIn("usage:", result.stderr)
         self.assertFalse((self.run_dir / "probe.md").exists())
-        self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.insumos.iterdir())), [])
+        self.assertEqual(sorted(p.name for p in (*self.worktree.iterdir(), *self.inputs_dir.iterdir())), [])
 
 
 class AmbienteHarnessTest(unittest.TestCase):
@@ -247,10 +247,10 @@ class EsperaScriptTest(unittest.TestCase):
     def _args(self, limit, name=None):
         return [sys.executable, str(FIRE / "scripts/wait.py"), "--name", name or self.name, self.output, limit]
 
-    def _env(self, intervalo=None):
+    def _env(self, interval=None):
         """`intervalo` troca a pausa entre consultas do `wait.py` (padrão de 10 s); os testes que esperam a linha
         aparecer passam 0.2 para não pagar o intervalo inteiro."""
-        extra = {} if intervalo is None else {"FIRE_WAIT_INTERVAL": intervalo}
+        extra = {} if interval is None else {"FIRE_WAIT_INTERVAL": interval}
         return {**os.environ, "HOME": str(self.home), **extra}
 
     def _run(self, limit="0", name=None):
@@ -259,7 +259,7 @@ class EsperaScriptTest(unittest.TestCase):
     def test_prazo_nao_numerico_sai_3(self):
         result = self._run(limit="abc")
         self.assertEqual(result.returncode, 3)
-        self.assertTrue(result.stderr.startswith("prazo inválido: abc"), result.stderr)
+        self.assertTrue(result.stderr.startswith("invalid time limit: abc"), result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
     def test_texto_do_pedido_e_retorno_de_outra_saida_nao_contam(self):
@@ -310,25 +310,25 @@ class EsperaScriptTest(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("espera_padrao", FIRE / "scripts/wait.py")
         espera = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(espera)
-        self.assertEqual(espera.INTERVALO_PADRAO, 10)
+        self.assertEqual(espera.DEFAULT_INTERVAL, 10)
         with mock.patch.dict(os.environ):
             os.environ.pop("FIRE_WAIT_INTERVAL", None)
-            self.assertEqual(espera.intervalo(), 10)
-            for valor, esperado in (("0.2", 0.2), ("3", 3), ("0.05", 0.05), ("abc", 10), ("", 10), ("0", 10), ("-1", 10),
+            self.assertEqual(espera.interval(), 10)
+            for value, expected in (("0.2", 0.2), ("3", 3), ("0.05", 0.05), ("abc", 10), ("", 10), ("0", 10), ("-1", 10),
                                     ("nan", 10), ("inf", 10), ("1e-9", 10)):
-                with self.subTest(valor=valor):
-                    os.environ["FIRE_WAIT_INTERVAL"] = valor
-                    self.assertEqual(espera.intervalo(), esperado)
+                with self.subTest(value=value):
+                    os.environ["FIRE_WAIT_INTERVAL"] = value
+                    self.assertEqual(espera.interval(), expected)
 
     def test_saida_invalida_sai_com_3_sem_esperar(self):
-        for saida in ("/round-01-build.md", "relativo.md", str(self.tmp / "nao-existe" / "x.md")):
-            with self.subTest(saida=saida):
-                self.output = saida
-                inicio = time.monotonic()
+        for output in ("/round-01-build.md", "relativo.md", str(self.tmp / "nao-existe" / "x.md")):
+            with self.subTest(output=output):
+                self.output = output
+                start = time.monotonic()
                 result = self._run(limit="30")
                 self.assertEqual(result.returncode, 3)
-                self.assertLess(time.monotonic() - inicio, 5)
-                self.assertIn(saida, result.stderr)
+                self.assertLess(time.monotonic() - start, 5)
+                self.assertIn(output, result.stderr)
 
     def test_meta_que_aparece_depois_e_achada(self):
         (self.sub / "agent-a1.meta.json").unlink()
@@ -339,14 +339,14 @@ class EsperaScriptTest(unittest.TestCase):
         (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name}))
         stdout, _ = process.communicate(timeout=25)
         self.assertEqual(process.returncode, 0)
-        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: parado"])
+        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: stopped"])
 
     def test_mesmo_nome_em_duas_sessoes(self):
-        outra = self.home / ".claude/projects/p/s2/subagents"
-        outra.mkdir(parents=True)
-        (outra / "agent-b2.meta.json").write_text(json.dumps({"name": self.name}))
-        (outra / "agent-b2.jsonl").write_text(json.dumps(self._msg("assistant", f"FIRE-DONE {self.output}")) + "\n")
-        (outra / "agent-c3.meta.json").write_text("{corrompido")
+        other_one = self.home / ".claude/projects/p/s2/subagents"
+        other_one.mkdir(parents=True)
+        (other_one / "agent-b2.meta.json").write_text(json.dumps({"name": self.name}))
+        (other_one / "agent-b2.jsonl").write_text(json.dumps(self._msg("assistant", f"FIRE-DONE {self.output}")) + "\n")
+        (other_one / "agent-c3.meta.json").write_text("{corrompido")
         self._write(self._msg("user", "pedido"))
         result = self._run()
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -365,21 +365,21 @@ class EsperaScriptTest(unittest.TestCase):
         (self.sub / "agent-a1.meta.json").write_text(json.dumps({"name": self.name}))
         stdout, _ = process.communicate(timeout=25)
         self.assertEqual(process.returncode, 0)
-        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: ativo"])
+        self.assertEqual(stdout.splitlines(), [f"FIRE-DONE {self.output}", "worker: active"])
 
     def test_nome_sem_meta_esgota_com_2(self):
         result = self._run(name="fire-outro-qa-r01")
         self.assertEqual(result.returncode, 2)
-        self.assertIn("worker não encontrado", result.stderr)
+        self.assertIn("worker not found", result.stderr)
 
     def test_estado_do_worker(self):
         done = self._msg("assistant", f"FIRE-DONE {self.output}", stop="end_turn")
         tool_result = {"type": "user", "message": {"role": "user", "content": [{"type": "tool_result", "content": "ok"}]}}
-        for eventos, estado in (((done,), "worker: parado"), ((done, tool_result), "worker: ativo"),
-                                ((self._msg("assistant", f"FIRE-DONE {self.output}"),), "worker: ativo")):
-            with self.subTest(estado=estado):
+        for eventos, state in (((done,), "worker: stopped"), ((done, tool_result), "worker: active"),
+                                ((self._msg("assistant", f"FIRE-DONE {self.output}"),), "worker: active")):
+            with self.subTest(state=state):
                 self._write(*eventos)
-                self.assertEqual(self._run().stdout.splitlines()[1], estado)
+                self.assertEqual(self._run().stdout.splitlines()[1], state)
 
     def test_adapter_claude_code_usa_o_script(self):
         adapter = (FIRE / "adapters/claude-code.md").read_text()
@@ -410,7 +410,7 @@ class SkillIsolamentoTest(unittest.TestCase):
 
     def test_sonda_executa_o_script_da_skill(self):
         self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
-        self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{insumos}}' "
+        self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{inputs_dir}}' "
                       "'{{run_dir}}/probe.md' {{probe}}`", PEDIDOS["probe"])
 
     def test_sem_gatilho_design_livre_e_conferencia_so_da_lista(self):
@@ -420,7 +420,7 @@ class SkillIsolamentoTest(unittest.TestCase):
 
     def test_programador_grava_e_le_so_em_insumos(self):
         self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-inputs-<RUN_ID>`", SKILL)
-        self.assertIn('ex.insumos / f"round-{ex.nn}-build{sufixo}.md"', MONTAGEM_PY)  # saída do Developer em <insumos>
+        self.assertIn('ex.inputs_dir / f"round-{ex.nn}-build{suffix}.md"', MONTAGEM_PY)  # saída do Developer em <insumos>
         etapa4 = SKILL.split("### 4. Rodada: Developer")[1].split("### 5.")[0]
         self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", etapa4)
         self.assertIn("preserva códigos do produto", etapa4)
@@ -441,7 +441,7 @@ class SkillIsolamentoTest(unittest.TestCase):
         self.assertIn("não abre retry nem vira lacuna", etapa2)
 
     def test_worker_edita_so_por_caminho_absoluto(self):
-        self.assertIn("Edite e crie arquivos só por caminho absoluto dentro de `directory:`", PEDIDO_PY)
+        self.assertIn("Edit and create files only by absolute path inside `directory:`", PEDIDO_PY)
 
     def test_arquivo_ausente_na_base_nao_bloqueia_o_planejador(self):
         self.assertIn("Arquivo ausente na base ou busca sem resultado não bloqueia o contrato", PEDIDOS["planner"])

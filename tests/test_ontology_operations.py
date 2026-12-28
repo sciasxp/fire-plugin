@@ -34,12 +34,12 @@ class MarcadorDaOntologiaTest(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def test_marcador_da_ontologia(self):
-        for instalada, esperado in ((True, "ontologia.json"), (False, "")):
+        for instalada, expected in ((True, "ontologia.json"), (False, "")):
             with self.subTest(instalada=instalada):
                 self.setUp()
                 if instalada:
                     synth._install_ontology(self.repo, fingerprints=True)
-                self.assertEqual(audit.ontology_marker(str(self.repo), self.commitar()), esperado)
+                self.assertEqual(audit.ontology_marker(str(self.repo), self.commitar()), expected)
 
     def test_marcador_so_conta_no_sha_da_base_nunca_no_checkout(self):
         base = self.commitar()
@@ -70,9 +70,9 @@ class MarcadorDaOntologiaTest(unittest.TestCase):
         contract.write_text("## Ontology\n-\n## Knowledge\n-\n")
         run = {"base": f"main @ {base}", "repository": str(self.repo), "worktree": str(self.repo),
                "contract": contract.name}
-        with mock.patch.object(subprocess, "run", wraps=subprocess.run) as chamadas:
+        with mock.patch.object(subprocess, "run", wraps=subprocess.run) as calls:
             self.assertEqual(audit._audit_ontology(self.repo, run), [])
-        self.assertTrue(any(c.args[0][:3] == ["make", "-s", "ontology-diff"] for c in chamadas.call_args_list))
+        self.assertTrue(any(c.args[0][:3] == ["make", "-s", "ontology-diff"] for c in calls.call_args_list))
 
 
 class OntologyOperationsTest(unittest.TestCase):

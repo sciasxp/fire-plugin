@@ -15,31 +15,31 @@ import retro  # noqa: E402
 
 SCRIPT = SCRIPTS / "retro.py"
 RUN_ID = "20261016T120000Z"
-PEDIDO = f"role: {{papel}}\nrun: {RUN_ID}\nphase: build\nround: 01\n\ntexto"
+PEDIDO = f"role: {{role}}\nrun: {RUN_ID}\nphase: build\nround: 01\n\ntexto"
 
 
-def claude(caminho: Path, primeira: str, eventos: list[dict]) -> None:
-    linhas = [{"type": "system"}, {"type": "user", "message": {"role": "user", "content": primeira}}, *eventos]
-    caminho.parent.mkdir(parents=True, exist_ok=True)
-    caminho.write_text("\n".join(json.dumps(l) for l in linhas) + "\n")
+def claude(path: Path, first: str, eventos: list[dict]) -> None:
+    lines = [{"type": "system"}, {"type": "user", "message": {"role": "user", "content": first}}, *eventos]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(l) for l in lines) + "\n")
 
 
-def uso(id_: str, comando: str) -> dict:
+def uso(id_: str, command: str) -> dict:
     return {"type": "assistant", "message": {"content": [
-        {"type": "tool_use", "id": id_, "name": "Bash", "input": {"command": comando}}]}}
+        {"type": "tool_use", "id": id_, "name": "Bash", "input": {"command": command}}]}}
 
 
-def resultado(id_: str, texto: str, erro: bool = True) -> dict:
+def outcome(id_: str, text: str, error: bool = True) -> dict:
     return {"type": "user", "message": {"content": [
-        {"type": "tool_result", "tool_use_id": id_, "is_error": erro, "content": texto}]}}
+        {"type": "tool_result", "tool_use_id": id_, "is_error": error, "content": text}]}}
 
 
 class RetroTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        raiz = Path(tmp.name)
-        self.run_dir = raiz / "out" / "PROJ-1" / RUN_ID
+        root = Path(tmp.name)
+        self.run_dir = root / "out" / "PROJ-1" / RUN_ID
         self.run_dir.mkdir(parents=True)
         (self.run_dir / "run.md").write_text(
             f"# Fire PROJ-1\n- ticket: PROJ-1\n- run: {RUN_ID}\n- phase: completed\n- round: 02\n"
@@ -53,89 +53,89 @@ class RetroTest(unittest.TestCase):
         (self.run_dir / "round-01-build-retry.md").write_text("# Build\n## Obstacles\n-\n")
         (self.run_dir / "round-01-qa.md").write_text(
             "# QA round 01\n- verdict: FAIL\n\n## Symptom\n- E3: testSalvaOffline: não salvou\n## Observations\n")
-        self.claude_dir = raiz / "claude"
+        self.claude_dir = root / "claude"
         self.env = {**os.environ, "FIRE_RETRO_CLAUDE_DIR": str(self.claude_dir)}
         self.antigo = os.environ.copy()
         os.environ.update(FIRE_RETRO_CLAUDE_DIR=str(self.claude_dir))
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(self.antigo)))
 
-    def montar(self) -> str:
-        return retro.montar(self.run_dir)
+    def assemble_request(self) -> str:
+        return retro.assemble_request(self.run_dir)
 
     def test_obstaculos_declarados_e_falhas(self):
-        saida = self.montar()
+        output = self.assemble_request()
         self.assertIn("- round-01-build: make test → 2; porta 8080 ocupada; workaround: usei 8081; "
-                      "source: plataformas/ios-simulator.md", saida)
-        self.assertIn("- novo pedido: round-01-build-retry.md", saida)
-        self.assertIn("- FAIL round-01-qa: E3: testSalvaOffline", saida)
-        self.assertIn("- revisões de contrato: 1", saida)
-        self.assertIn("- transcripts: 0 (agentes no run.md: 3)", saida)
-        self.assertIn("- nenhum transcript encontrado: erros de ferramenta não verificados", saida)
-        self.assertIn("- achados: 1", saida)
+                      "source: plataformas/ios-simulator.md", output)
+        self.assertIn("- repeated request: round-01-build-retry.md", output)
+        self.assertIn("- FAIL round-01-qa: E3: testSalvaOffline", output)
+        self.assertIn("- contract revisions: 1", output)
+        self.assertIn("- transcripts: 0 (agents in run.md: 3)", output)
+        self.assertIn("- no transcript found: tool errors not checked", output)
+        self.assertIn("- findings: 1", output)
 
     def test_erros_do_claude_agrupados_por_mensagem(self):
-        for nome, papel in (("a.jsonl", "QA"), ("sub/subagents/b.jsonl", "Developer")):
-            claude(self.claude_dir / "p" / nome, PEDIDO.format(papel=papel), [
-                uso("1", "echo ===; ls"), resultado("1", "Exit code 1\n(eval):1: === not found"),
-                uso("2", "grep -c x f"), resultado("2", "Exit code 1\n0"),
-                uso("3", "make test"), resultado("3", "ok", erro=False),
+        for name, role in (("a.jsonl", "QA"), ("sub/subagents/b.jsonl", "Developer")):
+            claude(self.claude_dir / "p" / name, PEDIDO.format(role=role), [
+                uso("1", "echo ===; ls"), outcome("1", "Exit code 1\n(eval):1: === not found"),
+                uso("2", "grep -c x f"), outcome("2", "Exit code 1\n0"),
+                uso("3", "make test"), outcome("3", "ok", error=False),
             ])
-        saida = self.montar()
-        self.assertIn("- ×2 (QA r01, Developer r01): (eval):1: === not found ← `Bash: echo ===; ls`", saida)
-        self.assertIn("- ×2 (QA r01, Developer r01): 0 ← `Bash: grep -c x f`", saida)
-        self.assertIn("- erros de ferramenta: 2", saida)
-        self.assertIn("- saídas não zero sem erro: 2", saida)
-        self.assertIn("- chamadas de ferramenta: 6", saida)
-        self.assertIn("- achados: 2", saida)
+        output = self.assemble_request()
+        self.assertIn("- ×2 (QA r01, Developer r01): (eval):1: === not found ← `Bash: echo ===; ls`", output)
+        self.assertIn("- ×2 (QA r01, Developer r01): 0 ← `Bash: grep -c x f`", output)
+        self.assertIn("- tool errors: 2", output)
+        self.assertIn("- nonzero exits without an error: 2", output)
+        self.assertIn("- tool calls: 6", output)
+        self.assertIn("- findings: 2", output)
 
     def test_ignora_sessao_sem_pedido_e_de_outra_execucao_ou_antiga(self):
-        erro = [uso("1", "x"), resultado("1", "zsh: command not found: x")]
-        claude(self.claude_dir / "orq.jsonl", f"Fire para PROJ-1\nrun: {RUN_ID}", erro)
-        claude(self.claude_dir / "outra.jsonl", PEDIDO.format(papel="QA").replace(RUN_ID, "20261016T130000Z"), erro)
+        error = [uso("1", "x"), outcome("1", "zsh: command not found: x")]
+        claude(self.claude_dir / "orq.jsonl", f"Fire para PROJ-1\nrun: {RUN_ID}", error)
+        claude(self.claude_dir / "outra.jsonl", PEDIDO.format(role="QA").replace(RUN_ID, "20261016T130000Z"), error)
         velho = self.claude_dir / "velho.jsonl"
-        claude(velho, PEDIDO.format(papel="QA"), erro)
+        claude(velho, PEDIDO.format(role="QA"), error)
         os.utime(velho, (1000.0, 1000.0))
-        self.assertIn("- transcripts: 0", self.montar())
+        self.assertIn("- transcripts: 0", self.assemble_request())
 
     def test_pedido_colado_pelo_terminal(self):
         colado = f"\n<pasted_content>\n<hc from=\"t3m\">role: QA\nrun: {RUN_ID}\nround: 01\n"
-        claude(self.claude_dir / "h.jsonl", colado, [uso("1", "x"), resultado("1", "zsh: command not found: x")])
-        self.assertIn("- ×1 (QA r01): zsh: command not found: x ← `Bash: x`", self.montar())
+        claude(self.claude_dir / "h.jsonl", colado, [uso("1", "x"), outcome("1", "zsh: command not found: x")])
+        self.assertIn("- ×1 (QA r01): zsh: command not found: x ← `Bash: x`", self.assemble_request())
 
     def test_pedido_pelo_caminho_do_arquivo(self):
         # 1ª mensagem que só aponta o arquivo: papel e o caminho do pedido, sem `run:`
-        texto = "role: {papel}\nLeia o arquivo /x/PROJ-1/{run}/requests/{nome} e siga o Pedido escrito nele."
-        claude(self.claude_dir / "a.jsonl", texto.format(papel="QA", run=RUN_ID, nome="qa-r02.md"),
-               [uso("1", "x"), resultado("1", "zsh: command not found: x")])
-        claude(self.claude_dir / "b.jsonl", texto.format(papel="Reviewer", run="20250101T000000Z", nome="revisor-r01.md"),
-               [uso("1", "y"), resultado("1", "zsh: command not found: y")])
-        saida = self.montar()
-        self.assertIn("- ×1 (QA r02): zsh: command not found: x ← `Bash: x`", saida)
-        self.assertNotIn("command not found: y", saida)
+        text = "role: {role}\nLeia o arquivo /x/PROJ-1/{run}/requests/{name} e siga o Pedido escrito nele."
+        claude(self.claude_dir / "a.jsonl", text.format(role="QA", run=RUN_ID, name="qa-r02.md"),
+               [uso("1", "x"), outcome("1", "zsh: command not found: x")])
+        claude(self.claude_dir / "b.jsonl", text.format(role="Reviewer", run="20250101T000000Z", name="revisor-r01.md"),
+               [uso("1", "y"), outcome("1", "zsh: command not found: y")])
+        output = self.assemble_request()
+        self.assertIn("- ×1 (QA r02): zsh: command not found: x ← `Bash: x`", output)
+        self.assertNotIn("command not found: y", output)
 
     def test_pedido_pelo_caminho_vale_para_revisor_piloto_e_sonda(self):
         # reviewer-NN, pilot-NN e probe.md não seguem o <papel>-rNN dos demais (request.py)
-        texto = "role: {papel}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/requests/{nome} e siga o Pedido escrito nele."
-        for arquivo, papel, nome in (("r.jsonl", "Reviewer", "reviewer-03.md"), ("p.jsonl", "Pilot", "pilot-02.md"),
+        text = "role: {role}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/requests/{name} e siga o Pedido escrito nele."
+        for file, role, name in (("r.jsonl", "Reviewer", "reviewer-03.md"), ("p.jsonl", "Pilot", "pilot-02.md"),
                                      ("s.jsonl", "Probe", "probe.md")):
-            claude(self.claude_dir / arquivo, texto.format(papel=papel, nome=nome),
-                   [uso("1", "z"), resultado("1", "zsh: command not found: z")])
-        self.assertIn("- ×3 (Pilot r02, Reviewer r03, Probe): zsh: command not found: z ← `Bash: z`", self.montar())
+            claude(self.claude_dir / file, text.format(role=role, name=name),
+                   [uso("1", "z"), outcome("1", "zsh: command not found: z")])
+        self.assertIn("- ×3 (Pilot r02, Reviewer r03, Probe): zsh: command not found: z ← `Bash: z`", self.assemble_request())
 
     def test_pedido_do_programador_pela_copia_nos_insumos(self):
         # o Developer não recebe o run_dir: lê a cópia em <insumos>/request-<arquivo> (request.py)
-        texto = f"role: Developer\nLeia o arquivo /wt/.fire-inputs-{RUN_ID}/request-developer-r04.md e siga."
-        claude(self.claude_dir / "g.jsonl", texto, [uso("1", "w"), resultado("1", "zsh: command not found: w")])
-        self.assertIn("- ×1 (Developer r04): zsh: command not found: w ← `Bash: w`", self.montar())
+        text = f"role: Developer\nLeia o arquivo /wt/.fire-inputs-{RUN_ID}/request-developer-r04.md e siga."
+        claude(self.claude_dir / "g.jsonl", text, [uso("1", "w"), outcome("1", "zsh: command not found: w")])
+        self.assertIn("- ×1 (Developer r04): zsh: command not found: w ← `Bash: w`", self.assemble_request())
 
     def test_erro_de_distingue_mensagem_de_codigo(self):
-        self.assertEqual(retro.erro_de("Exit code 1\nfor e in errors:\n0"), ("0", False))
-        self.assertEqual(retro.erro_de("Exit code 1\nlinha\nfatal: not a git repository"),
+        self.assertEqual(retro.error_of("Exit code 1\nfor e in errors:\n0"), ("0", False))
+        self.assertEqual(retro.error_of("Exit code 1\nlinha\nfatal: not a git repository"),
                          ("fatal: not a git repository", True))
-        self.assertEqual(retro.erro_de("<tool_use_error>String to replace not found</tool_use_error>"),
+        self.assertEqual(retro.error_of("<tool_use_error>String to replace not found</tool_use_error>"),
                          ("String to replace not found", True))
-        self.assertEqual(retro.erro_de("x\njson.decoder.JSONDecodeError: Expecting value")[1], True)
-        self.assertEqual(retro.erro_de("static let textError = UIColor()")[1], False)
+        self.assertEqual(retro.error_of("x\njson.decoder.JSONDecodeError: Expecting value")[1], True)
+        self.assertEqual(retro.error_of("static let textError = UIColor()")[1], False)
 
     def test_cli(self):
         ok = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir)], capture_output=True, text=True,
@@ -147,7 +147,7 @@ class RetroTest(unittest.TestCase):
         ilegivel = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir / "nada")], capture_output=True,
                                   text=True, env=self.env)
         self.assertEqual(ilegivel.returncode, 2)
-        self.assertIn("run.md ilegível", ilegivel.stderr)
+        self.assertIn("unreadable run.md", ilegivel.stderr)
 
 
 class ProtocoloRetroTest(unittest.TestCase):
@@ -160,16 +160,16 @@ class ProtocoloRetroTest(unittest.TestCase):
         self.assertTrue((SCRIPTS.parent / "modos" / "retro.md").exists())
 
     def test_obstaculos_opcional_nos_dois_modelos(self):
-        modelos = [(SCRIPTS.parent / "pedidos" / f"{papel}.md").read_text(encoding="utf-8") for papel in ("developer", "qa")]
-        for modelo in modelos:  # o modelo do relatório chega ao worker pelo pedido montado
-            self.assertEqual(modelo.count("\n## Obstacles\n- <comando ou passo> → <erro>; workaround:"), 1)
+        modelos = [(SCRIPTS.parent / "pedidos" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
+        for template in modelos:  # o modelo do relatório chega ao worker pelo pedido montado
+            self.assertEqual(template.count("\n## Obstacles\n- <comando ou passo> → <erro>; workaround:"), 1)
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_pedido_avisa_que_o_shell_e_zsh(self):
         # o `request.py assemble` acrescenta `pedidos/comum.md` ao pedido de todo papel
         self.assertIn("nunca `===` solto, que o zsh lê como `=cmd`",
                       (SCRIPTS.parent / "pedidos" / "comum.md").read_text(encoding="utf-8"))
-        self.assertIn('MODELOS / "comum.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
+        self.assertIn('TEMPLATES / "comum.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
 
     def test_gates_da_retro_sao_humanos(self):
         self.assertIn("| `retro` |", self.SKILL)

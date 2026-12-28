@@ -14,15 +14,15 @@ sys.path.insert(0, str(RAIZ / "scripts"))
 sys.path.insert(0, str(RAIZ.parents[1]))
 import project  # noqa: E402
 from tests.harness import fire_format as ff  # noqa: E402
-from tests.harness import plataformas  # noqa: E402
+from tests.harness import platforms  # noqa: E402
 
-PLATAFORMAS = project.PLATAFORMAS
-IOS = PLATAFORMAS / "ios-simulator.md"
+PLATFORMS = project.PLATFORMS
+IOS = PLATFORMS / "ios-simulator.md"
 
 
 def _plataforma_valida(**sobrescritas: str | None) -> dict[str, str]:
     """Plataforma `nova` com os seis campos e as quatro seções; `chave=None` remove a chave."""
-    dados = {
+    data = {
         "platform": "fire-platform/1",
         "id": "nova",
         "tools": "xcodebuild;xcrun",
@@ -34,83 +34,83 @@ def _plataforma_valida(**sobrescritas: str | None) -> dict[str, str]:
         "## Teardown": "Remova só o que a execução criou.",
         "## Hosts": "- `claude-code`: ajuste do host.",
     }
-    dados.update(sobrescritas)
-    return {chave: valor for chave, valor in dados.items() if valor is not None}
+    data.update(sobrescritas)
+    return {key: value for key, value in data.items() if value is not None}
 
 
 class PlataformasTest(unittest.TestCase):
-    def assertErroCita(self, erros: list[str], trecho: str):
-        self.assertTrue(any(trecho in erro for erro in erros), f"nenhum erro cita {trecho!r}: {erros}")
+    def assertErroCita(self, errors: list[str], excerpt: str):
+        self.assertTrue(any(excerpt in error for error in errors), f"nenhum erro cita {excerpt!r}: {errors}")
 
     def test_plataformas_versionadas_sao_validas(self):
-        arquivos = [p for p in PLATAFORMAS.glob("*.md") if p.name != "README.md"]
-        self.assertIn("ios-simulator", [p.stem for p in arquivos])
-        for arquivo in arquivos:
-            self.assertEqual(project.validar_plataforma(project.carregar(arquivo), arquivo.stem), [])
+        files = [p for p in PLATFORMS.glob("*.md") if p.name != "README.md"]
+        self.assertIn("ios-simulator", [p.stem for p in files])
+        for file in files:
+            self.assertEqual(project.validate_platform(project.load(file), file.stem), [])
 
     def test_ios_simulator_tem_o_texto_extraido(self):
-        dados = project.carregar(IOS)
-        self.assertEqual(dados["tools"], "xcodebuild;xcrun")
-        self.assertEqual(dados["probe"], "xcrun simctl list devices")
-        self.assertEqual(dados["placeholder"], "{SIMULATOR}")
-        self.assertEqual(dados["profile_fields"], "xcodeproj")
-        for trecho in ("`iPhone 17`", "`FIRE_SIM_DEVICE`", "runtime iOS mais recente"):
-            self.assertIn(trecho, dados["## Preflight"])
-        for trecho in ("WorkspacePath=<worktree>/<xcodeproj>",
+        data = project.load(IOS)
+        self.assertEqual(data["tools"], "xcodebuild;xcrun")
+        self.assertEqual(data["probe"], "xcrun simctl list devices")
+        self.assertEqual(data["placeholder"], "{SIMULATOR}")
+        self.assertEqual(data["profile_fields"], "xcodeproj")
+        for excerpt in ("`iPhone 17`", "`FIRE_SIM_DEVICE`", "runtime iOS mais recente"):
+            self.assertIn(excerpt, data["## Preflight"])
+        for excerpt in ("WorkspacePath=<worktree>/<xcodeproj>",
                        'xcrun simctl create "fire-<RUN_ID>" <tipo> <runtime-id>',
                        "`{SIMULATOR}` vale `fire-<RUN_ID>`", "- simulator: -"):
-            self.assertIn(trecho, dados["## Resources"])
-        for trecho in ("~/Library/Developer/Xcode/DerivedData/", "xcrun simctl list devices --json",
+            self.assertIn(excerpt, data["## Resources"])
+        for excerpt in ("~/Library/Developer/Xcode/DerivedData/", "xcrun simctl list devices --json",
                        "Se a worktree ficar, preserve também o DerivedData."):
-            self.assertIn(trecho, dados["## Teardown"])
+            self.assertIn(excerpt, data["## Teardown"])
 
     def test_validacao_visual_e_secao_opcional_conhecida(self):
-        for conteudo in (None, "Prove a tela por harness de teste."):
-            with self.subTest(conteudo=conteudo):
-                dados = _plataforma_valida(**{"## Visual validation": conteudo})
-                self.assertEqual(project.validar_plataforma(dados, "nova"), [])
-        erros = project.validar_plataforma(_plataforma_valida(**{"## Validacao": "x"}), "nova")
-        self.assertErroCita(erros, "## Validacao: campo ou seção desconhecida")
+        for content in (None, "Prove a tela por harness de teste."):
+            with self.subTest(content=content):
+                data = _plataforma_valida(**{"## Visual validation": content})
+                self.assertEqual(project.validate_platform(data, "nova"), [])
+        errors = project.validate_platform(_plataforma_valida(**{"## Validacao": "x"}), "nova")
+        self.assertErroCita(errors, "## Validacao: unknown field or section")
 
     def test_testes_novos_e_secao_opcional_conhecida(self):
-        for conteudo in (None, "Inclua o plano do gate em Arquivos."):
-            with self.subTest(conteudo=conteudo):
-                dados = _plataforma_valida(**{"## New tests": conteudo})
-                self.assertEqual(project.validar_plataforma(dados, "nova"), [])
+        for content in (None, "Inclua o plano do gate em Arquivos."):
+            with self.subTest(content=content):
+                data = _plataforma_valida(**{"## New tests": content})
+                self.assertEqual(project.validate_platform(data, "nova"), [])
 
     def test_ios_simulator_declara_testes_novos(self):
-        dados = project.carregar(PLATAFORMAS / "ios-simulator.md")
-        self.assertIn("DemoAppFastTests.xctestplan", dados["## New tests"])
-        self.assertEqual(project.validar_plataforma(dados, "ios-simulator"), [])
+        data = project.load(PLATFORMS / "ios-simulator.md")
+        self.assertIn("DemoAppFastTests.xctestplan", data["## New tests"])
+        self.assertEqual(project.validate_platform(data, "ios-simulator"), [])
 
     def test_ios_simulator_declara_validacao_visual(self):
-        dados = project.carregar(PLATAFORMAS / "ios-simulator.md")
-        self.assertIn("harness de evidência", dados["## Visual validation"].replace("Harness", "harness"))
-        self.assertEqual(project.validar_plataforma(dados, "ios-simulator"), [])
+        data = project.load(PLATFORMS / "ios-simulator.md")
+        self.assertIn("harness de evidência", data["## Visual validation"].replace("Harness", "harness"))
+        self.assertEqual(project.validate_platform(data, "ios-simulator"), [])
 
     def test_jvm_gradle_declara_validacao_visual(self):
-        visual = project.carregar(PLATAFORMAS / "jvm-gradle.md")["## Visual validation"]
-        for trecho in ("Harness de evidência", "@GraphicsMode(GraphicsMode.Mode.NATIVE)", "values-<idioma>",
+        visual = project.load(PLATFORMS / "jvm-gradle.md")["## Visual validation"]
+        for excerpt in ("Harness de evidência", "@GraphicsMode(GraphicsMode.Mode.NATIVE)", "values-<idioma>",
                        "Nunca uma lista fixa", "setFontScale", "hasVisualOverflow", "getEllipsisCount",
                        "<run_dir>/evidence/rNN-", "git status --porcelain"):
-            self.assertIn(trecho, visual)
+            self.assertIn(excerpt, visual)
 
     def test_jvm_gradle_declara_testes_novos(self):
-        novos = project.carregar(PLATAFORMAS / "jvm-gradle.md")["## New tests"]
-        for trecho in ("TEST-<FQN>.xml", 'skipped="0"', "evidence/"):
-            self.assertIn(trecho, novos)
+        new_items = project.load(PLATFORMS / "jvm-gradle.md")["## New tests"]
+        for excerpt in ("TEST-<FQN>.xml", 'skipped="0"', "evidence/"):
+            self.assertIn(excerpt, new_items)
 
     def test_jvm_gradle_valida(self):
-        arquivo = PLATAFORMAS / "jvm-gradle.md"
-        dados = project.carregar(arquivo)
-        self.assertEqual(project.validar_plataforma(dados, "jvm-gradle"), [])
-        self.assertEqual(dados["tools"], "java")
-        self.assertEqual(dados["probe"], "./gradlew -q help")
-        self.assertEqual(dados["placeholder"], "-")
-        self.assertEqual(dados["profile_fields"], "-")
+        file = PLATFORMS / "jvm-gradle.md"
+        data = project.load(file)
+        self.assertEqual(project.validate_platform(data, "jvm-gradle"), [])
+        self.assertEqual(data["tools"], "java")
+        self.assertEqual(data["probe"], "./gradlew -q help")
+        self.assertEqual(data["placeholder"], "-")
+        self.assertEqual(data["profile_fields"], "-")
 
     def test_jvm_gradle_preflight_exige_saida_zero_e_registra_a_jvm(self):
-        preflight = project.carregar(PLATAFORMAS / "jvm-gradle.md")["## Preflight"]
+        preflight = project.load(PLATFORMS / "jvm-gradle.md")["## Preflight"]
         self.assertIn(
             "Rode `java -version` e confirme saída 0 (no macOS, `/usr/bin/java` existe mesmo sem "
             "JDK) e registre em `## Notes` a linha `- <ISO> jvm: <primeira linha de java -version>; "
@@ -119,7 +119,7 @@ class PlataformasTest(unittest.TestCase):
                       "(ver Recursos).", preflight)
 
     def test_jvm_gradle_recursos_usa_a_causa_do_gradle_na_proxima_acao(self):
-        recursos = project.carregar(PLATAFORMAS / "jvm-gradle.md")["## Resources"]
+        recursos = project.load(PLATFORMS / "jvm-gradle.md")["## Resources"]
         self.assertIn("rode `./gradlew -q help` na worktree", recursos)
         self.assertIn(
             "com a primeira linha depois de `* What went wrong:` (ou, sem ela, a última linha de "
@@ -127,25 +127,25 @@ class PlataformasTest(unittest.TestCase):
         self.assertNotIn("com a última linha de erro em `next action`", recursos)
 
     def test_jvm_gradle_hosts_pede_confirmar_o_wrapper_na_qualificacao(self):
-        hosts = project.carregar(PLATAFORMAS / "jvm-gradle.md")["## Hosts"]
+        hosts = project.load(PLATFORMS / "jvm-gradle.md")["## Hosts"]
         self.assertIn(
             "- `claude-code`: a sonda repete o wrapper no ambiente do worker. Confirme que o Developer "
             "roda `./gradlew` sem prompt de permissão e com JDK compatível.", hosts)
 
     def test_jvm_gradle_sonda_usa_o_wrapper(self):
-        self.assertEqual(project.carregar(PLATAFORMAS / "jvm-gradle.md")["probe"], "./gradlew -q help")
+        self.assertEqual(project.load(PLATFORMS / "jvm-gradle.md")["probe"], "./gradlew -q help")
 
     def test_jvm_gradle_reserva_emulador_sem_criar(self):
-        modelo = plataformas.obter("jvm-gradle")
-        self.assertEqual(modelo.campos_recurso, ("emulator",))
-        self.assertEqual(modelo.campos(Path("/x")), {"emulator": "-"})
-        self.assertEqual(modelo.criar("run", {}, {}), [])
-        self.assertEqual(modelo.teardown(Path("/x"), "run", {}, True), [])
-        self.assertEqual(modelo.auditar(Path("/x"), Path("/x/run"), {}, {}), [])
+        template = platforms.obter("jvm-gradle")
+        self.assertEqual(template.campos_recurso, ("emulator",))
+        self.assertEqual(template.fields(Path("/x")), {"emulator": "-"})
+        self.assertEqual(template.criar("run", {}, {}), [])
+        self.assertEqual(template.teardown(Path("/x"), "run", {}, True), [])
+        self.assertEqual(template.auditar(Path("/x"), Path("/x/run"), {}, {}), [])
 
     def test_jvm_gradle_emulador_por_execucao(self):
-        dados = project.carregar(PLATAFORMAS / "jvm-gradle.md")
-        recursos, teardown, visual = dados["## Resources"], dados["## Teardown"], dados["## Visual validation"]
+        data = project.load(PLATFORMS / "jvm-gradle.md")
+        recursos, teardown, visual = data["## Resources"], data["## Teardown"], data["## Visual validation"]
         self.assertIn("- `- emulator: -`, até a criação.", recursos)
         self.assertIn("só quando alguma linha `- E<n>:` do contrato aprovado diz `no emulador`", recursos)
         self.assertIn("AVDMANAGER_OPTS=\"-Dcom.android.sdkmanager.toolsdir=$ANDROID_HOME/cmdline-tools/latest\" "
@@ -158,178 +158,178 @@ class PlataformasTest(unittest.TestCase):
         self.assertNotIn("ainda não reserva emulador", visual)
 
     def test_jvm_gradle_nunca_para_daemons(self):
-        texto = (PLATAFORMAS / "jvm-gradle.md").read_text()
-        self.assertIn("Nunca rode `./gradlew --stop`", texto)
-        self.assertIn("nem apague `~/.gradle`", texto)
-        self.assertEqual(texto.count("--stop"), 1)
+        text = (PLATFORMS / "jvm-gradle.md").read_text()
+        self.assertIn("Nunca rode `./gradlew --stop`", text)
+        self.assertIn("nem apague `~/.gradle`", text)
+        self.assertEqual(text.count("--stop"), 1)
 
     def test_preflight_da_jvm_gradle_nomeia_a_ferramenta_ausente(self):
         with mock.patch.dict(os.environ, {"FIRE_FAKE_MISSING_TOOLS": "java"}):
             with self.assertRaisesRegex(ValueError, "^java indisponível$"):
-                plataformas.obter("jvm-gradle").preflight()
+                platforms.obter("jvm-gradle").preflight()
 
     def test_valida_passa(self):
-        self.assertEqual(project.validar_plataforma(_plataforma_valida(), "nova"), [])
+        self.assertEqual(project.validate_platform(_plataforma_valida(), "nova"), [])
 
     def test_esquema_errado_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(platform="fire-plataforma/2"), "nova")
-        self.assertEqual(len(erros), 1, erros)
-        self.assertTrue(erros[0].startswith("platform:"), erros)
+        errors = project.validate_platform(_plataforma_valida(platform="fire-plataforma/2"), "nova")
+        self.assertEqual(len(errors), 1, errors)
+        self.assertTrue(errors[0].startswith("platform:"), errors)
 
     def test_id_diferente_do_arquivo_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(id="outra"), "nova")
-        self.assertErroCita(erros, "id:")
+        errors = project.validate_platform(_plataforma_valida(id="outra"), "nova")
+        self.assertErroCita(errors, "id:")
 
     def test_id_fora_do_formato_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(id="Nova"), "Nova")
-        self.assertErroCita(erros, "id:")
+        errors = project.validate_platform(_plataforma_valida(id="Nova"), "Nova")
+        self.assertErroCita(errors, "id:")
 
     def test_sonda_com_metacaractere_falha(self):
-        for sonda in ("xcrun simctl list devices; rm -rf ~", "xcrun | cat", "xcrun $(id)"):
-            with self.subTest(sonda=sonda):
-                erros = project.validar_plataforma(_plataforma_valida(probe=sonda), "nova")
-                self.assertTrue(any(e.startswith("probe:") for e in erros), erros)
+        for probe in ("xcrun simctl list devices; rm -rf ~", "xcrun | cat", "xcrun $(id)"):
+            with self.subTest(probe=probe):
+                errors = project.validate_platform(_plataforma_valida(probe=probe), "nova")
+                self.assertTrue(any(e.startswith("probe:") for e in errors), errors)
 
     def test_sonda_que_sai_da_worktree_falha(self):
-        for sonda in ("./..", "./../gradlew -q help", "./x/../../gradlew"):
-            with self.subTest(sonda=sonda):
-                erros = project.validar_plataforma(_plataforma_valida(probe=sonda), "nova")
-                self.assertTrue(any(e.startswith("probe:") for e in erros), erros)
+        for probe in ("./..", "./../gradlew -q help", "./x/../../gradlew"):
+            with self.subTest(probe=probe):
+                errors = project.validate_platform(_plataforma_valida(probe=probe), "nova")
+                self.assertTrue(any(e.startswith("probe:") for e in errors), errors)
 
     def test_sonda_fora_das_ferramentas_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(probe="bash -c x"), "nova")
-        self.assertTrue(any(e.startswith("probe:") for e in erros), erros)
+        errors = project.validate_platform(_plataforma_valida(probe="bash -c x"), "nova")
+        self.assertTrue(any(e.startswith("probe:") for e in errors), errors)
 
     def test_ferramentas_vazias_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(tools=""), "nova")
-        self.assertTrue(any(e.startswith("tools:") for e in erros), erros)
+        errors = project.validate_platform(_plataforma_valida(tools=""), "nova")
+        self.assertTrue(any(e.startswith("tools:") for e in errors), errors)
 
     def test_ferramentas_mal_separadas_falham(self):
         for ferramentas in ("xcodebuild; xcrun", "xcodebuild;;xcrun", "xcodebuild;", "XcodeBuild"):
             with self.subTest(ferramentas=ferramentas):
-                erros = project.validar_plataforma(_plataforma_valida(tools=ferramentas), "nova")
-                self.assertTrue(any(e.startswith("tools:") for e in erros), erros)
+                errors = project.validate_platform(_plataforma_valida(tools=ferramentas), "nova")
+                self.assertTrue(any(e.startswith("tools:") for e in errors), errors)
 
     def test_campo_ausente_falha(self):
-        for campo in ("platform", "id", "tools", "probe"):
-            with self.subTest(campo=campo):
-                erros = project.validar_plataforma(_plataforma_valida(**{campo: None}), "nova")
-                self.assertIn(f"{campo}: campo ausente", erros)
+        for field in ("platform", "id", "tools", "probe"):
+            with self.subTest(field=field):
+                errors = project.validate_platform(_plataforma_valida(**{field: None}), "nova")
+                self.assertIn(f"{field}: missing field", errors)
 
     def test_campo_novo_ausente_falha(self):
-        for campo in ("placeholder", "profile_fields"):
-            with self.subTest(campo=campo):
-                self.assertIn(campo, project.CAMPOS_PLATAFORMA)
-                erros = project.validar_plataforma(_plataforma_valida(**{campo: None}), "nova")
-                self.assertEqual(erros, [f"{campo}: campo ausente"])
+        for field in ("placeholder", "profile_fields"):
+            with self.subTest(field=field):
+                self.assertIn(field, project.PLATFORM_FIELDS)
+                errors = project.validate_platform(_plataforma_valida(**{field: None}), "nova")
+                self.assertEqual(errors, [f"{field}: missing field"])
 
     def test_placeholder_valido_passa(self):
-        for valor in ("-", "{SIMULATOR}", "{ALVO_X}"):
-            with self.subTest(placeholder=valor):
-                self.assertEqual(project.validar_plataforma(_plataforma_valida(placeholder=valor), "nova"), [])
+        for value in ("-", "{SIMULATOR}", "{ALVO_X}"):
+            with self.subTest(placeholder=value):
+                self.assertEqual(project.validate_platform(_plataforma_valida(placeholder=value), "nova"), [])
 
     def test_placeholder_invalido_falha(self):
-        for valor in ("SIMULADOR", "{WORKTREE}", "{simulador}", "{A} {B}", ""):
-            with self.subTest(placeholder=valor):
-                erros = project.validar_plataforma(_plataforma_valida(placeholder=valor), "nova")
-                self.assertEqual(len(erros), 1, erros)
-                self.assertTrue(erros[0].startswith("placeholder:"), erros)
+        for value in ("SIMULADOR", "{WORKTREE}", "{simulador}", "{A} {B}", ""):
+            with self.subTest(placeholder=value):
+                errors = project.validate_platform(_plataforma_valida(placeholder=value), "nova")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith("placeholder:"), errors)
 
     def test_campos_do_perfil_valido_passa(self):
-        self.assertEqual(project.CAMPOS_DO_PERFIL_DE_PLATAFORMA, ("xcodeproj",))
-        for valor in ("-", "xcodeproj"):
-            with self.subTest(campos_do_perfil=valor):
-                self.assertEqual(project.validar_plataforma(_plataforma_valida(profile_fields=valor), "nova"), [])
+        self.assertEqual(project.PLATFORM_PROFILE_FIELDS, ("xcodeproj",))
+        for value in ("-", "xcodeproj"):
+            with self.subTest(campos_do_perfil=value):
+                self.assertEqual(project.validate_platform(_plataforma_valida(profile_fields=value), "nova"), [])
 
     def test_campos_do_perfil_desconhecido_falha(self):
-        for valor in ("test", "xcodeproj;test", "xcodeproj; xcodeproj", "-;xcodeproj", ""):
-            with self.subTest(campos_do_perfil=valor):
-                erros = project.validar_plataforma(_plataforma_valida(profile_fields=valor), "nova")
-                self.assertEqual(len(erros), 1, erros)
-                self.assertTrue(erros[0].startswith("profile_fields:"), erros)
+        for value in ("test", "xcodeproj;test", "xcodeproj; xcodeproj", "-;xcodeproj", ""):
+            with self.subTest(campos_do_perfil=value):
+                errors = project.validate_platform(_plataforma_valida(profile_fields=value), "nova")
+                self.assertEqual(len(errors), 1, errors)
+                self.assertTrue(errors[0].startswith("profile_fields:"), errors)
 
     def test_secao_obrigatoria_ausente_falha(self):
-        for secao in ("## Preflight", "## Resources", "## Teardown"):
-            with self.subTest(secao=secao):
-                erros = project.validar_plataforma(_plataforma_valida(**{secao: None}), "nova")
-                self.assertIn(f"{secao}: seção ausente ou vazia", erros)
+        for section in ("## Preflight", "## Resources", "## Teardown"):
+            with self.subTest(section=section):
+                errors = project.validate_platform(_plataforma_valida(**{section: None}), "nova")
+                self.assertIn(f"{section}: missing or empty section", errors)
 
     def test_secao_obrigatoria_vazia_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(**{"## Teardown": ""}), "nova")
-        self.assertIn("## Teardown: seção ausente ou vazia", erros)
+        errors = project.validate_platform(_plataforma_valida(**{"## Teardown": ""}), "nova")
+        self.assertIn("## Teardown: missing or empty section", errors)
 
     def test_hosts_e_opcional(self):
-        self.assertEqual(project.validar_plataforma(_plataforma_valida(**{"## Hosts": None}), "nova"), [])
+        self.assertEqual(project.validate_platform(_plataforma_valida(**{"## Hosts": None}), "nova"), [])
 
     def test_chave_desconhecida_falha(self):
-        erros = project.validar_plataforma(_plataforma_valida(pilha="3. x"), "nova")
-        self.assertIn("pilha: campo ou seção desconhecida", erros)
-        erros = project.validar_plataforma(_plataforma_valida(**{"## Outra": "x"}), "nova")
-        self.assertIn("## Outra: campo ou seção desconhecida", erros)
+        errors = project.validate_platform(_plataforma_valida(stack="3. x"), "nova")
+        self.assertIn("stack: unknown field or section", errors)
+        errors = project.validate_platform(_plataforma_valida(**{"## Outra": "x"}), "nova")
+        self.assertIn("## Outra: unknown field or section", errors)
 
     def test_do_cenario_sem_campo_e_ios_simulator(self):
         with tempfile.TemporaryDirectory() as tmp:
-            raiz = Path(tmp)
-            self.assertEqual(plataformas.do_cenario(raiz), "ios-simulator")
-            (raiz / "scenario.json").write_text(json.dumps({"id": "legado"}))
-            self.assertEqual(plataformas.do_cenario(raiz), "ios-simulator")
-            (raiz / "scenario.json").write_text(json.dumps({"id": "nova", "platform": "sintetica"}))
-            self.assertEqual(plataformas.do_cenario(raiz), "sintetica")
+            root = Path(tmp)
+            self.assertEqual(platforms.do_cenario(root), "ios-simulator")
+            (root / "scenario.json").write_text(json.dumps({"id": "legado"}))
+            self.assertEqual(platforms.do_cenario(root), "ios-simulator")
+            (root / "scenario.json").write_text(json.dumps({"id": "nova", "platform": "sintetica"}))
+            self.assertEqual(platforms.do_cenario(root), "sintetica")
 
     def test_obter_plataforma_desconhecida_levanta(self):
-        with self.assertRaises(plataformas.PlataformaDesconhecida):
-            plataformas.obter("inexistente")
+        with self.assertRaises(platforms.PlataformaDesconhecida):
+            platforms.obter("inexistente")
 
     def test_campos_de_recurso_e_remocao_por_plataforma(self):
-        self.assertEqual(plataformas.obter("ios-simulator").campos_recurso, ("deriveddata", "simulator"))
-        for id_, campos in (("jvm-gradle", ("emulator",)), ("sintetica", ())):
-            with self.subTest(plataforma=id_):
-                modelo = plataformas.obter(id_)
-                self.assertEqual(modelo.campos_recurso, campos)
-                self.assertIsNone(modelo.remover_recurso({"simulator": "udid fire-x runtime"}))
+        self.assertEqual(platforms.obter("ios-simulator").campos_recurso, ("deriveddata", "simulator"))
+        for id_, fields in (("jvm-gradle", ("emulator",)), ("sintetica", ())):
+            with self.subTest(platform=id_):
+                template = platforms.obter(id_)
+                self.assertEqual(template.campos_recurso, fields)
+                self.assertIsNone(template.remover_recurso({"simulator": "udid fire-x runtime"}))
 
     def test_manifesto_base_mais_recursos_cobre_o_ios(self):
         self.assertEqual(ff.ENVIRONMENT_BASE,
                          ("ticket", "run", "environment", "repository", "branch", "worktree", "teardown"))
-        self.assertEqual(set(ff.ENVIRONMENT_BASE + plataformas.obter("ios-simulator").campos_recurso),
+        self.assertEqual(set(ff.ENVIRONMENT_BASE + platforms.obter("ios-simulator").campos_recurso),
                          set(ff.ENVIRONMENT_FIELDS))
 
     def test_obter_usa_o_xcodeproj_do_perfil_so_quando_ele_existe(self):
-        campos = lambda perfil: plataformas.obter("ios-simulator", perfil).campos(Path("/wt"))["deriveddata"]
-        self.assertEqual(campos(None), "WorkspacePath=/wt/DemoApp.xcodeproj")
-        self.assertEqual(campos({"xcodeproj": "-"}), "WorkspacePath=/wt/DemoApp.xcodeproj")
-        self.assertEqual(campos({}), "WorkspacePath=/wt/DemoApp.xcodeproj")
-        self.assertEqual(campos({"xcodeproj": "DemoLegacy.xcodeproj"}),
+        fields = lambda profile: platforms.obter("ios-simulator", profile).fields(Path("/wt"))["deriveddata"]
+        self.assertEqual(fields(None), "WorkspacePath=/wt/DemoApp.xcodeproj")
+        self.assertEqual(fields({"xcodeproj": "-"}), "WorkspacePath=/wt/DemoApp.xcodeproj")
+        self.assertEqual(fields({}), "WorkspacePath=/wt/DemoApp.xcodeproj")
+        self.assertEqual(fields({"xcodeproj": "DemoLegacy.xcodeproj"}),
                          "WorkspacePath=/wt/DemoLegacy.xcodeproj")
-        self.assertIsInstance(plataformas.obter("jvm-gradle", {"xcodeproj": "X.xcodeproj"}), plataformas.JvmGradle)
+        self.assertIsInstance(platforms.obter("jvm-gradle", {"xcodeproj": "X.xcodeproj"}), platforms.JvmGradle)
 
     def test_read_json_devolve_o_fallback_sem_arquivo_ou_com_json_invalido(self):
         with tempfile.TemporaryDirectory() as tmp:
-            raiz = Path(tmp)
-            self.assertEqual(ff.read_json(raiz / "ausente.json", {"a": 1}), {"a": 1})
-            self.assertIsNone(ff.read_json(raiz / "ausente.json"))
-            (raiz / "ruim.json").write_text("{")
-            self.assertEqual(ff.read_json(raiz / "ruim.json", []), [])
-            (raiz / "ok.json").write_text('{"b": 2}')
-            self.assertEqual(ff.read_json(raiz / "ok.json", {}), {"b": 2})
+            root = Path(tmp)
+            self.assertEqual(ff.read_json(root / "ausente.json", {"a": 1}), {"a": 1})
+            self.assertIsNone(ff.read_json(root / "ausente.json"))
+            (root / "ruim.json").write_text("{")
+            self.assertEqual(ff.read_json(root / "ruim.json", []), [])
+            (root / "ok.json").write_text('{"b": 2}')
+            self.assertEqual(ff.read_json(root / "ok.json", {}), {"b": 2})
 
     def test_sonda_de_cada_modelo_esta_nas_ferramentas(self):
-        for id_, modelo in plataformas.REGISTRO.items():
-            with self.subTest(plataforma=id_):
-                self.assertTrue(modelo.sonda[0] in modelo.ferramentas or modelo.sonda[0].startswith("./"))
+        for id_, template in platforms.REGISTRO.items():
+            with self.subTest(platform=id_):
+                self.assertTrue(template.probe[0] in template.ferramentas or template.probe[0].startswith("./"))
 
     def test_preflight_da_sintetica_nomeia_a_ferramenta_da_sonda(self):
         with mock.patch.dict(os.environ, {"FIRE_FAKE_MISSING_TOOLS": "true"}):
             with self.assertRaisesRegex(ValueError, "^true indisponível$"):
-                plataformas.obter("sintetica").preflight()
+                platforms.obter("sintetica").preflight()
 
     def test_modelo_do_harness_bate_com_o_arquivo_da_plataforma(self):
-        for arquivo in (p for p in PLATAFORMAS.glob("*.md") if p.name != "README.md"):
-            dados = project.carregar(arquivo)
-            modelo = plataformas.obter(arquivo.stem)  # toda plataforma versionada tem modelo no harness
-            self.assertEqual(modelo.sonda, tuple(dados["probe"].split()))
-            self.assertEqual(modelo.ferramentas, tuple(dados["tools"].split(";")))
-            self.assertEqual(modelo.placeholder, None if dados["placeholder"] == "-" else dados["placeholder"])
+        for file in (p for p in PLATFORMS.glob("*.md") if p.name != "README.md"):
+            data = project.load(file)
+            template = platforms.obter(file.stem)  # toda plataforma versionada tem modelo no harness
+            self.assertEqual(template.probe, tuple(data["probe"].split()))
+            self.assertEqual(template.ferramentas, tuple(data["tools"].split(";")))
+            self.assertEqual(template.placeholder, None if data["placeholder"] == "-" else data["placeholder"])
 
 
 if __name__ == "__main__":
