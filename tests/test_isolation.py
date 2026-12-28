@@ -18,8 +18,8 @@ sys.path.insert(0, str(ROOT))
 FIRE = ROOT / "skills/fire"
 SCRIPT = FIRE / "scripts/inputs.py"
 SKILL = (FIRE / "SKILL.md").read_text()
-TEARDOWN = (FIRE / "modos/teardown.md").read_text()
-REQUESTS = {path.stem: path.read_text() for path in (FIRE / "pedidos").glob("*.md")}
+TEARDOWN = (FIRE / "modes/teardown.md").read_text()
+REQUESTS = {path.stem: path.read_text() for path in (FIRE / "requests").glob("*.md")}
 REQUEST_PY = (FIRE / "scripts/request.py").read_text()
 ASSEMBLE_PY = (FIRE / "scripts/assemble.py").read_text()
 

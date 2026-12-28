@@ -4,7 +4,7 @@
 Usage: python3 final.py <run_dir> [--recommended-on-failure OPTION]
        python3 final.py <run_dir> --premises
 
-Prints the block that precedes the question of the `final` gate (`modos/autodrive.md`): contract revisions, rounds,
+Prints the block that precedes the question of the `final` gate (`modes/autodrive.md`): contract revisions, rounds,
 findings per review with the Pilot's action, open and deferred `minor`, QA observations, refuted premises, last
 validated commit, branch, worktree and recommendation. The journal gives the result and the reason. On failure, the
 recommendation depends on the reason.
@@ -25,7 +25,7 @@ PREMISE = re.compile(r"-\s*refuted premise:\s*(.+)")
 TABLE_ROW = re.compile(r"\|\s*(F\d+)\s*\|\s*([^|]*?)\s*\|(.*)\|")
 REVIEW = re.compile(r"review-(\d+)(-retry)?\.md")
 FAILURE_OPTIONS = ("Fix", "Revise the contract", "Close")
-# Reason of `deferred` (`modos/autodrive.md`): the keyword, alone or followed by `:` or `(` with the explanation.
+# Reason of `deferred` (`modes/autodrive.md`): the keyword, alone or followed by `:` or `(` with the explanation.
 PENDING_REASON = re.compile(r"(cap|docs-only|rewrites-history)\s*(?:$|[:(])")
 
 

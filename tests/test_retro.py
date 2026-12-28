@@ -48,7 +48,7 @@ class RetroTest(unittest.TestCase):
         (self.run_dir / "contract-r1-critique.md").write_text("x")
         (self.run_dir / "round-01-build.md").write_text(
             "# Build round 01\n- commit: abc\n## Plan\n## Obstacles\n"
-            "- make test → 2; porta 8080 ocupada; workaround: usei 8081; source: plataformas/ios-simulator.md\n"
+            "- make test → 2; porta 8080 ocupada; workaround: usei 8081; source: platforms/ios-simulator.md\n"
             "## Limitations\n")
         (self.run_dir / "round-01-build-retry.md").write_text("# Build\n## Obstacles\n-\n")
         (self.run_dir / "round-01-qa.md").write_text(
@@ -65,7 +65,7 @@ class RetroTest(unittest.TestCase):
     def test_declared_obstacles_and_failures(self):
         output = self.assemble_request()
         self.assertIn("- round-01-build: make test → 2; porta 8080 ocupada; workaround: usei 8081; "
-                      "source: plataformas/ios-simulator.md", output)
+                      "source: platforms/ios-simulator.md", output)
         self.assertIn("- repeated request: round-01-build-retry.md", output)
         self.assertIn("- FAIL round-01-qa: E3: testSalvaOffline", output)
         self.assertIn("- contract revisions: 1", output)
@@ -156,27 +156,27 @@ class RetroProtocolTest(unittest.TestCase):
 
     def test_activation_and_terminal_trigger(self):
         self.assertIn('"Fire retro <RUN_ID>"', self.SKILL)
-        self.assertRegex(self.SKILL, r"grava `phase: completed` ou `phase: closed`.{0,80}`modos/retro\.md`")
-        self.assertTrue((SCRIPTS.parent / "modos" / "retro.md").exists())
+        self.assertRegex(self.SKILL, r"grava `phase: completed` ou `phase: closed`.{0,80}`modes/retro\.md`")
+        self.assertTrue((SCRIPTS.parent / "modes" / "retro.md").exists())
 
     def test_optional_obstacles_in_both_templates(self):
-        templates = [(SCRIPTS.parent / "pedidos" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
+        templates = [(SCRIPTS.parent / "requests" / f"{role}.md").read_text(encoding="utf-8") for role in ("developer", "qa")]
         for template in templates:  # o modelo do relatório chega ao worker pelo pedido montado
             self.assertEqual(template.count("\n## Obstacles\n- <comando ou passo> → <erro>; workaround:"), 1)
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_request_warns_that_the_shell_is_zsh(self):
-        # o `request.py assemble` acrescenta `pedidos/comum.md` ao pedido de todo papel
+        # o `request.py assemble` acrescenta `requests/common.md` ao pedido de todo papel
         self.assertIn("nunca `===` solto, que o zsh lê como `=cmd`",
-                      (SCRIPTS.parent / "pedidos" / "comum.md").read_text(encoding="utf-8"))
-        self.assertIn('TEMPLATES / "comum.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
+                      (SCRIPTS.parent / "requests" / "common.md").read_text(encoding="utf-8"))
+        self.assertIn('TEMPLATES / "common.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
 
     def test_retro_gates_are_human(self):
         self.assertIn("| `retro` |", self.SKILL)
         self.assertIn("| `retro-apply` |", self.SKILL)
         self.assertIn("os gates da retro (`retro`, `retro-apply`) continuam com o humano", self.SKILL)
 
-    RETRO = (SCRIPTS.parent / "modos" / "retro.md").read_text(encoding="utf-8")
+    RETRO = (SCRIPTS.parent / "modes" / "retro.md").read_text(encoding="utf-8")
 
     def test_skill_installed_as_plugin_is_not_edited(self):
         passo6 = self.RETRO.split("\n6. Aplicar")[1]

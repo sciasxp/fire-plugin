@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Assembles a role's request from the template in `skills/fire/pedidos/` and the run files.
+"""Assembles a role's request from the template in `skills/fire/requests/` and the run files.
 
 The template has `{{name}}` fields and `{{#name}}...{{/name}}` blocks, kept only when the condition holds. To the filled
-text, `assemble` appends `pedidos/comum.md` and `pedidos/hosts/<host>.md` and writes the request to
+text, `assemble` appends `requests/common.md` and `requests/hosts/<host>.md` and writes the request to
 `<run_dir>/requests/`. The caller is `request.py assemble`, which checks the written file before sending.
 
 For the Critic, the Reviewer and the Pilot, the excerpts the skill also uses (the `contract-rN-critique.md` template, the
@@ -22,7 +22,7 @@ import final
 import request
 import rounds
 
-TEMPLATES = Path(__file__).resolve().parent.parent / "pedidos"
+TEMPLATES = Path(__file__).resolve().parent.parent / "requests"
 BLOCK = re.compile(r"\{\{#([a-z_]+)\}\}(.*?)\{\{/\1\}\}", re.S)
 FIELD = re.compile(r"\{\{([a-z_]+)\}\}")
 TARGET_TEST_NOTE = re.compile(r"^- \S+ effective test: (.+?)\s*$", re.M)
@@ -44,8 +44,8 @@ CRITERIA_REASK = ("report with - run, - round, - contract, - commit, - verdict: 
 
 
 SKILL = TEMPLATES.parent / "SKILL.md"
-AUTODRIVE = TEMPLATES.parent / "modos" / "autodrive.md"
-REVISION = TEMPLATES.parent / "modos" / "revisao.md"
+AUTODRIVE = TEMPLATES.parent / "modes" / "autodrive.md"
+REVISION = TEMPLATES.parent / "modes" / "review.md"
 REVIEW = final.REVIEW
 PILOT_GATE = re.compile(r"contract|limit|decision|review-(\d{2})")
 GAP = re.compile(r"- ((?:open|resolved) gap): (.*)")
@@ -184,7 +184,7 @@ def _gate_log(run_dir: Path, nn: str) -> Path:
 
 
 def _quick_fix(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
-    """`gate` variant of the Developer (`modos/revisao.md`, "Correção rápida"): a new worker fixes what the gate
+    """`gate` variant of the Developer (`modes/review.md`, "Correção rápida"): a new worker fixes what the gate
     reported. The log goes to `<inputs>`, because the Developer does not receive the `run_dir`."""
     ex = rounds.Run(run_dir, "test", "gate")
     if gate_code(ex.text, ex.nn) in (None, "0"):
@@ -390,7 +390,7 @@ def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], 
     commit = run.get("last validated commit", "")
     if not requested or not commit:
         raise Missing("run.md needs last validated commit and the next action await Reviewer review-NN (full) "
-                    "or (fix review-MM), from stage 1 of modos/revisao.md")
+                    "or (fix review-MM), from stage 1 of modes/review.md")
     nn, mm, suffix = requested[1], requested[2], "-retry" if variant else ""
     round_id = run.get("round", "")
     if gate_code(text, round_id) != "0":
@@ -438,7 +438,7 @@ def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], 
 
 
 def counters(run_dir: Path, run_text: str) -> tuple[str, str]:
-    """The counters for the caps of `modos/autodrive.md` since the last `adjustment final` line of `## Decisions` (or
+    """The counters for the caps of `modes/autodrive.md` since the last `adjustment final` line of `## Decisions` (or
     since the start): contract revisions and code reviews by the `report` lines of `pilot.md` (one per number), limit
     raises by the `gate` lines with `Raise`, and `planner` gates by the `planner: re-asked (mechanical)` notes."""
     since = max(re.findall(r"^- (\S+) adjustment final\b", final.section(run_text, "Decisions"), re.M), default="")
@@ -469,7 +469,7 @@ def _pilot(run_dir: Path, variant: str | None, gate: str) -> tuple[str, dict[str
     if gate == "contract":
         if contract.is_file() and (sensitive := rounds.sensitive(rounds.Run(run_dir, accepts_00=True))):
             raise Missing(f"the contract changes a sensitive path ({', '.join(sensitive)}): the contract gate belongs to the human "
-                        "(modos/autodrive.md, \"Contrato sensível\")")
+                        "(modes/autodrive.md, \"Contrato sensível\")")
         files += [run_dir / "ticket.md"] + [c for c in (run_dir / f"{contract.stem}-critique{s}.md"
                                                             for s in ("-retry", "")) if c.is_file()][:1]
     elif match[1]:
@@ -554,11 +554,11 @@ def assemble_request(run_dir: Path, role: str, variant: str | None = None, note:
         fields["role"] = role
         if role in request.WITH_WORKTREE:
             enabled.add("work")
-    template = TEMPLATES / ("correcao-rapida.md" if fix else "seguimento.md" if variant else f"{role.lower().replace('í', 'i')}.md")
+    template = TEMPLATES / ("quick-fix.md" if fix else "follow-up.md" if variant else f"{role.lower()}.md")
     text = fill(template.read_text(encoding="utf-8"), fields, enabled).rstrip()
     # the shell of the worker's commands is the session's
     shell = {"zsh"} if os.path.basename(os.environ.get("SHELL", "")) == "zsh" else set()
-    for extra in (TEMPLATES / "comum.md", host_literals):
+    for extra in (TEMPLATES / "common.md", host_literals):
         if content := fill(extra.read_text(encoding="utf-8"), {}, shell).strip():
             text += f"\n\n{content}"
     file = run_dir / "requests" / f"{name}.md"

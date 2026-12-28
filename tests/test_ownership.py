@@ -1,4 +1,4 @@
-"""Prova de posse do teardown no harness dourado (`modos/teardown.md`, passo 2), inclusive o envio por pilha."""
+"""Prova de posse do teardown no harness dourado (`modes/teardown.md`, passo 2), inclusive o envio por pilha."""
 from __future__ import annotations
 
 import subprocess

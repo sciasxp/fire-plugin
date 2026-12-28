@@ -4,7 +4,7 @@
 Usage: python3 request.py assemble <run_dir> <Role> [--gate <gate>] [--variant retry|reask|gate] [--note -|<file>]
        python3 request.py <run_dir> <request file>
 
-`assemble` writes the whole request from the template in `skills/fire/pedidos/` and the run files (`assemble.py`), with
+`assemble` writes the whole request from the template in `skills/fire/requests/` and the run files (`assemble.py`), with
 the text of `--note` (standard input with `-`) in its own section, and checks it as described below.
 The Pilot requires `--gate contract|limit|decision|review-NN`, the open gate.
 Exits with 0 (`ok` and `send:`), 1 (what to fix, with the file written and no note) or 2 (wrong usage).

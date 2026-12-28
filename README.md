@@ -6,7 +6,7 @@ Fire is a Claude Code plugin that takes a task in a git repository to a validate
 
 ## Project profile
 
-Fire reads `.fire/project.md` in your repository, or a profile in `~/.config/fire/projects/`. The fields are in `skills/fire/references/perfil.md`. Commands that come from `.fire/project.md` only run after you approve them.
+Fire reads `.fire/project.md` in your repository, or a profile in `~/.config/fire/projects/`. The fields are in `skills/fire/references/profile.md`. Commands that come from `.fire/project.md` only run after you approve them.
 
 The task can be plain text, a file, a GitHub or GitLab issue (through `gh` or `glab`) or a Jira ticket. The test suite passes on macOS and Linux; no real run on Linux yet.
 

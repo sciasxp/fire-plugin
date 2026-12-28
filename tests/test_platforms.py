@@ -1,4 +1,4 @@
-"""Plataformas que a skill entrega em `plataformas/` e o validador do formato."""
+"""Plataformas que a skill entrega em `platforms/` e o validador do formato."""
 from __future__ import annotations
 
 import json

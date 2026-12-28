@@ -3,7 +3,7 @@
 Ticket visual é o que cita protótipo (link de design, imagem embutida ou anexo de imagem) ou tem critério de aparência (cor, forma, tamanho, posição, material). Vale tudo da skill; este arquivo diz só o que o Orchestrator faz a mais na etapa 1, passo 3, depois de gravar `ticket.md`.
 
 1. Baixe cada anexo de imagem do Jira para `<run_dir>/design/`: os ids vêm de `getJiraIssue` com `fields: ["attachment"]`; chame `executeRead` com `name: "downloadJiraIssueAttachment"`, `cloudId` no nível de cima e `inputs: {attachmentId, outputPath}`, e rode o `downloadCommand` devolvido.
-2. Exporte cada node de design citado pelo conector de design do host (MCP do Figma): a imagem do node em `design/<node>.png` e, em `design/<node>.md`, as propriedades que o ticket não traz (raio, cor, altura, margem) e, por elemento do frame, o layout: dimensionamento horizontal e vertical (`FIXED`, `FILL` ou `HUG`), padding, espaçamento entre itens, direção do auto layout e constraints, com variáveis e estilos de cor e tipografia pelo nome. O Planner tira daí a classe de cada linha da tabela `Appearance` (`pedidos/planner.md`); frame sem auto layout fica com as constraints e a observação `sem auto layout`.
+2. Exporte cada node de design citado pelo conector de design do host (MCP do Figma): a imagem do node em `design/<node>.png` e, em `design/<node>.md`, as propriedades que o ticket não traz (raio, cor, altura, margem) e, por elemento do frame, o layout: dimensionamento horizontal e vertical (`FIXED`, `FILL` ou `HUG`), padding, espaçamento entre itens, direção do auto layout e constraints, com variáveis e estilos de cor e tipografia pelo nome. O Planner tira daí a classe de cada linha da tabela `Appearance` (`requests/planner.md`); frame sem auto layout fica com as constraints e a observação `sem auto layout`.
 3. Em `## Attachments` de `ticket.md`, dê a cada referência o caminho relativo ou o motivo exato da falha:
 
    ```markdown
@@ -12,7 +12,7 @@ Ticket visual é o que cita protótipo (link de design, imagem embutida ou anexo
    - Figma node 8085-28222 (unavailable: conector de design sem conexão)
    ```
 
-Referência indisponível não pausa a execução: o Planner a registra como `open gap` (`pedidos/planner.md`). Com o Figma indisponível, a classe das linhas passa a depender do humano: o Planner a propõe e o gate de contrato a confirma. Os caminhos de `design/` valem para o Planner e o Critic (ao lado de `ticket.md`), para o QA (no `run_dir`), para o Developer (o `inputs.py` copia a pasta para `<insumos>/design/`) e para o Reviewer (`modos/revisao.md`).
+Referência indisponível não pausa a execução: o Planner a registra como `open gap` (`requests/planner.md`). Com o Figma indisponível, a classe das linhas passa a depender do humano: o Planner a propõe e o gate de contrato a confirma. Os caminhos de `design/` valem para o Planner e o Critic (ao lado de `ticket.md`), para o QA (no `run_dir`), para o Developer (o `inputs.py` copia a pasta para `<insumos>/design/`) e para o Reviewer (`modes/review.md`).
 
 ## Gate de contrato e QA
 

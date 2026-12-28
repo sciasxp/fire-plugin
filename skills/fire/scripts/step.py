@@ -22,7 +22,7 @@ collision (`collision: ...`), diverging manifest (`diverging manifest: <field> .
 without a note) and writes the note `build rNN: rounds.py 0`. Does not run the gate. With the note and the report
 already in `<run_dir>` (resume, reask) it does not repeat `rounds.py build` (`build rNN: rounds.py 0 (already
 recorded)`). Exit 2, `reason: <text>` on stderr: `HEAD` differs from the `commit` the build accepted.
-`gate <run_dir> [--rerun] [--fix]`, only in review (`modos/revisao.md`): with `phase: review`, `HEAD` equal to
+`gate <run_dir> [--rerun] [--fix]`, only in review (`modes/review.md`): with `phase: review`, `HEAD` equal to
 `last validated commit` and a clean worktree, runs the Orchestrator gate (`rounds.gate_command`) in the worktree, with
 the evidence in `evidence/rNN-gate-orchestrator.txt` and the note `gate rNN: <code>`. Before, deletes the `rNN-gate-*`
 of a previous gate (except the log); after, copies the artifacts (`artifacts.copy_artifacts`, `artifacts:` line).
@@ -454,7 +454,7 @@ def _gate(run_dir: Path, ex: rounds.Run, rerun: bool = False) -> int:
 
 
 def _cli_gate(run_dir: Path, rerun: bool, fix: bool) -> int:
-    """`modos/revisao.md`, gate and quick fix; raises `request.Usage` in the exit 2 cases."""
+    """`modes/review.md`, gate and quick fix; raises `request.Usage` in the exit 2 cases."""
     ex = _run(run_dir)
     if ex.run.get("phase") != "review":
         raise request.Usage(f"the gate only runs in phase: review, and run.md is in {ex.run.get('phase')!r}")

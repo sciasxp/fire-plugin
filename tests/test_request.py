@@ -865,8 +865,8 @@ class AssembleTest(unittest.TestCase):
             assemble.fill("{{z}}", {}, set())
 
 
-AUTODRIVE = (SCRIPTS.parent / "modos" / "autodrive.md").read_text(encoding="utf-8")
-REVISION = (SCRIPTS.parent / "modos" / "revisao.md").read_text(encoding="utf-8")
+AUTODRIVE = (SCRIPTS.parent / "modes" / "autodrive.md").read_text(encoding="utf-8")
+REVISION = (SCRIPTS.parent / "modes" / "review.md").read_text(encoding="utf-8")
 T0, T1, T2, T3 = ("2026-11-13T19:10:00Z", "2026-11-13T19:20:00Z", "2026-11-13T19:30:00Z", "2026-11-13T19:40:00Z")
 
 

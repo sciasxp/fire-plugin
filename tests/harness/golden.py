@@ -404,7 +404,7 @@ def _worktree(root: Path, run: Run, truth: dict, adapter: FakeAdapter,
     try:
         platform = get_platform(identifier, profile)
     except UnknownPlatform:
-        run.save(phase="paused", next_action=f"plataforma ausente: plataformas/{identifier}.md")
+        run.save(phase="paused", next_action=f"plataforma ausente: platforms/{identifier}.md")
         _record(root, "preflight_failed", reason="plataforma ausente")
         return False
     preflight = _preflight(root, run, worktree_root, platform)
@@ -913,7 +913,7 @@ def _patch_id(repo: str, start: str, end: str) -> str:
 
 
 def _remote_contains(run: Run) -> tuple[bool, str]:
-    """`modos/teardown.md`, passo 2: o remoto contém o validado ou, com a nota `publication:`, o mesmo patch."""
+    """`modes/teardown.md`, passo 2: o remoto contém o validado ou, com a nota `publication:`, o mesmo patch."""
     repo, branch, validated = run.f.get("repository", ""), run.f.get("branch", ""), \
         run.f.get("last validated commit", "")
     if not repo or branch in ("", "-") or not validated or validated == "-":

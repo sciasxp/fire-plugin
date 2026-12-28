@@ -359,7 +359,7 @@ class FireMultiharnessTest(unittest.TestCase):
         self.assertEqual(result["final_phase"], "paused")
         run_dir = Path(result["run_dir"])
         fields = ff.fields((run_dir / "run.md").read_text(), ff.RUN_FIELDS)
-        self.assertIn("plataformas/inexistente.md", fields["next action"])
+        self.assertIn("platforms/inexistente.md", fields["next action"])
         self.assertEqual(fields["worktree"], "-")
         self.assertFalse((run_dir / "environment.md").exists())
         self.assertEqual(json.loads((Path(result["sandbox"]) / "simctl.json").read_text())["events"], [])

@@ -212,7 +212,7 @@ class ProfileTest(unittest.TestCase):
         self.assertTrue(any(e.startswith("platform:") and "ios-simulador.md" in e for e in errors), errors)
 
     def _platforms_dir(self, name: str, text: str) -> Path:
-        folder = Path(self.tmp.name) / "plataformas"
+        folder = Path(self.tmp.name) / "platforms"
         folder.mkdir(exist_ok=True)
         (folder / f"{name}.md").write_text(text, encoding="utf-8")
         return folder
@@ -803,7 +803,7 @@ class RunTest(unittest.TestCase):
         self.assertIn("unreadable", self._reason(self._run([NOTE], "lixo sem formato\n")))
 
     def test_copy_with_missing_or_empty_platform_fails(self):
-        empty = self.root / "plataformas-vazias"
+        empty = self.root / "empty-platforms"
         empty.mkdir()
         self.assertIn("platform", self._reason(self._run([NOTE], _valid_profile()), platforms=empty))
 

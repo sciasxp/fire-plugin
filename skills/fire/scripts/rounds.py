@@ -54,7 +54,7 @@ the line `appearance: validator approved|failed; QA <verdict> (informative)` and
 `appearance: divergence: ...`. They change neither the result nor the exit code, and are also written to
 `<run_dir>/round-NN-qa[-reask]-appearance.txt`, the per-round record of the informative check.
 
-`review`, after the Reviewer's report (`modos/revisao.md`, stage 4): reads `review-NN.md` (or the `-retry`), with `NN`
+`review`, after the Reviewer's report (`modes/review.md`, stage 4): reads `review-NN.md` (or the `-retry`), with `NN`
 from the `next action` in `run.md`, and checks that the `Location` of each finding cites `path:line` (or
 `path:line-line`, several separated by `,` or `;`), that the path exists in the `last validated commit` and that the line
 fits in the file. A finding without a verifiable citation comes out as a problem (opens the only repeated request to the
@@ -127,7 +127,7 @@ CITED_LOCATION = re.compile(r"`?([^\s:`]+):(\d+)(?:-(\d+))?`?")
 
 
 def review(ex: Run, report: str | None) -> tuple[list[str], list[str]]:
-    """Stage 4 of `modos/revisao.md`: each finding in `review-NN.md` cites an existing `path:line` in the validated commit."""
+    """Stage 4 of `modes/review.md`: each finding in `review-NN.md` cites an existing `path:line` in the validated commit."""
     requested = request.REQUESTED_REVIEW.search(ex.run.get("next action", ""))
     commit = ex.run.get("last validated commit", "")
     if not requested or not SHA.fullmatch(commit):
@@ -309,7 +309,7 @@ def sensitive(ex: Run) -> list[str]:
 
 
 def fix_files(ex: Run) -> set[str]:
-    """Files of the quick fix commits of previous rounds (`modos/revisao.md`), which are not bound to `## Files`:
+    """Files of the quick fix commits of previous rounds (`modes/review.md`), which are not bound to `## Files`:
     from the `commit` of the round's accepted build to the HEAD in `checkout-before` of the next round."""
     files: set[str] = set()
     for n in range(1, int(ex.nn)):

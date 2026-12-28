@@ -27,7 +27,7 @@ Crie o worker com `Agent(name=<nome do núcleo>, subagent_type=general-purpose, 
 
 ## Request
 
-O Pedido leva os insumos do papel. Os literais deste host, "Não envie mensagem a outros workers." e "Não adicione trailer de co-autoria aos commits.", estão em `pedidos/hosts/claude-code.md`: o `request.py assemble` os acrescenta. Cada worker enxerga os nomes dos outros e pode mandar mensagem a eles, inclusive aos já parados; a proibição é convenção, sem bloqueio técnico.
+O Pedido leva os insumos do papel. Os literais deste host, "Não envie mensagem a outros workers." e "Não adicione trailer de co-autoria aos commits.", estão em `requests/hosts/claude-code.md`: o `request.py assemble` os acrescenta. Cada worker enxerga os nomes dos outros e pode mandar mensagem a eles, inclusive aos já parados; a proibição é convenção, sem bloqueio técnico.
 
 Todo role: o Pedido fica só no arquivo gravado e conferido por `request.py assemble`; nunca copie o texto do Pedido no `prompt`. O `prompt` do `Agent` ou do `SendMessage` tem duas linhas: `role: <Papel>` e, na linha seguinte, "Leia o arquivo <caminho> e siga o Pedido escrito nele.", com `<Papel>` igual à linha `role:` do Pedido (`Planner`, `Probe`, `Developer`, `QA`, `Critic`, `Reviewer` ou `Pilot`) e `<caminho>` trocado pelo caminho da linha `send:` da conferência. A linha `role:` identifica o worker no transcript. O Developer recebe a cópia em `<insumos>` e nunca um caminho dentro de `<run_dir>`; os outros papéis leem o arquivo em `<run_dir>/requests/`. Os dois caminhos ficam sob `--add-dir` da pré-configuração.
 
@@ -51,7 +51,7 @@ Use `AskUserQuestion` na sessão do orquestrador, nunca nos workers: uma pergunt
 
 O atesto de sonda ("nenhum prompt de permissão apareceu") usa o gate `probe` do catálogo.
 
-Com `autodrive: yes` no `run.md`, o Orchestrator responde o gate `probe` pela regra mecânica de `modos/autodrive.md`, sem Pilot: código 0 e `probe.md` válido atestam "nenhum prompt apareceu" (um prompt deixaria o worker esperando e o run pararia à vista); sem isso, o run vai ao gate `final` como falha.
+Com `autodrive: yes` no `run.md`, o Orchestrator responde o gate `probe` pela regra mecânica de `modes/autodrive.md`, sem Pilot: código 0 e `probe.md` válido atestam "nenhum prompt apareceu" (um prompt deixaria o worker esperando e o run pararia à vista); sem isso, o run vai ao gate `final` como falha.
 
 ## Qualificação
 

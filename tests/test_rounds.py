@@ -1005,7 +1005,7 @@ class SubmitTest(Base):
 
     def gate(self, code: str = "0", note: str | None = "gate r01", log: str | None = "ok\n",
              commit: str | None = "HEAD", command: str | None = GATE):
-        """O gate do Orchestrator (`modos/revisao.md`): a nota de `## Notes` e a evidência da rodada, que começa
+        """O gate do Orchestrator (`modes/review.md`): a nota de `## Notes` e a evidência da rodada, que começa
         por `commit: <SHA>` e `$ <comando>`; `log=""` grava o arquivo vazio e `log=None` não o grava."""
         file = self.run_dir / "evidence" / "r01-gate-orchestrator.txt"
         file.unlink(missing_ok=True)

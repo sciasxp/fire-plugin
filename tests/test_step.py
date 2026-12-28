@@ -803,7 +803,7 @@ class GateStepTest(StepBase):
         self.assertEqual(list(self.evidence.parent.glob("*.tmp")), [])
 
     def test_every_platform_with_placeholder_defines_its_value(self):
-        for file in sorted((FIRE / "plataformas").glob("*.md")):
+        for file in sorted((FIRE / "platforms").glob("*.md")):
             if file.name == "README.md":
                 continue
             mark = project.load(file).get("placeholder", "-")

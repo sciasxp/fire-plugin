@@ -10,7 +10,7 @@ screen (sheet, dialog); every row has class `fixed`, `relative` or `free`; `fixe
 value; `relative` has a relation from the closed list; `free` has value `-`; a `no source` value has an `open gap`;
 `minimum target` is `fixed` with a number; `typography` counts as `font`. The `- variants:` line in `## Context` exists,
 uses only listed dimensions and covers every mode in the table. With `--platform`, each declared dimension is
-reproducible by the platform (`- reproducible variants:` line of `## Visual validation` in `plataformas/<id>.md`) or has
+reproducible by the platform (`- reproducible variants:` line of `## Visual validation` in `platforms/<id>.md`) or has
 the line `- open gap: variant not reproducible: <dimension> ...`. Prints the rows QA judges from the capture (property
 outside the measured list) as `from the capture: ...`, without failing.
 
@@ -55,7 +55,7 @@ import sys
 import unicodedata
 from pathlib import Path
 
-PLATFORMS = Path(__file__).resolve().parents[1] / "plataformas"
+PLATFORMS = Path(__file__).resolve().parents[1] / "platforms"
 FORMAT = "fire-measurements/1"
 CLASSES = ("fixed", "relative", "free")
 DIMENSIONS = ("mode", "system", "screen", "font", "language", "theme")

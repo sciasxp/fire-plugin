@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loads, validates, approves and freezes the Fire project profile (format in `references/perfil.md`).
+"""Loads, validates, approves and freezes the Fire project profile (format in `references/profile.md`).
 
 Usage:
   python3 project.py validate <file>
@@ -10,7 +10,7 @@ Usage:
 
 `validate` exits with 0 and no text if the profile is valid; with 1 and one error per line on stderr if it is
 invalid, unreadable or has duplicate fields with different values. It also requires `platform` to name a valid
-`plataformas/<id>.md` and checks placeholders, `xcodeproj` and the gates against what that platform declares
+`platforms/<id>.md` and checks placeholders, `xcodeproj` and the gates against what that platform declares
 (`placeholder`, `profile_fields`).
 
 `select` prints the profile path and exits with 0: it uses `.fire/project.md` in the main checkout of the repository of
@@ -64,7 +64,7 @@ DEFAULT_STACK = ("3. The language's standard library, in the version the project
 COMMAND_FIELDS = ("test", "gate", "setup", "teardown", "command_wrapper",
                      "knowledge_command")
 IN_REPOSITORY = Path(".fire") / "project.md"
-PLATFORMS = Path(__file__).resolve().parent.parent / "plataformas"
+PLATFORMS = Path(__file__).resolve().parent.parent / "platforms"
 PLATFORM_FIELDS = ("platform", "id", "tools", "probe", "placeholder", "profile_fields")
 # profile fields the platform may require to be filled; in the other profiles they are `-`
 PLATFORM_PROFILE_FIELDS = ("xcodeproj",)
@@ -240,7 +240,7 @@ def _valid_key(value: str) -> bool:
 
 
 def validate_platform(data: dict[str, str], file_name: str) -> list[str]:
-    """Platform errors (`plataformas/<id>.md`, already through `load`); an empty list when valid."""
+    """Platform errors (`platforms/<id>.md`, already through `load`); an empty list when valid."""
     errors: list[str] = []
     known = (*PLATFORM_FIELDS, *PLATFORM_SECTIONS, OPTIONAL_PLATFORM_SECTION, VALIDATION_PLATFORM_SECTION,
                   NEW_TESTS_PLATFORM_SECTION)
@@ -276,7 +276,7 @@ def platform_file(name: str, platforms: Path = PLATFORMS) -> Path:
 def _platform(name: str, platforms: Path) -> tuple[dict[str, str] | None, str | None]:
     """`(data, None)` if `name` is a usable platform in `platforms`; otherwise `(None, reason)`."""
     if not SLUG.fullmatch(name):
-        return None, "must be [a-z0-9-]+, the name of a plataformas/<id>.md"
+        return None, "must be [a-z0-9-]+, the name of a platforms/<id>.md"
     file = platform_file(name, platforms)
     if not file.exists():
         return None, f"{file} does not exist"

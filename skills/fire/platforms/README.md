@@ -1,6 +1,6 @@
 # Plataformas do Fire
 
-Uma plataforma é o arquivo `plataformas/<id>.md` que diz ao Fire como construir e testar numa pilha e quais recursos cada execução reserva e devolve no teardown. O perfil do projeto aponta para ela no campo `platform`.
+Uma plataforma é o arquivo `platforms/<id>.md` que diz ao Fire como construir e testar numa pilha e quais recursos cada execução reserva e devolve no teardown. O perfil do projeto aponta para ela no campo `platform`.
 
 ## Formato
 
@@ -28,4 +28,4 @@ Cada seção diz ao orquestrador:
 
 Quem usa o Fire pode ter outras em `~/.config/fire/platforms/<id>.md`; com o mesmo id, vale a da skill.
 
-Plataforma nova também ganha modelo em `tests/harness/plataformas.py`.
+Plataforma nova também ganha modelo em `tests/harness/platforms.py`.
