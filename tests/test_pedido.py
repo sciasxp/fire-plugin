@@ -473,7 +473,7 @@ def ligar_ontologia(run_dir: Path) -> None:
 
 
 class MontarTest(unittest.TestCase):
-    """`request.py montar`: o pedido inteiro sai do modelo e dos arquivos da execução."""
+    """`request.py assemble`: o pedido inteiro sai do modelo e dos arquivos da execução."""
     gravar_run = PedidoTest.gravar_run
 
     def setUp(self):
@@ -500,9 +500,9 @@ class MontarTest(unittest.TestCase):
             f"## Decisões e lacunas\n- gatilho de design: nenhum\n")
 
     def montar(self, papel="Programador", *opcoes, nota=None, shell="/bin/zsh"):
-        args = [sys.executable, str(SCRIPT), "montar", str(self.run_dir), papel, *opcoes]
+        args = [sys.executable, str(SCRIPT), "assemble", str(self.run_dir), papel, *opcoes]
         if nota is not None:
-            args += ["--nota", "-"]
+            args += ["--note", "-"]
         return subprocess.run(args, capture_output=True, text=True, input=nota, env={**os.environ, "SHELL": shell})
 
     def test_aviso_do_zsh_so_no_zsh(self):
@@ -607,7 +607,7 @@ class MontarTest(unittest.TestCase):
 
     def test_montar_correcao_rapida_leva_o_log_sem_citar_o_run_dir(self):
         self.preparar_correcao()
-        feito = self.montar("Programador", "--variante", "gate")
+        feito = self.montar("Programador", "--variant", "gate")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         self.assertIn(f"envie: {self.insumos / 'pedido-programador-r01-gate-1.md'}", feito.stdout)
         texto = self.pedido("programador-r01-gate-1.md")
@@ -626,14 +626,14 @@ class MontarTest(unittest.TestCase):
     def test_montar_correcao_rapida_tem_duas_tentativas_por_rodada(self):
         self.preparar_correcao()
         self.insumos.mkdir(parents=True, exist_ok=True)
-        self.assertEqual(self.montar("Programador", "--variante", "gate").returncode, 0)
-        self.assertEqual(self.montar("Programador", "--variante", "gate").returncode, 0)  # retomada: a mesma tentativa
+        self.assertEqual(self.montar("Programador", "--variant", "gate").returncode, 0)
+        self.assertEqual(self.montar("Programador", "--variant", "gate").returncode, 0)  # retomada: a mesma tentativa
         self.assertFalse((self.run_dir / "pedidos" / "programador-r01-gate-2.md").exists())
         (self.insumos / "gate-r01-correcao-1.md").write_text("- commit: x\n")
-        self.assertEqual(self.montar("Programador", "--variante", "gate").returncode, 0)
+        self.assertEqual(self.montar("Programador", "--variant", "gate").returncode, 0)
         self.assertIn("gate-r01-correcao-2.md", self.pedido("programador-r01-gate-2.md"))
         (self.insumos / "gate-r01-correcao-2.md").write_text("- commit: x\n")
-        feito = self.montar("Programador", "--variante", "gate")
+        feito = self.montar("Programador", "--variant", "gate")
         self.assertEqual(feito.returncode, 1)
         self.assertIn("duas correções rápidas já feitas em r01", feito.stdout)
 
@@ -641,7 +641,7 @@ class MontarTest(unittest.TestCase):
         for codigo in ("0", None):
             with self.subTest(codigo=codigo):
                 self.preparar_correcao(codigo)
-                feito = self.montar("Programador", "--variante", "gate")
+                feito = self.montar("Programador", "--variant", "gate")
                 self.assertEqual(feito.returncode, 1)
                 self.assertIn("gate r01 sem falha registrada", feito.stdout)
 
@@ -685,7 +685,7 @@ class MontarTest(unittest.TestCase):
 
     def test_montar_reask_sem_veredito_fora_do_criterio(self):
         self.preparar_qa()
-        feito = self.montar("QA", "--variante", "reask", nota="defeito: a tabela não cita o arquivo de evidência\n")
+        feito = self.montar("QA", "--variant", "reask", nota="defeito: a tabela não cita o arquivo de evidência\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("qa-r01-reask.md")
         self.assertIn(f"saída: {self.run_dir / 'round-01-qa-reask.md'}", texto)
@@ -695,7 +695,7 @@ class MontarTest(unittest.TestCase):
         self.assertNotIn("# QA rodada", texto)
 
     def test_montar_retry_programador_reduzido(self):
-        feito = self.montar("Programador", "--variante", "retry", nota="commit ausente no relatório\n")
+        feito = self.montar("Programador", "--variant", "retry", nota="commit ausente no relatório\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("programador-r01-retry.md")
         self.assertIn(request.TRABALHE_SO, texto)
@@ -704,11 +704,11 @@ class MontarTest(unittest.TestCase):
         self.assertNotIn("# Build rodada", texto)
 
     def test_retry_com_a_linha_do_rodada_build_na_nota(self):
-        feito = self.montar("Programador", "--variante", "retry", nota="relatório ausente: round-01-build.md\n")
+        feito = self.montar("Programador", "--variant", "retry", nota="relatório ausente: round-01-build.md\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
 
     def test_montar_seguimento_sem_nota_sai_1(self):
-        feito = self.montar("Programador", "--variante", "retry")
+        feito = self.montar("Programador", "--variant", "retry")
         self.assertEqual(feito.returncode, 1)
         self.assertIn("nota obrigatória no seguimento", feito.stdout)
 
@@ -821,7 +821,7 @@ class MontarTest(unittest.TestCase):
 
     def test_montar_retry_planejador_reduzido(self):
         self.preparar_planejador(contrato="contract-r2.md")
-        feito = self.montar("Planejador", "--variante", "retry", nota="falta a linha - gatilho de design:\n")
+        feito = self.montar("Planejador", "--variant", "retry", nota="falta a linha - gatilho de design:\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("planejador-r2-retry.md")
         self.assertIn(f"saída: {self.run_dir / 'contract-r2.md'}", texto)
@@ -832,7 +832,7 @@ class MontarTest(unittest.TestCase):
         self.preparar_qa()
         for papel, variante in (("QA", "retry"), ("Programador", "reask"), ("Sonda", "retry")):
             with self.subTest(papel=papel, variante=variante):
-                feito = self.montar(papel, "--variante", variante, nota="x\n")
+                feito = self.montar(papel, "--variant", variante, nota="x\n")
                 self.assertEqual(feito.returncode, 2)
                 self.assertIn(f"variante {variante} não vale para {papel}", feito.stderr)
 
@@ -871,7 +871,7 @@ T0, T1, T2, T3 = ("2026-11-13T19:10:00Z", "2026-11-13T19:20:00Z", "2026-11-13T19
 
 
 class MontarLeitoresTest(unittest.TestCase):
-    """`request.py montar` para Crítico, Revisor e Piloto (R3 do PROJ-202): o Orquestrador deixa de montá-los à mão."""
+    """`request.py assemble` para Crítico, Revisor e Piloto (R3 do PROJ-202): o Orquestrador deixa de montá-los à mão."""
     gravar_run = PedidoTest.gravar_run
     gravar_execucao = MontarTest.gravar_execucao
     montar = MontarTest.montar
@@ -1017,7 +1017,7 @@ class MontarLeitoresTest(unittest.TestCase):
     def test_montar_piloto_retry_ao_mesmo_worker_usa_o_proximo_arquivo(self):
         self.preparar_piloto()
         self.gravar_contrato()
-        feito = self.montar("Piloto", "--gate", "contrato", "--variante", "retry", nota="## Lacunas cobre 1 de 3\n")
+        feito = self.montar("Piloto", "--gate", "contrato", "--variant", "retry", nota="## Lacunas cobre 1 de 3\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("piloto-03.md")
         self.assertIn(f"saída: {self.run_dir / 'piloto-03.md'}", texto)
@@ -1041,7 +1041,7 @@ class MontarLeitoresTest(unittest.TestCase):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
         self.assertNotIn("{{", texto)
-        feito = self.montar("Crítico", "--variante", "retry", nota="falta ## Compreensão\n")
+        feito = self.montar("Crítico", "--variant", "retry", nota="falta ## Compreensão\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         retry = self.pedido("critico-r2-retry.md")
         self.assertIn(f"saída: {self.run_dir / 'contract-r2-critica-retry.md'}", retry)

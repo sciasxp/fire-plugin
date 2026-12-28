@@ -2,12 +2,12 @@
 """Monta os insumos do Programador fora do run_dir: o contrato sem Expectations e uma cópia do ticket.
 
 Uso: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>
-     python3 inputs.py --checar <run_dir>/contract-rN.md
+     python3 inputs.py --check <run_dir>/contract-rN.md
 
 Grava <insumos>/implementacao.md e <insumos>/ticket.md e imprime o caminho de implementacao.md.
 Copia também <run_dir>/design/, quando existe, para <insumos>/design/: os caminhos relativos de
 `## Anexos` do ticket valem nas duas cópias.
-Com --checar, só confere o contrato, sem gravar nada: o passo 4 da etapa 2 o roda antes do gate.
+Com --check, só confere o contrato, sem gravar nada: o passo 4 da etapa 2 o roda antes do gate.
 Sai com 1 se uma entrada não existe ou há referência ambígua a Expectations fora da seção privada."""
 from __future__ import annotations
 
@@ -50,7 +50,7 @@ def implementation_text(contract: str) -> str:
 
 
 def main(argv: list[str]) -> int:
-    checking = argv[:1] == ["--checar"]
+    checking = argv[:1] == ["--check"]
     if len(argv) != (2 if checking else 3):
         print(__doc__, file=sys.stderr)
         return 2

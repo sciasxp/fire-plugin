@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Coleta a tarefa de uma origem, cria a pasta da execução e grava `ticket.md`. Só lê a origem.
 
-Uso: python3 collect.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repositório>] [--tipo <tipo>]
+Uso: python3 collect.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repositório>] [--type <tipo>]
   texto           a tarefa vem pela entrada padrão; a primeira linha é o título
   arquivo <path>  Markdown ou texto; o título é o primeiro `# ` ou a primeira linha
   github <ref>    número ou URL da issue, pelo `gh`, no repositório de --cwd
   gitlab <ref>    número ou URL da issue, pelo `glab`, no repositório de --cwd
 
 O identificador é `GH-<n>`, `GL-<n>`, a chave no começo do título (`PROJ-12 ...`) ou, sem chave, o slug do título.
-`tipo` é `Bug` quando uma etiqueta da issue tem a palavra bug, ou o de --tipo; senão `-`.
+`tipo` é `Bug` quando uma etiqueta da issue tem a palavra bug, ou o de --type; senão `-`.
 
 Cria `<fire-out>/<ticket>/<RUN_ID>/` com `evidence/` e `ticket.md` e imprime `ticket:`, `chave:` (`sim` ou `não`),
 `slug:`, `título:`, `tipo:` e `run_dir:`. O Jira não passa por aqui: quem o lê é a integração da sessão.
@@ -113,9 +113,9 @@ def montar(tarefa: dict, ticket: str, titulo: str, tipo: str) -> str:
 
 
 def coletar(origem: str, ref: str | None, cwd: Path) -> dict:
-    if origem == "texto":
+    if origem == "text":
         return do_texto(sys.stdin.read(), "texto")
-    if origem == "arquivo":
+    if origem == "file":
         caminho = Path(ref).expanduser().resolve()
         try:
             return do_texto(caminho.read_text(encoding="utf-8"), f"arquivo {caminho}")
@@ -129,15 +129,15 @@ def coletar(origem: str, ref: str | None, cwd: Path) -> dict:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Coleta a tarefa e cria a pasta da execução.")
-    parser.add_argument("origem", choices=("texto", "arquivo", "github", "gitlab"))
+    parser.add_argument("origem", choices=("text", "file", "github", "gitlab"))
     parser.add_argument("ref", nargs="?")
     parser.add_argument("--fire-out", type=Path, required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--cwd", type=Path, default=Path.cwd())
-    parser.add_argument("--tipo")
+    parser.add_argument("--type")
     try:
         args = parser.parse_args(argv)
-        if (args.origem == "texto") != (args.ref is None):
+        if (args.origem == "text") != (args.ref is None):
             parser.error("ref é obrigatória em arquivo, github e gitlab, e não existe em texto")
         if not RUN_ID.fullmatch(args.run_id):
             parser.error("--run-id deve ser YYYYMMDDTHHMMSSZ")
@@ -150,7 +150,7 @@ def main(argv: list[str]) -> int:
             raise Falha("tarefa sem título")
         nome = slug(titulo)
         ticket = tarefa["chave"] or nome
-        tipo = " ".join((args.tipo or "").split()) or ("Bug" if any(BUG.search(e) for e in tarefa["etiquetas"]) else "-")
+        tipo = " ".join((args.type or "").split()) or ("Bug" if any(BUG.search(e) for e in tarefa["etiquetas"]) else "-")
         run_dir = args.fire_out.expanduser().resolve() / ticket / args.run_id
         texto = montar(tarefa, ticket, titulo, tipo)
         run_dir.parent.mkdir(parents=True, exist_ok=True)

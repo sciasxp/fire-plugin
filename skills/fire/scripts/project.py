@@ -2,28 +2,28 @@
 """Carrega, valida, aprova e congela o perfil de projeto do Fire (formato em `references/perfil.md`).
 
 Uso:
-  python3 project.py validar <arquivo>
-  python3 project.py selecionar --cwd <dir> [--nome <projeto>] [--perfis <dir>]
-  python3 project.py aprovar <arquivo> --hash <hash>
-  python3 project.py congelar <arquivo> <run_dir>
-  python3 project.py execucao <run_dir>
+  python3 project.py validate <arquivo>
+  python3 project.py select --cwd <dir> [--name <projeto>] [--profiles <dir>]
+  python3 project.py approve <arquivo> --hash <hash>
+  python3 project.py freeze <arquivo> <run_dir>
+  python3 project.py run <run_dir>
 
 `validar` sai com 0 e sem texto se o perfil é válido; com 1 e um erro por linha em stderr se é
 inválido, ilegível ou tem campos duplicados com valores diferentes. `validar` também exige que
 `plataforma` nomeie um `plataformas/<id>.md` válido e confere placeholders, `xcodeproj` e os gates
 contra o que essa plataforma declara (`placeholder`, `campos_do_perfil`).
 
-`selecionar` imprime o caminho do perfil e sai com 0: vale `.fire/project.md` no checkout principal do repositório de
-`--cwd` e, sem ele, o perfil de `--perfis` cujo `repositório` é esse. Sem perfil único e válido, sai com 2 e imprime
+`select` imprime o caminho do perfil e sai com 0: vale `.fire/project.md` no checkout principal do repositório de
+`--cwd` e, sem ele, o perfil de `--profiles` cujo `repositório` é esse. Sem perfil único e válido, sai com 2 e imprime
 em stdout `motivo: <texto>` e `candidatos: <a;b>`.
-`--perfis` assume `$FIRE_PROJETOS` quando definido e não vazio, senão `<config>/projects`. `<config>` é `$FIRE_CONFIG`
+`--profiles` assume `$FIRE_PROJECTS` quando definido e não vazio, senão `<config>/projects`. `<config>` é `$FIRE_CONFIG`
 ou `~/.config/fire`.
 
 `aprovar` registra em `<config>/approved.json` que o humano aprovou os comandos de um `.fire/project.md`, que vêm do
-repositório e podem ser de terceiros. `--hash` é o que o `step.py abrir` mostrou ao lado dos comandos: com o arquivo
+repositório e podem ser de terceiros. `--hash` é o que o `step.py open` mostrou ao lado dos comandos: com o arquivo
 mudado desde então, sai com 2 e não aprova.
 
-`congelar` grava `<run_dir>/projeto.md`, o perfil com todos os campos (os omitidos com o valor padrão). Sai com 2, sem
+`freeze` grava `<run_dir>/projeto.md`, o perfil com todos os campos (os omitidos com o valor padrão). Sai com 2, sem
 gravar, se o perfil é inválido, se os comandos dele não foram aprovados ou se a cópia já existe.
 
 `execucao` resolve o projeto de uma execução existente: imprime `projeto: <nome>` e `perfil: <caminho>` e sai com 0
@@ -595,7 +595,7 @@ def _cli_aprovar(arquivo: Path, visto: str) -> int:
         print(f"motivo: {arquivo} inválido: {'; '.join(erros)}")
         return 2
     if visto != impressao(dados):
-        print(f"motivo: os comandos de {arquivo} mudaram depois de mostrados; rode step.py abrir de novo")
+        print(f"motivo: os comandos de {arquivo} mudaram depois de mostrados; rode step.py open de novo")
         return 2
     aprovar(dados)
     print(f"aprovado: {visto}")
@@ -623,8 +623,8 @@ def _cli_selecionar(perfis: Path, cwd: Path, nome: str | None) -> int:
 
 
 def _pasta_de_perfis() -> Path:
-    """`$FIRE_PROJETOS` quando definido e não vazio (uso do harness); senão `<config>/projects`."""
-    return Path(os.environ.get("FIRE_PROJETOS") or pasta_de_config() / "projects")
+    """`$FIRE_PROJECTS` quando definido e não vazio (uso do harness); senão `<config>/projects`."""
+    return Path(os.environ.get("FIRE_PROJECTS") or pasta_de_config() / "projects")
 
 
 class _Parser(argparse.ArgumentParser):
@@ -637,31 +637,31 @@ class _Parser(argparse.ArgumentParser):
 def main(argv: list[str]) -> int:
     parser = _Parser(description="Perfil de projeto do Fire.")
     comandos = parser.add_subparsers(dest="comando", required=True)
-    validar_parser = comandos.add_parser("validar", help="valida um perfil; saída 0 sem texto se válido")
+    validar_parser = comandos.add_parser("validate", help="valida um perfil; saída 0 sem texto se válido")
     validar_parser.add_argument("arquivo", type=Path)
     selecionar_parser = comandos.add_parser(
-        "selecionar", help="imprime o perfil do repositório de --cwd ou do --nome; saída 2 se indefinido")
+        "select", help="imprime o perfil do repositório de --cwd ou do --name; saída 2 se indefinido")
     selecionar_parser.add_argument("--cwd", type=Path, required=True)
-    selecionar_parser.add_argument("--nome")
-    selecionar_parser.add_argument("--perfis", type=Path, default=_pasta_de_perfis())
+    selecionar_parser.add_argument("--name")
+    selecionar_parser.add_argument("--profiles", type=Path, default=_pasta_de_perfis())
     execucao_parser = comandos.add_parser(
-        "execucao", help="imprime o projeto e o perfil de uma execução; saída 2 se indefinido")
+        "run", help="imprime o projeto e o perfil de uma execução; saída 2 se indefinido")
     execucao_parser.add_argument("run_dir", type=Path)
-    aprovar_parser = comandos.add_parser("aprovar", help="registra a aprovação humana dos comandos de .fire/project.md")
+    aprovar_parser = comandos.add_parser("approve", help="registra a aprovação humana dos comandos de .fire/project.md")
     aprovar_parser.add_argument("arquivo", type=Path)
     aprovar_parser.add_argument("--hash", required=True)
-    congelar_parser = comandos.add_parser("congelar", help="grava <run_dir>/projeto.md com todos os campos")
+    congelar_parser = comandos.add_parser("freeze", help="grava <run_dir>/projeto.md com todos os campos")
     congelar_parser.add_argument("arquivo", type=Path)
     congelar_parser.add_argument("run_dir", type=Path)
     args = parser.parse_args(argv)
-    if args.comando == "execucao":
+    if args.comando == "run":
         return _cli_execucao(args.run_dir)
-    if args.comando == "aprovar":
+    if args.comando == "approve":
         return _cli_aprovar(args.arquivo, args.hash)
-    if args.comando == "congelar":
+    if args.comando == "freeze":
         return _cli_congelar(args.arquivo, args.run_dir)
-    if args.comando == "selecionar":
-        return _cli_selecionar(args.perfis, args.cwd, args.nome)
+    if args.comando == "select":
+        return _cli_selecionar(args.profiles, args.cwd, args.name)
     return _cli_validar(args.arquivo)
 
 

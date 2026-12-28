@@ -200,7 +200,7 @@ class FinalTest(unittest.TestCase):
         self.assertIn("resultado: falha (teto com bloqueante)", final.montar(self.run_dir))
         self.assertIn("recomendada: nenhuma", final.montar(self.run_dir))
         resposta = subprocess.run(
-            [sys.executable, str(SCRIPT), str(self.run_dir), "--recomendada-na-falha", "Rever o contrato"],
+            [sys.executable, str(SCRIPT), str(self.run_dir), "--recommended-on-failure", "Rever o contrato"],
             check=True, capture_output=True, text=True,
         )
         self.assertIn("recomendada: Rever o contrato", resposta.stdout)
@@ -306,12 +306,12 @@ class FinalTest(unittest.TestCase):
         self.assertNotIn("só quando houver", saida)
 
     def test_premissas_imprime_so_as_linhas_e_nenhuma_sem_elas(self):
-        resultado = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premissas"],
+        resultado = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premises"],
                                    capture_output=True, text=True)
         self.assertEqual((resultado.returncode, resultado.stdout), (0, "nenhuma\n"))
         (self.run_dir / "round-02-qa-reask.md").write_text("# QA\n## Observações\n- premissa desmentida: X — Y\n")
         (self.run_dir / "round-02-qa.md").write_text("# QA\n## Observações\n- premissa desmentida: velha — Z\n")
-        resultado = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premissas"],
+        resultado = subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), "--premises"],
                                    capture_output=True, text=True)
         self.assertEqual(resultado.stdout, "round-02-qa-reask.md: premissa desmentida: X — Y\n")
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Resumo do gate `final` do auto drive, montado dos artefatos da execução.
 
-Uso: python3 final.py <run_dir> [--recomendada-na-falha OPÇÃO]
-     python3 final.py <run_dir> --premissas
+Uso: python3 final.py <run_dir> [--recommended-on-failure OPÇÃO]
+     python3 final.py <run_dir> --premises
 
 Imprime o bloco que antecede a pergunta do gate `final` (`modos/autodrive.md`): revisões de
 contrato, rodadas, achados por revisão com a ação do Piloto, `menor` pendentes e adiados,
 observações do QA, premissas desmentidas, último commit validado, branch, worktree e
 recomendação. O diário informa o resultado e o motivo. Em falha, a recomendação depende do motivo.
-Com --premissas, imprime só as linhas `premissa desmentida:` dos relatórios vigentes de build
+Com --premises, imprime só as linhas `premissa desmentida:` dos relatórios vigentes de build
 (`## Limitações`) e de QA (`## Observações`), uma por linha com o arquivo, ou `nenhuma`.
 
 Sai com 0 e o bloco no stdout; com 2, uso errado ou `run.md` ilegível, com o motivo no stderr."""
@@ -258,14 +258,14 @@ def montar(run_dir: Path, recomendada_na_falha: str | None = None) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run_dir", type=Path)
-    parser.add_argument("--recomendada-na-falha", choices=OPCOES_FALHA)
-    parser.add_argument("--premissas", action="store_true")
+    parser.add_argument("--recommended-on-failure", choices=OPCOES_FALHA)
+    parser.add_argument("--premises", action="store_true")
     args = parser.parse_args(argv)
     try:
-        if args.premissas:
+        if args.premises:
             print("\n".join(premissas(args.run_dir)) or "nenhuma")
         else:
-            print(montar(args.run_dir, args.recomendada_na_falha))
+            print(montar(args.run_dir, args.recommended_on_failure))
     except (OSError, UnicodeDecodeError) as erro:
         arquivo = Path(erro.filename).name if getattr(erro, "filename", None) else "artefato"
         print(f"{arquivo} ilegível: {erro}", file=sys.stderr)

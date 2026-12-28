@@ -4,7 +4,7 @@ Retoma um ticket já entregue que o QA humano reprovou. É uma execução Fire n
 
 ## Origem
 
-1. A correção não roda a seleção do projeto: o projeto é o da origem. O projeto de cada execução do ticket em `$FIRE_OUT/<TICKET>/`, de qualquer projeto, é a linha `projeto:` de `python3 <skill>/scripts/project.py execucao <run_dir>`; execução com saída diferente de 0 não é elegível e é citada ao humano com a linha `motivo:`.
+1. A correção não roda a seleção do projeto: o projeto é o da origem. O projeto de cada execução do ticket em `$FIRE_OUT/<TICKET>/`, de qualquer projeto, é a linha `projeto:` de `python3 <skill>/scripts/project.py run <run_dir>`; execução com saída diferente de 0 não é elegível e é citada ao humano com a linha `motivo:`.
 2. São elegíveis as execuções do ticket com `protocolo: fire-multiharness/1`, `fase: concluida`, sem `modo: qualificacao`, com `teardown: feito` em `ambiente.md` e cuja branch no `origin` contém o `último commit validado`: compare `git ls-remote origin refs/heads/<branch>` com esse SHA e, se diferentes, faça `fetch` da branch e confirme com `git merge-base --is-ancestor`. Origem com a nota `publicação:` (envio por pilha) também é elegível pela prova por patch-id do passo 2 de `modos/teardown.md`.
 3. Com o RUN_ID no pedido, use essa execução se for elegível; se não for, recuse dizendo qual condição falhou. Sem RUN_ID: uma origem elegível é usada; mais de uma origem elegível exige o RUN_ID (apresente o gate `runid` com projeto, branch e data); nenhuma recusa. Origem com `teardown: pendente` indica `Fire ajuste <RUN_ID>`, que corrige na mesma worktree; o teardown fica para depois do envio.
 4. Confirme que não há nenhuma execução viva do ticket no projeto da origem. Havendo, liste-a com a fase e pare: termine ou encerre essa execução antes.
@@ -12,7 +12,7 @@ Retoma um ticket já entregue que o QA humano reprovou. É uma execução Fire n
 
 ## Etapas
 
-1. **Coletar.** Não rode a seleção do projeto da skill. Antes de gravar `run.md`, copie para `<run_dir>/projeto.md` o arquivo da linha `perfil:` de `project.py execucao` da origem (rode `python3 <skill>/scripts/project.py execucao <run_dir da origem>`; saída diferente de 0 recusa sem criar a execução, informando o `motivo:`); a nota `projeto:` cita esse caminho. Siga a etapa 1 da skill. A correção não roda o `step.py abrir`: obtenha a identidade com `python3 <skill>/scripts/step.py identidade`; se não estiver disponível, pause antes de criar arquivos. Acrescente ao `run.md`:
+1. **Coletar.** Não rode a seleção do projeto da skill. Antes de gravar `run.md`, copie para `<run_dir>/projeto.md` o arquivo da linha `perfil:` de `project.py run` da origem (rode `python3 <skill>/scripts/project.py run <run_dir da origem>`; saída diferente de 0 recusa sem criar a execução, informando o `motivo:`); a nota `projeto:` cita esse caminho. Siga a etapa 1 da skill. A correção não roda o `step.py open`: obtenha a identidade com `python3 <skill>/scripts/step.py identity`; se não estiver disponível, pause antes de criar arquivos. Acrescente ao `run.md`:
    ```markdown
    - modo: correcao
    - origem: <RUN_ID de origem>
@@ -32,7 +32,7 @@ Retoma um ticket já entregue que o QA humano reprovou. É uma execução Fire n
    - Branch local presente: `git -C "<repo>" worktree add "<worktree>" "<branch>"`, sem `-b`. Branch local ausente, sem a nota `publicação:`: `git -C "<repo>" worktree add -b "<branch>" "<worktree>" "origin/<branch>"`.
    - Depois do `worktree add`, grave branch e worktree em `run.md` e no manifesto e rode `python3 <skill>/scripts/step.py worktree <run_dir>`: com a worktree registrada, ele confere o manifesto, cria `<insumos>` e roda o `preparo_worktree`, sem criar outra worktree.
    - Recursos da plataforma, sonda e `ambiente.md` são novos e desta execução, como na skill.
-4. **Rodadas.** Etapas 4 e 5 da skill. O primeiro pedido ao Programador leva pela `--nota -` do `request.py montar` o sintoma do comentário de reprovação, com o que o QA humano fez e o que esperava, e a instrução: "Escreva primeiro o teste que falha reproduzindo o sintoma; depois corrija." O QA valida o contrato inteiro, não só a expectativa nova.
+4. **Rodadas.** Etapas 4 e 5 da skill. O primeiro pedido ao Programador leva pela `--note -` do `request.py assemble` o sintoma do comentário de reprovação, com o que o QA humano fez e o que esperava, e a instrução: "Escreva primeiro o teste que falha reproduzindo o sintoma; depois corrija." O QA valida o contrato inteiro, não só a expectativa nova.
 5. **Concluir.** Etapa 6 da skill. Não faça push, MR, comentário na issue ou no ticket, transição nem exclusão de branch. O handoff é o da etapa 6 da skill, pelo `handoff` do perfil: a publicação leva os commits novos à mesma branch e reaproveita o MR aberto. O envio exige `Fire revise <RUN_ID>` antes, como na etapa 6; ofereça `Fire teardown <RUN_ID>` depois dele.
 
 ## Limites

@@ -1,4 +1,4 @@
-"""Wrapper por etapa do Fire (`scripts/step.py`): `abrir`, `worktree` e `build`."""
+"""Wrapper por etapa do Fire (`scripts/step.py`): `open`, `worktree` e `build`."""
 from __future__ import annotations
 import contextlib
 import io
@@ -45,11 +45,11 @@ class AbrirTest(unittest.TestCase):
         (self.perfis / "demo-uikit.md").write_text(texto)
 
     def abrir(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(ETAPA), "abrir", *args], env=env or self.env,
+        return subprocess.run([sys.executable, str(ETAPA), "open", *args], env=env or self.env,
                               capture_output=True, text=True)
 
     def test_abrir_imprime_identidade_perfil_e_raizes(self):
-        feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
+        feito = self.abrir("--cwd", str(self.repo), "--profiles", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
         maquina = f"macos:{UUID}" if sys.platform == "darwin" else f"linux:{step.MACHINE_ID.read_text().strip()}"
         self.assertEqual(feito.stdout.splitlines()[:3], [
@@ -61,7 +61,7 @@ class AbrirTest(unittest.TestCase):
     def test_abrir_imprime_a_ficha(self):
         subprocess.run(["git", "-C", str(self.repo), "remote", "add", "origin", "https://exemplo/r.git"], check=True)
         env = {**self.env, "FIRE_OUT": "~/saida", "FIRE_WORKTREE_ROOT": ""}
-        feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis), env=env)
+        feito = self.abrir("--cwd", str(self.repo), "--profiles", str(self.perfis), env=env)
         self.assertEqual(feito.returncode, 0, feito.stderr)
         home = Path(self.env["HOME"]).resolve()
         ficha, _, corpo = feito.stdout.partition("--- perfil ---\n")
@@ -74,7 +74,7 @@ class AbrirTest(unittest.TestCase):
         self.assertEqual(project.carregar(self.tmp / "copia.md"), project.carregar_perfil(self.perfis / "demo-uikit.md"))
 
     def test_abrir_sem_origin(self):
-        feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
+        feito = self.abrir("--cwd", str(self.repo), "--profiles", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
         self.assertIn("origin: -", feito.stdout.splitlines())
 
@@ -100,7 +100,7 @@ class AbrirTest(unittest.TestCase):
         pendente = next(l for l in linhas if l.startswith("confiança: pendente "))
         self.assertEqual([l for l in linhas if l.startswith("comando: ")],
                          ["comando: teste_alvo: t <a>", "comando: gate_canônico: make tudo"])
-        subprocess.run([sys.executable, str(ETAPA.parent / "project.py"), "aprovar", str(arquivo), "--hash",
+        subprocess.run([sys.executable, str(ETAPA.parent / "project.py"), "approve", str(arquivo), "--hash",
                         pendente.split()[-1]], env=env, check=True, capture_output=True)
         self.assertIn("confiança: aprovada", self.abrir("--cwd", str(self.repo), env=env).stdout.splitlines())
 
@@ -118,12 +118,12 @@ class AbrirTest(unittest.TestCase):
                     step.identidade(sistema, caminho)
 
     def test_abrir_com_nome(self):
-        feito = self.abrir("--cwd", str(self.tmp), "--nome", "demo-uikit", "--perfis", str(self.perfis))
+        feito = self.abrir("--cwd", str(self.tmp), "--name", "demo-uikit", "--profiles", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
         self.assertEqual(feito.stdout.splitlines()[1], f"perfil: {self.perfis / 'demo-uikit.md'}")
 
     def test_perfil_indefinido_sai_2_com_candidatos(self):
-        feito = self.abrir("--cwd", str(self.outro), "--perfis", str(self.perfis))
+        feito = self.abrir("--cwd", str(self.outro), "--profiles", str(self.perfis))
         self.assertEqual(feito.returncode, 2)
         self.assertTrue(feito.stdout.startswith("motivo: nenhum perfil para o repositório"), feito.stdout)
         self.assertIn("candidatos: demo-uikit", feito.stdout)
@@ -147,13 +147,13 @@ class AbrirTest(unittest.TestCase):
             (quebrado / comando).write_text("#!/bin/sh\nexit 1\n")
             (quebrado / comando).chmod(0o755)
         env = {**self.env, "PATH": f"{quebrado}:{self.env['PATH']}"}
-        feito = self.abrir("--cwd", str(self.outro), "--perfis", str(self.perfis), env=env)
+        feito = self.abrir("--cwd", str(self.outro), "--profiles", str(self.perfis), env=env)
         self.assertEqual(feito.returncode, 2)
         self.assertTrue(feito.stdout.splitlines()[0].startswith("motivo: identidade indisponível"), feito.stdout)
         self.assertNotIn("candidatos:", feito.stdout)
 
     def test_uso_errado_sai_2_sem_motivo(self):
-        feito = self.abrir("--perfis", str(self.perfis))
+        feito = self.abrir("--profiles", str(self.perfis))
         self.assertEqual(feito.returncode, 2)
         self.assertNotIn("motivo:", feito.stdout)  # o SKILL separa os casos de saída 2 pela linha motivo:
         self.assertIn("--cwd", feito.stderr)
@@ -561,11 +561,11 @@ class BuildEtapaTest(EtapaBase):
         head = self.entrega(commit="0" * 40)
         self.assertEqual(self.etapa("build")[0], 1)  # o rounds.py build recusa: sem nota
         self.relatorio(head, nome="round-01-build-retry.md")
-        codigo, linhas = self.etapa("build", "--relatorio", "round-01-build-retry.md")
+        codigo, linhas = self.etapa("build", "--report", "round-01-build-retry.md")
         self.assertEqual(codigo, 0, self.erro)
         self.assertEqual(linhas[0], "ok")
         with self.sem_rodada_main():
-            codigo, linhas = self.etapa("build", "--relatorio", "round-01-build-retry.md")
+            codigo, linhas = self.etapa("build", "--report", "round-01-build-retry.md")
             self.assertEqual(codigo, 0, self.erro)
             codigo, _ = self.etapa("build")  # lê o round-01-build.md recusado: commit diferente do HEAD
         self.assertEqual(codigo, 2)
@@ -573,8 +573,8 @@ class BuildEtapaTest(EtapaBase):
 
     def test_relatorio_e_repassado_ao_rodada_build_e_o_codigo_volta_sem_nota(self):
         for extra, esperado in (((), ["build", str(self.run_dir)]),
-                                (("--relatorio", "round-01-build-retry.md"),
-                                 ["build", str(self.run_dir), "--relatorio", "round-01-build-retry.md"])):
+                                (("--report", "round-01-build-retry.md"),
+                                 ["build", str(self.run_dir), "--report", "round-01-build-retry.md"])):
             with self.subTest(extra=extra), mock.patch.object(rounds, "main", return_value=2) as principal:
                 codigo, _ = self.etapa("build", *extra)
                 self.assertEqual(codigo, 2)
@@ -584,7 +584,7 @@ class BuildEtapaTest(EtapaBase):
     def test_relatorio_com_outro_nome_sai_2(self):
         self.aceitar()
         with self.sem_rodada_main():
-            codigo, _ = self.etapa("build", "--relatorio", "outro.md")
+            codigo, _ = self.etapa("build", "--report", "outro.md")
         self.assertEqual(codigo, 2)
         self.assertTrue(self.erro.startswith("motivo: "), self.erro)
         self.assertIn("round-01-build.md", self.erro)
@@ -656,7 +656,7 @@ class GateEtapaTest(EtapaBase):
         self.em_revisao(f"test -e {marca} || {{ touch {marca}; exit 4; }}")
         self.assertIn("gate r01: 4", self.etapa("gate")[1])
         self.assertIn("gate r01: 4 (já registrado)", self.etapa("gate")[1])
-        self.assertIn("gate r01: 0", self.etapa("gate", "--repetir")[1])
+        self.assertIn("gate r01: 0", self.etapa("gate", "--rerun")[1])
         self.assertEqual(re.findall(r"(?m)^- \S+ gate r01: (\d)$", self.run_md), ["4", "0"])
 
     def test_gate_sem_vaga_na_fila_sai_2_sem_nota_nem_evidencia(self):
@@ -677,7 +677,7 @@ class GateEtapaTest(EtapaBase):
         validado = self.em_revisao("grep -q 'a = 3' Sources/A.swift")
         self.assertIn("gate r01: 1", self.etapa("gate")[1])
         novo = self.corrigir()
-        codigo, linhas = self.etapa("gate", "--correcao")
+        codigo, linhas = self.etapa("gate", "--fix")
         self.assertEqual(codigo, 0, self.erro)
         self.assertEqual(linhas[0], "gate r01: 0")
         self.assertEqual(linhas[-1], f"correção rápida r01: {validado}..{novo}")
@@ -687,7 +687,7 @@ class GateEtapaTest(EtapaBase):
     def test_correcao_vermelha_nao_atualiza_o_commit_validado(self):
         validado = self.em_revisao("exit 4")
         self.corrigir()
-        codigo, linhas = self.etapa("gate", "--correcao")
+        codigo, linhas = self.etapa("gate", "--fix")
         self.assertEqual(codigo, 0, self.erro)
         self.assertIn("gate r01: 4", linhas)
         self.assertNotIn("correção rápida", self.run_md)
@@ -695,16 +695,16 @@ class GateEtapaTest(EtapaBase):
 
     def test_correcao_exige_commit_novo_descendente_do_validado(self):
         self.em_revisao()
-        self.recusado("correção sem commit novo", "--correcao")
+        self.recusado("correção sem commit novo", "--fix")
         self.git(self.wt, "commit", "-q", "--amend", "-m", "reescrito")
-        self.recusado("HEAD ", "--correcao")
+        self.recusado("HEAD ", "--fix")
 
     def test_correcao_retomada_completa_o_campo_sem_rodar_o_gate(self):
         self.em_revisao()
         novo = self.corrigir()
         with mock.patch.object(step, "gravar_campos", side_effect=OSError("queda")):
-            self.assertEqual(self.etapa("gate", "--correcao")[0], 2)
-        codigo, linhas = self.etapa("gate", "--correcao")
+            self.assertEqual(self.etapa("gate", "--fix")[0], 2)
+        codigo, linhas = self.etapa("gate", "--fix")
         self.assertEqual(codigo, 0, self.erro)
         self.assertIn("gate r01: 0 (já registrado)", linhas)
         self.assertEqual((self.notas("gate r01"), self.notas("correção rápida r01")), (1, 1))
@@ -723,16 +723,16 @@ class GateEtapaTest(EtapaBase):
         self.assertEqual(assemble.montar(self.run_dir, "Programador", "gate").name, "programador-r01-gate-1.md")
         novo = self.corrigir()
         (self.insumos / "gate-r01-correcao-1.md").write_text(f"- commit: {novo}\n- causa: lint\n")
-        self.assertEqual(self.etapa("gate", "--correcao")[0], 0, self.erro)
+        self.assertEqual(self.etapa("gate", "--fix")[0], 0, self.erro)
         revisor = assemble.montar(self.run_dir, "Revisor").read_text()
         self.assertIn(f"commit: {novo}\n", revisor)
         self.assertIn(f"`{validado}..{novo}`", revisor)
         causa = self.run_dir / "gate-r01-correcao-1.md"  # sobrevive ao teardown de `<insumos>`
         self.assertIn("causa: lint", causa.read_text())
         self.assertIn(f"`{causa}`", revisor)
-        self.assertEqual(self.rodar("envio")[0], 1)
+        self.assertEqual(self.rodar("submit")[0], 1)
         (self.run_dir / "review-01.md").write_text(f"# Revisão 01\n- commit: {novo}\n- veredito: APROVA\n")
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
         self.assertEqual((self.campo("rodada"), self.notas("build r01")), ("01", 1))
 
     def test_duas_correcoes_vermelhas_nao_chegam_ao_revisor_nem_ao_envio(self):
@@ -746,20 +746,20 @@ class GateEtapaTest(EtapaBase):
             self.assertEqual(assemble.montar(self.run_dir, "Programador", "gate").name, f"programador-r01-gate-{k}.md")
             commit = self.commitar({"Sources/A.swift": f"let a = {k + 2}\n"})
             (self.insumos / f"gate-r01-correcao-{k}.md").write_text(f"- commit: {commit}\n- causa: tentativa {k}\n")
-            self.assertEqual(self.etapa("gate", "--correcao")[1][0], "gate r01: 1", self.erro)
+            self.assertEqual(self.etapa("gate", "--fix")[1][0], "gate r01: 1", self.erro)
             self.assertIn(f"tentativa {k}", (self.run_dir / f"gate-r01-correcao-{k}.md").read_text())
         with self.assertRaisesRegex(assemble.Falta, "duas correções rápidas já feitas"):
             assemble.montar(self.run_dir, "Programador", "gate")
         with self.assertRaisesRegex(assemble.Falta, "sem código 0"):
             assemble.montar(self.run_dir, "Revisor")
-        self.assertEqual(self.rodar("envio")[0], 1)
+        self.assertEqual(self.rodar("submit")[0], 1)
         self.assertEqual((self.campo("último commit validado"), self.notas("correção rápida r01")), (validado, 0))
 
     def test_pass_sem_revisao_conclui_sem_liberar_o_envio(self):
         self.em_revisao()
         run = self.run_dir / "run.md"
         run.write_text(self.run_md.replace("- fase: revisao\n", "- fase: concluida\n"))
-        codigo, linhas = self.rodar("envio")
+        codigo, linhas = self.rodar("submit")
         self.assertEqual(codigo, 1)
         self.assertIn("nenhum review-NN.md: o envio exige revisão", linhas)
         self.assertEqual((self.notas("gate r01"), self.evidencia.exists()), (0, False))
@@ -790,7 +790,7 @@ class GateEtapaTest(EtapaBase):
         head = self.em_revisao(f"head -n 1 {self.evidencia} 2>/dev/null || true")
         self.assertEqual(self.etapa("gate")[0], 0, self.erro)
         novo = self.corrigir()
-        self.assertEqual(self.etapa("gate", "--correcao")[0], 0, self.erro)
+        self.assertEqual(self.etapa("gate", "--fix")[0], 0, self.erro)
         log = self.evidencia.read_text().splitlines()
         self.assertEqual((log[0], log[2]), (f"commit: {novo}", f"commit: {head}"))
         self.assertEqual(list(self.evidencia.parent.glob("*.tmp")), [])

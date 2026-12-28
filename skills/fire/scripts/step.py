@@ -1,33 +1,33 @@
 #!/usr/bin/env python3
 """Wrapper por etapa do Fire: junta em um comando o que o SKILL pedia em vários passos soltos.
-Uso: python3 step.py abrir --cwd <dir> [--nome <projeto>] [--perfis <dir>]
-`abrir`, na etapa 1 e antes de criar `<run_dir>`: imprime `identidade: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
+Uso: python3 step.py open --cwd <dir> [--name <projeto>] [--profiles <dir>]
+`open`, na etapa 1 e antes de criar `<run_dir>`: imprime `identidade: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
 -rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`) ou `identidade: linux:<machine-id>:<usuário>` (de
-`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `project.py selecionar`) e a ficha: `raízes:`
+`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `project.py select`) e a ficha: `raízes:`
 (absolutas, padrão só para variável vazia), `repositório:`, `confiança:` (`dispensada`, com o perfil fora do
 repositório; `aprovada`; ou `pendente <hash>`, seguida de uma linha `comando: <campo>: <valor>` por comando do
 perfil), `origin:`, `permissão:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil com todos os campos; só
 lê, não grava nada, e sai com 0. A identidade vem antes de qualquer consulta a perfis: se ela não está disponível, sai com 2 e imprime só
 `motivo: identidade indisponível: <detalhe>`. Sem perfil único e válido, sai com 2 e imprime em stdout `motivo:
-<texto>`, `candidatos: <a;b>`, como o `project.py selecionar`, e uma linha `candidato: <nome> | <repositório>` por
-candidato (`-` se o perfil não se lê). `--perfis` tem o padrão do `project.py selecionar`.
-`identidade`, na retomada e no teardown: imprime só a linha `identidade:`; saída 2 como no `abrir`.
+<texto>`, `candidatos: <a;b>`, como o `project.py select`, e uma linha `candidato: <nome> | <repositório>` por
+candidato (`-` se o perfil não se lê). `--profiles` tem o padrão do `project.py select`.
+`identity`, na retomada e no teardown: imprime só a linha `identidade:`; saída 2 como no `open`.
 `worktree <run_dir>`, na etapa 3: cria a worktree a partir do SHA de `base` (ou confere a já registrada), grava
 `branch` e `worktree` em `run.md` e `ambiente.md`, cria `<insumos>` e roda o `preparo_worktree` de `projeto.md`.
 Imprime `branch:`, `worktree:`, `insumos:` e `preparo:` (`<código>` ou `-`). Saída 1: colisão de branch ou de
 worktree (`colisão: ...`), manifesto divergente (`manifesto divergente: <campo> ...`) ou preparo diferente de 0
 (`preparo: <código>` e `erro: <primeira linha>`). Saída 2: `motivo: <texto>` em stderr.
-`build <run_dir> [--relatorio <nome>]`, na etapa 4 (passo 3): roda `rounds.py build` (saídas 1 e 2 voltam como
+`build <run_dir> [--report <nome>]`, na etapa 4 (passo 3): roda `rounds.py build` (saídas 1 e 2 voltam como
 estão, sem nota) e grava a nota `build rNN: rounds.py 0`. Não roda o gate. Com a nota e o relatório já em `<run_dir>`
 (retomada, reask) não repete o `rounds.py build` (`build rNN: rounds.py 0 (já registrado)`). Saída 2, `motivo:
 <texto>` em stderr: `HEAD` diferente do `commit` que o build aceitou.
-`gate <run_dir> [--repetir] [--correcao]`, só na revisão (`modos/revisao.md`): com `fase: revisao`, o `HEAD` igual ao
+`gate <run_dir> [--rerun] [--fix]`, só na revisão (`modos/revisao.md`): com `fase: revisao`, o `HEAD` igual ao
 `último commit validado` e a worktree limpa, roda o gate do Orquestrador (`rodada.comando_do_gate`) na worktree, com a
 evidência em `evidence/rNN-gate-orquestrador.txt` e a nota `gate rNN: <código>`. Antes, apaga os `rNN-gate-*` de um
 gate anterior (menos o log); depois, copia os artefatos (`artefatos.copiar`, linha `artefatos:`). Imprime `gate rNN:
 <código>` e `evidência: <caminho>`; sai 0 com qualquer código do gate. Com evidência do `HEAD` atual e do comando, mais
-a nota, não repete o gate (`gate rNN: <código> (já registrado)`), salvo com `--repetir` (falha de ambiente).
-`--correcao`, depois de uma correção rápida: copia `gate-rNN-correcao-*.md` de `<insumos>` para `<run_dir>`; o `HEAD` é um commit novo que descende do `último commit validado`; com o
+a nota, não repete o gate (`gate rNN: <código> (já registrado)`), salvo com `--rerun` (falha de ambiente).
+`--fix`, depois de uma correção rápida: copia `gate-rNN-correcao-*.md` de `<insumos>` para `<run_dir>`; o `HEAD` é um commit novo que descende do `último commit validado`; com o
 gate em 0, grava a nota `correção rápida rNN: <anterior>..<HEAD>` e troca o `último commit validado`. Saída 2, `motivo:
 <texto>` em stderr: pré-condição não atendida (sem gate) ou worktree alterada pelo gate (nota gravada); nunca saída 1.
 Saída: uma linha `chave: valor` por resultado, em stdout. Erro de uso (do argparse) e de I/O vão para stderr, sem
@@ -481,7 +481,7 @@ def _cli_build(run_dir: Path, relatorio: str | None) -> int:
     nome = relatorio or f"round-{nn}-build.md"
     validos = (f"round-{nn}-build.md", f"round-{nn}-build-retry.md")
     if nome not in validos:
-        raise request.Uso(f"--relatorio {nome!r}, esperado {' ou '.join(validos)}")
+        raise request.Uso(f"--report {nome!r}, esperado {' ou '.join(validos)}")
     nota = rf"(?m)^- \S+ build r{nn}: rounds\.py 0\s*$"
     if re.search(nota, ex.texto) and not (ex.insumos / nome).is_file():
         print(f"build r{nn}: rounds.py 0 (já registrado)")
@@ -489,7 +489,7 @@ def _cli_build(run_dir: Path, relatorio: str | None) -> int:
         if atual != commit:
             raise request.Uso(f"HEAD {atual or 'ilegível'} diferente do commit {commit} que o build aceitou em r{nn}")
     else:
-        codigo = rounds.main(["build", str(run_dir), *(["--relatorio", relatorio] if relatorio else [])])
+        codigo = rounds.main(["build", str(run_dir), *(["--report", relatorio] if relatorio else [])])
         if codigo != 0:
             return codigo
         record.anotar(run_dir, f"build r{nn}: rounds.py 0", unica=True)
@@ -499,31 +499,31 @@ def _cli_build(run_dir: Path, relatorio: str | None) -> int:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Wrapper por etapa do Fire.")
     comandos = parser.add_subparsers(dest="comando", required=True)
-    abrir_parser = comandos.add_parser("abrir", help="imprime identidade, perfil e ficha; saída 2 se indisponível")
-    comandos.add_parser("identidade", help="imprime a identidade da máquina; saída 2 se indisponível")
+    abrir_parser = comandos.add_parser("open", help="imprime identidade, perfil e ficha; saída 2 se indisponível")
+    comandos.add_parser("identity", help="imprime a identidade da máquina; saída 2 se indisponível")
     abrir_parser.add_argument("--cwd", type=Path, required=True)
-    abrir_parser.add_argument("--nome")
-    abrir_parser.add_argument("--perfis", type=Path, default=project._pasta_de_perfis())
+    abrir_parser.add_argument("--name")
+    abrir_parser.add_argument("--profiles", type=Path, default=project._pasta_de_perfis())
     worktree_parser = comandos.add_parser("worktree", help="cria a worktree, grava o manifesto e roda o preparo")
     worktree_parser.add_argument("run_dir", type=Path)
     build_parser = comandos.add_parser("build", help="confere a entrega e grava a nota do build")
     build_parser.add_argument("run_dir", type=Path)
-    build_parser.add_argument("--relatorio")
+    build_parser.add_argument("--report")
     gate_parser = comandos.add_parser("gate", help="na revisão, roda o gate do Orquestrador e grava a evidência")
     gate_parser.add_argument("run_dir", type=Path)
-    gate_parser.add_argument("--repetir", action="store_true", help="roda de novo no mesmo HEAD")
-    gate_parser.add_argument("--correcao", action="store_true", help="o HEAD é o commit de uma correção rápida")
+    gate_parser.add_argument("--rerun", action="store_true", help="roda de novo no mesmo HEAD")
+    gate_parser.add_argument("--fix", action="store_true", help="o HEAD é o commit de uma correção rápida")
     args = parser.parse_args(argv)
-    if args.comando == "abrir":
-        return _cli_abrir(args.cwd, args.nome, args.perfis)
-    if args.comando == "identidade":
+    if args.comando == "open":
+        return _cli_abrir(args.cwd, args.name, args.profiles)
+    if args.comando == "identity":
         return _cli_identidade()
     try:
         if args.comando == "worktree":
             return _cli_worktree(args.run_dir)
         if args.comando == "gate":
-            return _cli_gate(args.run_dir, args.repetir, args.correcao)
-        return _cli_build(args.run_dir, args.relatorio)
+            return _cli_gate(args.run_dir, args.rerun, args.fix)
+        return _cli_build(args.run_dir, args.report)
     except (request.Uso, OSError, ValueError) as erro:
         print(f"motivo: {_uma_linha(str(erro))}", file=sys.stderr)
         return 2

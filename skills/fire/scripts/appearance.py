@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Aceite visual do Fire: confere a tabela `Aparência` do contrato e a calcula sobre as medidas da tela real.
 
-Uso: python3 appearance.py contrato <contract.md> [--plataforma <id>]
-     python3 appearance.py medidas <contract.md> <medidas.json>... [--commit <SHA>]
+Uso: python3 appearance.py contract <contract.md> [--platform <id>]
+     python3 appearance.py measurements <contract.md> <medidas.json>... [--commit <SHA>]
 
 `contrato`, no gate de contrato de ticket visual: a tabela `Aparência` de `## Context` tem as colunas
 `| modo | elemento | propriedade | classe | valor | fonte |`, com `| vista |` na frente quando o ticket tem mais de
 uma tela (sheet, diálogo); toda linha tem classe `fixo`, `relativo` ou `livre`;
 `fixo` de propriedade medida tem valor legível; `relativo` tem uma relação da lista fechada; `livre` tem valor `-`;
 valor `sem fonte` tem `lacuna aberta`; `alvo mínimo` é `fixo` com um número; `tipografia` vale como `fonte`. A linha `- variantes:` de `## Context` existe, usa só dimensões da lista e
-cobre cada modo da tabela. Com `--plataforma`, cada dimensão declarada é reproduzível pela plataforma (linha
+cobre cada modo da tabela. Com `--platform`, cada dimensão declarada é reproduzível pela plataforma (linha
 `- variantes reproduzíveis:` de `## Validação visual` em `plataformas/<id>.md`) ou tem a linha
 `- lacuna aberta: variante não reproduzível: <dimensão> ...`. Imprime as linhas que o QA julga pela captura
 (propriedade fora da lista medida) como `pela captura: ...`, sem reprovar.
@@ -607,7 +607,7 @@ def avaliar(contrato: str, arquivos: list[Path], commit: str | None = None) -> l
             continue
         if linha.classe == "fixo" and valor_fixo(linha) is None or linha.classe == "relativo" and (
                 relacao(linha.valor) is None):
-            problemas.append(f"{linha}: valor ilegível {linha.valor!r} (confira com `appearance.py contrato`)")
+            problemas.append(f"{linha}: valor ilegível {linha.valor!r} (confira com `appearance.py contract`)")
             continue
         aplicaveis = [m for m in medidas if linha.aplica(m.variante.get("modo"), m.vista)]
         if not aplicaveis:
@@ -626,15 +626,15 @@ def avaliar(contrato: str, arquivos: list[Path], commit: str | None = None) -> l
 
 def main(argv: list[str]) -> int:
     try:
-        if len(argv) >= 2 and argv[0] == "contrato":
+        if len(argv) >= 2 and argv[0] == "contract":
             plataforma = None
-            if len(argv) == 4 and argv[2] == "--plataforma":
+            if len(argv) == 4 and argv[2] == "--platform":
                 plataforma = argv[3]
             elif len(argv) != 2:
                 raise Uso(__doc__)
             problemas, captura = conferir_contrato(Path(argv[1]).read_text(encoding="utf-8"), plataforma)
             print("\n".join([*(problemas or ["ok"]), *captura]))
-        elif len(argv) >= 3 and argv[0] == "medidas":
+        elif len(argv) >= 3 and argv[0] == "measurements":
             resto, commit = argv[2:], None
             if "--commit" in resto:
                 i = resto.index("--commit")

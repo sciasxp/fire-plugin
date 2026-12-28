@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Monta e confere o pedido a um worker contra o `run.md` vigente, antes do envio.
 
-Uso: python3 request.py montar <run_dir> <Papel> [--gate <gate>] [--variante retry|reask|gate] [--nota -|<arquivo>]
+Uso: python3 request.py assemble <run_dir> <Papel> [--gate <gate>] [--variant retry|reask|gate] [--note -|<arquivo>]
      python3 request.py <run_dir> <arquivo do pedido>
 
-`montar` grava o pedido inteiro a partir do modelo em `skills/fire/pedidos/` e dos arquivos da execução
-(`assemble.py`), com o texto da `--nota` (entrada padrão com `-`) numa seção própria, e o confere como abaixo.
+`assemble` grava o pedido inteiro a partir do modelo em `skills/fire/pedidos/` e dos arquivos da execução
+(`assemble.py`), com o texto da `--note` (entrada padrão com `-`) numa seção própria, e o confere como abaixo.
 O Piloto exige `--gate contrato|limite|decisao|review-NN`, o gate aberto.
 Sai com 0 (`ok` e `envie:`), com 1 (o que corrigir, com o arquivo gravado e sem nota) ou com 2 (uso errado).
 
@@ -309,17 +309,17 @@ def _cli_montar(argv: list[str]) -> int:
     import argparse
     import assemble
     usos = (Uso, assemble.request.Uso)  # como script, este módulo é `__main__` e o montagem importa outro `pedido`
-    leitor = argparse.ArgumentParser(prog="request.py montar")
+    leitor = argparse.ArgumentParser(prog="request.py assemble")
     leitor.add_argument("run_dir", type=Path)
     leitor.add_argument("papel")
     leitor.add_argument("--gate")
-    leitor.add_argument("--variante", choices=("retry", "reask", "gate"))
-    leitor.add_argument("--nota")
+    leitor.add_argument("--variant", choices=("retry", "reask", "gate"))
+    leitor.add_argument("--note")
     args = leitor.parse_args(argv)
     try:
-        nota = None if args.nota is None else (sys.stdin.read() if args.nota == "-"
-                                               else Path(args.nota).read_text(encoding="utf-8"))
-        arquivo = assemble.montar(args.run_dir, args.papel, args.variante, nota, args.gate)
+        nota = None if args.note is None else (sys.stdin.read() if args.note == "-"
+                                               else Path(args.note).read_text(encoding="utf-8"))
+        arquivo = assemble.montar(args.run_dir, args.papel, args.variant, nota, args.gate)
         problemas = conferir(args.run_dir, arquivo.read_text(encoding="utf-8"), arquivo)
         envio = None if problemas else enviar(args.run_dir, arquivo)
         if envio:
@@ -338,7 +338,7 @@ def _cli_montar(argv: list[str]) -> int:
 
 
 def main(argv: list[str]) -> int:
-    if argv[:1] == ["montar"]:
+    if argv[:1] == ["assemble"]:
         return _cli_montar(argv[1:])
     if len(argv) != 2:
         print(__doc__, file=sys.stderr)

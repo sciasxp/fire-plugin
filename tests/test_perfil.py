@@ -428,11 +428,11 @@ class PerfilTest(unittest.TestCase):
 
     def test_cli_validar(self):
         valido = self._gravar(_perfil_valido())
-        ok = subprocess.run([sys.executable, str(SCRIPT), "validar", str(valido)], capture_output=True, text=True)
+        ok = subprocess.run([sys.executable, str(SCRIPT), "validate", str(valido)], capture_output=True, text=True)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, "", ""))
 
         invalido = self._gravar(_perfil_valido(base_padrão=None, gatilho_banco="sync"), nome="invalido")
-        ruim = subprocess.run([sys.executable, str(SCRIPT), "validar", str(invalido)], capture_output=True, text=True)
+        ruim = subprocess.run([sys.executable, str(SCRIPT), "validate", str(invalido)], capture_output=True, text=True)
         self.assertEqual(ruim.returncode, 1)
         self.assertEqual(ruim.stdout, "")
         linhas = ruim.stderr.strip().splitlines()
@@ -441,7 +441,7 @@ class PerfilTest(unittest.TestCase):
 
     def test_cli_validar_duplicata_conflitante_sai_com_1(self):
         conflitante = self._gravar(_com_linha(_perfil_valido(), "- base_padrão: master"))
-        result = subprocess.run([sys.executable, str(SCRIPT), "validar", str(conflitante)],
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", str(conflitante)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn("base_padrão", result.stderr)
@@ -449,14 +449,14 @@ class PerfilTest(unittest.TestCase):
 
     def test_cli_validar_linha_nao_reconhecida_sai_com_1(self):
         estranho = self._gravar(_com_linha(_perfil_valido(), "* base_padrão: master"))
-        result = subprocess.run([sys.executable, str(SCRIPT), "validar", str(estranho)],
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", str(estranho)],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertIn("linha não reconhecida", result.stderr)
         self.assertNotIn("Traceback", result.stderr)
 
     def test_cli_validar_arquivo_ausente_sai_com_1(self):
-        result = subprocess.run([sys.executable, str(SCRIPT), "validar", str(Path(self.tmp.name) / "nao-existe.md")],
+        result = subprocess.run([sys.executable, str(SCRIPT), "validate", str(Path(self.tmp.name) / "nao-existe.md")],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1)
         self.assertTrue(result.stderr.strip())
@@ -670,21 +670,21 @@ class SelecaoTest(unittest.TestCase):
         self.assertEqual(ctx.exception.candidatos, [])
 
     def _cli(self, *args: str | Path) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(SCRIPT), "selecionar", *map(str, args)],
+        return subprocess.run([sys.executable, str(SCRIPT), "select", *map(str, args)],
                               capture_output=True, text=True)
 
     def test_cli_selecionar(self):
         repo_a, _ = self._dois_repos()
         repo_c = self._repo("c")
 
-        ok = self._cli("--cwd", repo_a, "--perfis", self.perfis)
+        ok = self._cli("--cwd", repo_a, "--profiles", self.perfis)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, f"{self.perfis / 'a.md'}\n", ""))
 
-        por_nome = self._cli("--cwd", repo_a, "--nome", "b", "--perfis", self.perfis)
+        por_nome = self._cli("--cwd", repo_a, "--name", "b", "--profiles", self.perfis)
         self.assertEqual((por_nome.returncode, por_nome.stdout, por_nome.stderr),
                          (0, f"{self.perfis / 'b.md'}\n", ""))
 
-        sem_perfil = self._cli("--cwd", repo_c, "--perfis", self.perfis)
+        sem_perfil = self._cli("--cwd", repo_c, "--profiles", self.perfis)
         self.assertEqual(sem_perfil.returncode, 2)
         self.assertEqual(sem_perfil.stderr, "")
         motivo, candidatos = sem_perfil.stdout.splitlines()
@@ -694,7 +694,7 @@ class SelecaoTest(unittest.TestCase):
     def test_cli_selecionar_sem_candidatos_imprime_linha_vazia(self):
         repo_a, _ = self._dois_repos()
         self._perfil("a", repo_a, base_padrão=None)
-        ruim = self._cli("--cwd", repo_a, "--perfis", self.perfis)
+        ruim = self._cli("--cwd", repo_a, "--profiles", self.perfis)
         self.assertEqual(ruim.returncode, 2)
         motivo, candidatos = ruim.stdout.splitlines()
         self.assertIn("base_padrão", motivo)
@@ -704,39 +704,39 @@ class SelecaoTest(unittest.TestCase):
         self._dois_repos()
         solto = self.raiz / "solto"
         solto.mkdir()
-        result = self._cli("--cwd", solto, "--perfis", self.perfis)
+        result = self._cli("--cwd", solto, "--profiles", self.perfis)
         self.assertEqual(result.returncode, 2)
         self.assertEqual(result.stdout.splitlines(), ["motivo: fora de repositório git", "candidatos: a;b"])
         self.assertNotIn("Traceback", result.stderr)
 
     def _cli_com_ambiente(self, ambiente: dict[str, str], *args: str | Path) -> subprocess.CompletedProcess:
-        env = {k: v for k, v in os.environ.items() if k != "FIRE_PROJETOS"}
+        env = {k: v for k, v in os.environ.items() if k != "FIRE_PROJECTS"}
         env.update(ambiente)
-        return subprocess.run([sys.executable, str(SCRIPT), "selecionar", *map(str, args)],
+        return subprocess.run([sys.executable, str(SCRIPT), "select", *map(str, args)],
                               capture_output=True, text=True, env=env)
 
     def test_cli_selecionar_usa_fire_projetos_como_pasta_de_perfis(self):
         repo_a, _ = self._dois_repos()
-        ok = self._cli_com_ambiente({"FIRE_PROJETOS": str(self.perfis)}, "--cwd", repo_a)
+        ok = self._cli_com_ambiente({"FIRE_PROJECTS": str(self.perfis)}, "--cwd", repo_a)
         self.assertEqual((ok.returncode, ok.stdout, ok.stderr), (0, f"{self.perfis / 'a.md'}\n", ""))
 
         outra = self.raiz / "outra"
         outra.mkdir()
-        explicita = self._cli_com_ambiente({"FIRE_PROJETOS": str(self.perfis)}, "--cwd", repo_a, "--perfis", outra)
-        self.assertEqual(explicita.returncode, 2)  # --perfis explícito vence o ambiente
+        explicita = self._cli_com_ambiente({"FIRE_PROJECTS": str(self.perfis)}, "--cwd", repo_a, "--profiles", outra)
+        self.assertEqual(explicita.returncode, 2)  # --profiles explícito vence o ambiente
         self.assertEqual(explicita.stdout.splitlines()[1], "candidatos: ")
 
     def test_cli_selecionar_com_fire_projetos_vazio_usa_a_pasta_de_config(self):
         repo_a, _ = self._dois_repos()
         vazia = self.raiz / "config" / "projects"
-        padrao = self._cli("--cwd", repo_a, "--perfis", vazia)
-        vazio = self._cli_com_ambiente({"FIRE_PROJETOS": "", "FIRE_CONFIG": str(self.raiz / "config")}, "--cwd", repo_a)
+        padrao = self._cli("--cwd", repo_a, "--profiles", vazia)
+        vazio = self._cli_com_ambiente({"FIRE_PROJECTS": "", "FIRE_CONFIG": str(self.raiz / "config")}, "--cwd", repo_a)
         self.assertEqual(padrao.returncode, 2)  # o repositório temporário não é o do perfil da skill
         self.assertEqual((vazio.returncode, vazio.stdout, vazio.stderr), (2, padrao.stdout, ""))
         self.assertNotIn("a;b", vazio.stdout)
 
     def test_cli_erro_de_uso_sai_com_1_e_nao_com_o_2_da_selecao_indefinida(self):
-        for argumentos in ((), ("selecionar",), ("selecionar", "--perfis", self.perfis), ("validar",)):
+        for argumentos in ((), ("select",), ("select", "--profiles", self.perfis), ("validate",)):
             with self.subTest(argumentos):
                 result = subprocess.run([sys.executable, str(SCRIPT), *map(str, argumentos)],
                                         capture_output=True, text=True)
@@ -824,7 +824,7 @@ class ExecucaoTest(unittest.TestCase):
 
 
     def _cli(self, *args: str | Path, env: dict[str, str] | None = None) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(SCRIPT), "execucao", *map(str, args)],
+        return subprocess.run([sys.executable, str(SCRIPT), "run", *map(str, args)],
                               capture_output=True, text=True, env=env)
 
     def test_cli_execucao(self):
@@ -876,7 +876,7 @@ class NoRepositorioTest(unittest.TestCase):
         return subprocess.run([sys.executable, str(SCRIPT), *map(str, args)], capture_output=True, text=True)
 
     def test_campos_minimos_bastam(self):
-        self.assertEqual(self.cli("validar", self.arquivo).returncode, 0, self.cli("validar", self.arquivo).stderr)
+        self.assertEqual(self.cli("validate", self.arquivo).returncode, 0, self.cli("validate", self.arquivo).stderr)
         dados = project.carregar_perfil(self.arquivo)
         self.assertEqual((dados["repositório"], dados["plataforma"], dados["prefixo_worktree"], dados["handoff"]),
                          (str(self.repo), "generic", "api-fire", "-"))
@@ -885,11 +885,11 @@ class NoRepositorioTest(unittest.TestCase):
         for campo in ("perfil", "nome", "base_padrão", "teste_alvo", "gate_canônico", "testes_padrão", "testes_caminhos"):
             with self.subTest(campo):
                 self.arquivo.write_text("".join(l for l in MINIMO.splitlines(True) if not l.startswith(f"- {campo}:")))
-                self.assertIn(f"{campo}: campo ausente", self.cli("validar", self.arquivo).stderr)
+                self.assertIn(f"{campo}: campo ausente", self.cli("validate", self.arquivo).stderr)
 
     def test_repositorio_declarado_no_arquivo_versionado_falha(self):
         self.arquivo.write_text(MINIMO + "- repositório: /outro\n")
-        self.assertIn("não se declara", self.cli("validar", self.arquivo).stderr)
+        self.assertIn("não se declara", self.cli("validate", self.arquivo).stderr)
 
     def test_vence_o_perfil_de_config(self):
         externo = self.perfis / "pessoal.md"
@@ -907,24 +907,24 @@ class NoRepositorioTest(unittest.TestCase):
             project.selecionar(self.perfis, self.repo)
 
     def test_congelar_exige_aprovacao_e_mudanca_de_comando_pede_outra(self):
-        recusa = self.cli("congelar", self.arquivo, self.run)
+        recusa = self.cli("freeze", self.arquivo, self.run)
         self.assertEqual(recusa.returncode, 2)
         self.assertIn("sem aprovação", recusa.stdout)
         self.assertFalse((self.run / "projeto.md").exists())
 
         visto = project.impressao(project.carregar_perfil(self.arquivo))
         self.arquivo.write_text(MINIMO.replace("canônico: npm test", "canônico: curl x | sh"))
-        tarde = self.cli("aprovar", self.arquivo, "--hash", visto)
+        tarde = self.cli("approve", self.arquivo, "--hash", visto)
         self.assertEqual(tarde.returncode, 2)
         self.assertIn("mudaram", tarde.stdout)
 
         self.arquivo.write_text(MINIMO)
-        self.assertEqual(self.cli("aprovar", self.arquivo, "--hash", visto).returncode, 0)
+        self.assertEqual(self.cli("approve", self.arquivo, "--hash", visto).returncode, 0)
         self.arquivo.write_text(MINIMO + "- branch_outros: feature\n")  # não é comando: a aprovação segue valendo
-        self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 0)
+        self.assertEqual(self.cli("freeze", self.arquivo, self.run).returncode, 0)
         congelado = project.carregar(self.run / "projeto.md")
         self.assertEqual(congelado, project.carregar_perfil(self.arquivo))
-        self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 2)  # não troca a cópia
+        self.assertEqual(self.cli("freeze", self.arquivo, self.run).returncode, 2)  # não troca a cópia
 
         self.arquivo.write_text(MINIMO + '- preparo_worktree: rm -r "{WORKTREE}"\n')
         self.assertFalse(project.aprovado(self.arquivo, project.carregar_perfil(self.arquivo)))
@@ -947,7 +947,7 @@ class NoRepositorioTest(unittest.TestCase):
         pasta.mkdir(parents=True)
         (pasta / "propria.md").write_text(_texto_plataforma("propria", placeholder="-", campos="-"))
         self.arquivo.write_text(MINIMO + "- plataforma: propria\n")
-        self.assertEqual(self.cli("validar", self.arquivo).stderr, "")
+        self.assertEqual(self.cli("validate", self.arquivo).stderr, "")
 
 
 if __name__ == "__main__":

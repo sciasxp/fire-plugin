@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Acrescenta decisões e eventos do Fire com hora UTC e recuperação por chave.
 
-`anotar <run_dir> <texto> [--unica]` acrescenta `- <ISO> <texto>` a `## Notas` de run.md (com `--unica`, texto já
-presente imprime `já registrada`). Aceita `--gate G` entre os valores de `--decisao`: `--decisao TIPO REF --gate G RESPOSTA` vale como
-`--decisao TIPO REF RESPOSTA --gate G`."""
+`anotar <run_dir> <texto> [--once]` acrescenta `- <ISO> <texto>` a `## Notas` de run.md (com `--once`, texto já
+presente imprime `já registrada`). Aceita `--gate G` entre os valores de `--decision`: `--decision TIPO REF --gate G RESPOSTA` vale como
+`--decision TIPO REF RESPOSTA --gate G`."""
 from __future__ import annotations
 
 import argparse
@@ -113,9 +113,9 @@ def modelo(run_dir: Path, decisao: list[str] | None, gate: str | None,
         autor = " (piloto)" if piloto else ""
         linhas["run.md"] = f' {tipo} {ref}{marca}{autor}: "{resposta}"'
     elif gate:
-        raise ValueError("--gate exige --decisao")
+        raise ValueError("--gate exige --decision")
     if not linhas:
-        raise ValueError("informe --decisao, --diario ou ambas")
+        raise ValueError("informe --decision, --journal ou ambas")
     # A decisão vem antes do evento pareado.
     return {nome: linhas[nome] for nome in ("run.md", "piloto.md") if nome in linhas}
 
@@ -231,9 +231,9 @@ def registrar(run_dir: Path, chave: str | None = None, linhas: dict[str, str] | 
 
 
 def normalizar(argv: list[str]) -> list[str]:
-    """`--decisao TIPO REF --gate G RESPOSTA` vira `--decisao TIPO REF RESPOSTA --gate G`; o resto fica igual."""
+    """`--decision TIPO REF --gate G RESPOSTA` vira `--decision TIPO REF RESPOSTA --gate G`; o resto fica igual."""
     for i, item in enumerate(argv):
-        if item == "--decisao" and argv[i + 3:i + 4] == ["--gate"] and len(argv) > i + 5 \
+        if item == "--decision" and argv[i + 3:i + 4] == ["--gate"] and len(argv) > i + 5 \
                 and not argv[i + 5].startswith("--"):
             return argv[:i + 3] + [argv[i + 5], "--gate", argv[i + 4]] + argv[i + 6:]
     return argv
@@ -242,28 +242,28 @@ def normalizar(argv: list[str]) -> list[str]:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     comandos = parser.add_subparsers(dest="comando", required=True)
-    gravar = comandos.add_parser("gravar")
-    retomar = comandos.add_parser("retomar")
-    nota = comandos.add_parser("anotar", help="acrescenta uma linha datada a `## Notas` de run.md")
+    gravar = comandos.add_parser("write")
+    retomar = comandos.add_parser("resume")
+    nota = comandos.add_parser("note", help="acrescenta uma linha datada a `## Notas` de run.md")
     for comando in (gravar, retomar, nota):
         comando.add_argument("run_dir", type=Path)
     nota.add_argument("texto")
-    nota.add_argument("--unica", action="store_true", help="não repete uma nota de texto igual")
+    nota.add_argument("--once", action="store_true", help="não repete uma nota de texto igual")
     gravar.add_argument("chave", help="identificador estável da ocorrência")
-    gravar.add_argument("--decisao", nargs=3, metavar=("TIPO", "REF", "RESPOSTA"))
+    gravar.add_argument("--decision", nargs=3, metavar=("TIPO", "REF", "RESPOSTA"))
     gravar.add_argument("--gate", choices=GATES)
-    gravar.add_argument("--diario", nargs=5, metavar=("ETAPA", "EVENTO", "OPÇÃO", "DETALHE", "REF"))
+    gravar.add_argument("--journal", nargs=5, metavar=("ETAPA", "EVENTO", "OPÇÃO", "DETALHE", "REF"))
     args = parser.parse_args(normalizar(argv))
     try:
-        if args.comando == "anotar":
-            gravada = anotar(args.run_dir, args.texto, unica=args.unica)
+        if args.comando == "note":
+            gravada = anotar(args.run_dir, args.texto, unica=args.once)
             print(gravada if gravada is not None else "já registrada")
             return 0
-        if args.comando == "retomar":
+        if args.comando == "resume":
             resultado = registrar(args.run_dir)
         else:
             chave = linha(args.chave)
-            linhas = modelo(args.run_dir, args.decisao, args.gate, args.diario)
+            linhas = modelo(args.run_dir, args.decision, args.gate, args.journal)
             resultado = registrar(args.run_dir, chave, linhas)
     except (OSError, ValueError) as erro:
         print(f"registro: {erro}", file=sys.stderr)

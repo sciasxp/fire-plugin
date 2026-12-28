@@ -15,7 +15,7 @@ Pode ler outro arquivo de `{{diretorio}}` quando a decisão precisar; cite-o na 
 
 Catálogo de opções (rótulos exatos): {{catalogo}}.
 
-Saída de `final.py --premissas` (as linhas `premissa desmentida:` de todos os relatórios aceitos de build e de QA, com o arquivo de cada uma):
+Saída de `final.py --premises` (as linhas `premissa desmentida:` de todos os relatórios aceitos de build e de QA, com o arquivo de cada uma):
 {{premissas}}
 
 Política (abertura de `## Política por gate`):

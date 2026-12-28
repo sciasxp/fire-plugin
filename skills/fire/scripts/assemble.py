@@ -2,8 +2,8 @@
 """Monta o pedido de um papel a partir do modelo em `skills/fire/pedidos/` e dos arquivos da execução.
 
 O modelo tem campos `{{nome}}` e blocos `{{#nome}}...{{/nome}}`, que ficam só quando a condição vale. Ao texto
-preenchido, `montar` acrescenta `pedidos/comum.md` e `pedidos/hosts/<host>.md` e grava o pedido em
-`<run_dir>/pedidos/`. Quem chama é `request.py montar`, que confere o arquivo gravado antes do envio.
+preenchido, `assemble` acrescenta `pedidos/comum.md` e `pedidos/hosts/<host>.md` e grava o pedido em
+`<run_dir>/pedidos/`. Quem chama é `request.py assemble`, que confere o arquivo gravado antes do envio.
 
 No Crítico, no Revisor e no Piloto, os trechos que a skill também usa (o modelo de `contract-rN-critica.md`, o de
 `review-NN.md`, a política e os tetos do auto drive, o modelo de `piloto-NN.md`) são lidos da skill a cada pedido:
@@ -59,7 +59,7 @@ TETOS = {"contrato": ("No máximo 3 revisões de contrato",),  # itens de `## Te
 
 
 class Falta(Exception):
-    """Dado da execução que impede o pedido e que o Orquestrador corrige (saída 1 de `request.py montar`)."""
+    """Dado da execução que impede o pedido e que o Orquestrador corrige (saída 1 de `request.py assemble`)."""
 
 
 def preencher(modelo: str, campos: dict[str, str], ligados: set[str]) -> str:

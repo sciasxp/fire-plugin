@@ -104,15 +104,15 @@ class InsumosScriptTest(unittest.TestCase):
         # Regressão: o contrato aprovado citava E<n> em Decisões e lacunas e só travou depois da worktree.
         contract = self.tmp / "contract-r1.md"
         contract.write_text(CONTRACT)
-        result = self._run("--checar", str(contract))
+        result = self._run("--check", str(contract))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
         contract.write_text(CONTRACT + "- lacuna resolvida: borda de E2 (leitura adotada: vazio; motivo: ticket)\n")
-        result = self._run("--checar", str(contract))
+        result = self._run("--check", str(contract))
         self.assertEqual(result.returncode, 1)
         self.assertIn("ambígua fora de Expectations: E2", result.stderr)
         self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), sorted(["contract-r1.md", "ticket.md"]))
-        self.assertEqual(self._run("--checar").returncode, 2)
+        self.assertEqual(self._run("--check").returncode, 2)
 
     def test_entrada_ausente_falha_sem_gravar(self):
         out = self.tmp / "insumos"
@@ -245,12 +245,12 @@ class EsperaScriptTest(unittest.TestCase):
         return {"type": role, "message": message}
 
     def _args(self, limit, name=None):
-        return [sys.executable, str(FIRE / "scripts/wait.py"), "--nome", name or self.name, self.output, limit]
+        return [sys.executable, str(FIRE / "scripts/wait.py"), "--name", name or self.name, self.output, limit]
 
     def _env(self, intervalo=None):
         """`intervalo` troca a pausa entre consultas do `wait.py` (padrão de 10 s); os testes que esperam a linha
         aparecer passam 0.2 para não pagar o intervalo inteiro."""
-        extra = {} if intervalo is None else {"FIRE_ESPERA_INTERVALO": intervalo}
+        extra = {} if intervalo is None else {"FIRE_WAIT_INTERVAL": intervalo}
         return {**os.environ, "HOME": str(self.home), **extra}
 
     def _run(self, limit="0", name=None):
@@ -312,12 +312,12 @@ class EsperaScriptTest(unittest.TestCase):
         spec.loader.exec_module(espera)
         self.assertEqual(espera.INTERVALO_PADRAO, 10)
         with mock.patch.dict(os.environ):
-            os.environ.pop("FIRE_ESPERA_INTERVALO", None)
+            os.environ.pop("FIRE_WAIT_INTERVAL", None)
             self.assertEqual(espera.intervalo(), 10)
             for valor, esperado in (("0.2", 0.2), ("3", 3), ("0.05", 0.05), ("abc", 10), ("", 10), ("0", 10), ("-1", 10),
                                     ("nan", 10), ("inf", 10), ("1e-9", 10)):
                 with self.subTest(valor=valor):
-                    os.environ["FIRE_ESPERA_INTERVALO"] = valor
+                    os.environ["FIRE_WAIT_INTERVAL"] = valor
                     self.assertEqual(espera.intervalo(), esperado)
 
     def test_saida_invalida_sai_com_3_sem_esperar(self):
@@ -383,7 +383,7 @@ class EsperaScriptTest(unittest.TestCase):
 
     def test_adapter_claude_code_usa_o_script(self):
         adapter = (FIRE / "adapters/claude-code.md").read_text()
-        self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/wait.py --nome <nome> <saída>`",
+        self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/wait.py --name <nome> <saída>`",
                       adapter)
         self.assertNotIn("until <condição>", adapter)
 

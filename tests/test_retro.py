@@ -166,7 +166,7 @@ class ProtocoloRetroTest(unittest.TestCase):
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_pedido_avisa_que_o_shell_e_zsh(self):
-        # o `request.py montar` acrescenta `pedidos/comum.md` ao pedido de todo papel
+        # o `request.py assemble` acrescenta `pedidos/comum.md` ao pedido de todo papel
         self.assertIn("nunca `===` solto, que o zsh lê como `=cmd`",
                       (SCRIPTS.parent / "pedidos" / "comum.md").read_text(encoding="utf-8"))
         self.assertIn('MODELOS / "comum.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))

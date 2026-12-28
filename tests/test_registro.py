@@ -23,11 +23,11 @@ RUN = (
     "- próxima ação: gate contrato\n\n## Notas\n- nota antiga\n\n## Decisões\n"
     '- 2026-01-01T00:00:00Z aprovação execucao: "sim"\n'
 )
-PILOTO_GATE = ["--decisao", "aprovação", "contract-r1", "Aprovar.", "--gate", "contrato",
-               "--diario", "contrato", "gate", "Aprovar", "contrato pronto", "piloto-01.md"]
-RESPOSTA_FINAL = ["--decisao", "ajuste", "final", "Corrija o título.",
-                  "--diario", "final", "fim", "Corrigir", "resposta do humano", "-"]
-ABERTURA_FINAL = ["--diario", "final", "inicio-etapa", "-", "gate final", "-"]
+PILOTO_GATE = ["--decision", "aprovação", "contract-r1", "Aprovar.", "--gate", "contrato",
+               "--journal", "contrato", "gate", "Aprovar", "contrato pronto", "piloto-01.md"]
+RESPOSTA_FINAL = ["--decision", "ajuste", "final", "Corrija o título.",
+                  "--journal", "final", "fim", "Corrigir", "resposta do humano", "-"]
+ABERTURA_FINAL = ["--journal", "final", "inicio-etapa", "-", "gate final", "-"]
 
 
 class QuedaSimulada(OSError):
@@ -44,11 +44,11 @@ class RegistroTest(unittest.TestCase):
 
     def gravar(self, chave: str, args: list[str]) -> dict:
         opcoes = record.argparse.ArgumentParser()
-        opcoes.add_argument("--decisao", nargs=3)
+        opcoes.add_argument("--decision", nargs=3)
         opcoes.add_argument("--gate")
-        opcoes.add_argument("--diario", nargs=5)
+        opcoes.add_argument("--journal", nargs=5)
         lido = opcoes.parse_args(args)
-        linhas = record.modelo(self.run_dir, lido.decisao, lido.gate, lido.diario)
+        linhas = record.modelo(self.run_dir, lido.decision, lido.gate, lido.journal)
         return record.registrar(self.run_dir, chave, linhas)
 
     def ler(self, nome: str) -> str:
@@ -96,7 +96,7 @@ class RegistroTest(unittest.TestCase):
         self.assertEqual(list(final.linhas_tabela(self.ler("piloto.md"), 6))[-1][0], resultado["iso"])
 
         antes_diario = (self.run_dir / "piloto.md").read_bytes()
-        self.gravar("build-r01", ["--diario", "build", "inicio-etapa", "-", "rodada 01", "-"])
+        self.gravar("build-r01", ["--journal", "build", "inicio-etapa", "-", "rodada 01", "-"])
         self.assertTrue((self.run_dir / "piloto.md").read_bytes().startswith(antes_diario))
 
     def test_queda_no_diario_recupera_com_iso_original(self):
@@ -130,7 +130,7 @@ class RegistroTest(unittest.TestCase):
         self.assertEqual(((self.run_dir / "run.md").read_bytes(), (self.run_dir / "piloto.md").read_bytes()), antes)
 
     def test_ocorrencias_distintas_com_texto_igual(self):
-        args = ["--diario", "qa", "inicio-etapa", "-", "rodada 01", "-"]
+        args = ["--journal", "qa", "inicio-etapa", "-", "rodada 01", "-"]
         primeiro = self.gravar("qa-r01-a", args)
         segundo = self.gravar("qa-r01-b", args)
         self.assertLess(primeiro["iso"], segundo["iso"])
@@ -145,7 +145,7 @@ class RegistroTest(unittest.TestCase):
         record.registrar(self.run_dir)
         self.assertEqual(self.gravar("final-1-abertura", ABERTURA_FINAL)["resultado"], "já gravado")
         self.assertEqual(self.gravar("final-1-resposta", RESPOSTA_FINAL)["resultado"], "já gravado")
-        abertura = ["--diario", "build", "inicio-etapa", "-", "rodada 03", "-"]
+        abertura = ["--journal", "build", "inicio-etapa", "-", "rodada 03", "-"]
         self.gravar("build-r03", abertura)
         self.assertEqual(self.gravar("build-r03", abertura)["resultado"], "já gravado")
 
@@ -164,10 +164,10 @@ class RegistroTest(unittest.TestCase):
 
     def test_modelo_recusa_pares_incompletos(self):
         casos = {
-            "gate do Piloto sem decisão": ["--diario", "contrato", "gate", "Aprovar", "x", "piloto-01.md"],
-            "decisão final sem diário": ["--decisao", "ajuste", "final", "x"],
-            "fim sem decisão": ["--diario", "final", "fim", "Corrigir", "x", "-"],
-            "campo com quebra de linha": ["--diario", "qa", "falha", "-", "a\nb", "-"],
+            "gate do Piloto sem decisão": ["--journal", "contrato", "gate", "Aprovar", "x", "piloto-01.md"],
+            "decisão final sem diário": ["--decision", "ajuste", "final", "x"],
+            "fim sem decisão": ["--journal", "final", "fim", "Corrigir", "x", "-"],
+            "campo com quebra de linha": ["--journal", "qa", "falha", "-", "a\nb", "-"],
         }
         for nome, args in casos.items():
             with self.subTest(nome), self.assertRaises(ValueError):
@@ -175,18 +175,18 @@ class RegistroTest(unittest.TestCase):
 
     def test_cli_grava_e_retoma(self):
         comando = [sys.executable, str(SCRIPT)]
-        gravado = subprocess.run([*comando, "gravar", str(self.run_dir), "final-1-abertura", *ABERTURA_FINAL],
+        gravado = subprocess.run([*comando, "write", str(self.run_dir), "final-1-abertura", *ABERTURA_FINAL],
                                  capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(gravado.stdout)["resultado"], "gravado")
-        retomado = subprocess.run([*comando, "retomar", str(self.run_dir)], capture_output=True, text=True, check=True)
+        retomado = subprocess.run([*comando, "resume", str(self.run_dir)], capture_output=True, text=True, check=True)
         self.assertEqual(json.loads(retomado.stdout), {"resultado": "sem pendências"})
-        erro = subprocess.run([*comando, "gravar", str(self.run_dir), "k", "--diario", "final", "fim", "x", "y", "-"],
+        erro = subprocess.run([*comando, "write", str(self.run_dir), "k", "--journal", "final", "fim", "x", "y", "-"],
                               capture_output=True, text=True)
         self.assertEqual(erro.returncode, 2)
         self.assertIn("registro:", erro.stderr)
 
     def test_cli_anotar(self):
-        comando = [sys.executable, str(SCRIPT), "anotar", str(self.run_dir), "refinamento: sem sugestão", "--unica"]
+        comando = [sys.executable, str(SCRIPT), "note", str(self.run_dir), "refinamento: sem sugestão", "--once"]
         primeira = subprocess.run(comando, capture_output=True, text=True)
         segunda = subprocess.run(comando, capture_output=True, text=True)
         self.assertEqual((primeira.returncode, segunda.returncode), (0, 0), primeira.stderr + segunda.stderr)
@@ -194,29 +194,29 @@ class RegistroTest(unittest.TestCase):
         self.assertEqual(segunda.stdout.strip(), "já registrada")
         notas = (self.run_dir / "run.md").read_text(encoding="utf-8").split("## Notas", 1)[1]
         self.assertEqual(notas.count("refinamento: sem sugestão"), 1)
-        ausente = subprocess.run([sys.executable, str(SCRIPT), "anotar", str(self.run_dir / "nao-existe"), "x"],
+        ausente = subprocess.run([sys.executable, str(SCRIPT), "note", str(self.run_dir / "nao-existe"), "x"],
                                  capture_output=True, text=True)
         self.assertEqual(ausente.returncode, 2)
         self.assertIn("registro:", ausente.stderr)
 
     def test_pedido_de_fire_ajuste_grava_a_marca_ajuste(self):
         self.assertIn("ajuste", record.GATES)
-        self.gravar("ajuste-01", ["--decisao", "ajuste", "contract-r1", "Botão some.", "--gate", "ajuste"])
+        self.gravar("ajuste-01", ["--decision", "ajuste", "contract-r1", "Botão some.", "--gate", "ajuste"])
         self.assertIn(' ajuste contract-r1 [ajuste]: "Botão some."', self.ler("run.md"))
         self.assertEqual(self.decisoes()[-1].gate, "ajuste")
 
     def test_normalizar_reordena_so_o_gate_no_meio(self):
-        meio = ["--decisao", "aprovação", "contract-r1", "--gate", "contrato", "Aprovar."]
-        canonica = ["--decisao", "aprovação", "contract-r1", "Aprovar.", "--gate", "contrato"]
+        meio = ["--decision", "aprovação", "contract-r1", "--gate", "contrato", "Aprovar."]
+        canonica = ["--decision", "aprovação", "contract-r1", "Aprovar.", "--gate", "contrato"]
         self.assertEqual(record.normalizar(meio), canonica)
-        diario = ["--diario", "a", "b", "c", "d", "e"]
+        diario = ["--journal", "a", "b", "c", "d", "e"]
         self.assertEqual(record.normalizar(meio + diario), canonica + diario)
 
     def test_normalizar_deixa_as_outras_formas_como_estao(self):
         for argv in (PILOTO_GATE,
-                     ["--decisao", "aprovação", "contract-r1", "--gate", "contrato"],
-                     ["--decisao", "aprovação", "contract-r1", "--gate", "contrato",
-                      "--diario", "contrato", "gate", "A", "b", "c"],
+                     ["--decision", "aprovação", "contract-r1", "--gate", "contrato"],
+                     ["--decision", "aprovação", "contract-r1", "--gate", "contrato",
+                      "--journal", "contrato", "gate", "A", "b", "c"],
                      [], ["--gate", "contrato"]):
             with self.subTest(argv):
                 self.assertEqual(record.normalizar(argv), argv)
@@ -225,10 +225,10 @@ class RegistroTest(unittest.TestCase):
         outro = Path(self.enterContext(tempfile.TemporaryDirectory()))
         (outro / "run.md").write_text(RUN, encoding="utf-8")
         (outro / "piloto-01.md").write_text("# Piloto\n- gate: contrato\n", encoding="utf-8")
-        meio = ["--decisao", "aprovação", "contract-r1", "--gate", "contrato", "Aprovar.",
-                "--diario", "contrato", "gate", "Aprovar", "contrato pronto", "piloto-01.md"]
+        meio = ["--decision", "aprovação", "contract-r1", "--gate", "contrato", "Aprovar.",
+                "--journal", "contrato", "gate", "Aprovar", "contrato pronto", "piloto-01.md"]
         for run_dir, args in ((self.run_dir, meio), (outro, PILOTO_GATE)):
-            feito = subprocess.run([sys.executable, str(SCRIPT), "gravar", str(run_dir), "k", *args],
+            feito = subprocess.run([sys.executable, str(SCRIPT), "write", str(run_dir), "k", *args],
                                    capture_output=True, text=True)
             self.assertEqual(feito.returncode, 0, feito.stderr)
         campos = lambda run_dir: [(d.kind, d.ref, d.gate, d.reply) for d in ff.decisions(
@@ -237,8 +237,8 @@ class RegistroTest(unittest.TestCase):
         self.assertIn(("aprovação", "contract-r1", "contrato", "Aprovar."), campos(self.run_dir))
 
     def test_cli_decisao_com_dois_valores_continua_erro_de_uso(self):
-        feito = subprocess.run([sys.executable, str(SCRIPT), "gravar", str(self.run_dir), "k",
-                                "--decisao", "aprovação", "contract-r1", "--gate", "contrato"],
+        feito = subprocess.run([sys.executable, str(SCRIPT), "write", str(self.run_dir), "k",
+                                "--decision", "aprovação", "contract-r1", "--gate", "contrato"],
                                capture_output=True, text=True)
         self.assertEqual(feito.returncode, 2)
         self.assertNotEqual(feito.stderr, "")

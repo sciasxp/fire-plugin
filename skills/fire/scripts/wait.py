@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Espera a linha de retorno de um worker do Claude Code no transcript dele.
 
-Uso: python3 wait.py --nome <worker> <saída> [limite_s]
+Uso: python3 wait.py --name <worker> <saída> [limite_s]
 
 <worker> é o `name` passado ao `Agent` (`fire-<RUN_ID>-<papel>`). O script acha o transcript pelo `name` do
 `~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, inclusive quando o meta só aparece depois do início da
 espera (chamada paralela ao `Agent`). Só conta uma linha de texto do próprio worker que seja `FIRE-DONE <saída>` ou
 `FIRE-BLOCKED <saída>`. Só BLOCKED aceita motivo após espaço ou tabulação. O texto do pedido e o retorno de um pedido
-anterior, com outra `saída`, não contam. Consulta a cada 10 s (`FIRE_ESPERA_INTERVALO` troca o intervalo, em
+anterior, com outra `saída`, não contam. Consulta a cada 10 s (`FIRE_WAIT_INTERVAL` troca o intervalo, em
 segundos; os testes usam 0.2) até `limite_s` (padrão 570, abaixo do timeout de 600000 ms do Bash).
 
 Imprime a linha encontrada e, na linha seguinte, `worker: parado` (o último evento do transcript é o fim de turno do
@@ -27,10 +27,10 @@ INTERVALO_PADRAO = 10.0
 
 
 def intervalo() -> float:
-    """Pausa entre consultas, em segundos: `FIRE_ESPERA_INTERVALO` quando é um número finito de 0,05 em diante, senão
+    """Pausa entre consultas, em segundos: `FIRE_WAIT_INTERVAL` quando é um número finito de 0,05 em diante, senão
     10 (`inf` dormiria até o prazo e um valor minúsculo viraria laço ocupado)."""
     try:
-        valor = float(os.environ.get("FIRE_ESPERA_INTERVALO", ""))
+        valor = float(os.environ.get("FIRE_WAIT_INTERVAL", ""))
     except ValueError:
         return INTERVALO_PADRAO
     return valor if math.isfinite(valor) and valor >= 0.05 else INTERVALO_PADRAO
@@ -106,7 +106,7 @@ def _invalid_output(output: str) -> str | None:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) not in (3, 4) or argv[0] != "--nome":
+    if len(argv) not in (3, 4) or argv[0] != "--name":
         print(__doc__.split("\n\n")[1], file=sys.stderr)
         return 3
     name, output = argv[1], argv[2]

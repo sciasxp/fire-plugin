@@ -458,9 +458,9 @@ class Cli(Base):
         arquivo = self.dir / "c.md"
         arquivo.write_text(contrato(["| todos | A | altura | fixo | 50 | t |"]), encoding="utf-8")
         ok = self.gravar("m.json", medidas())
-        self.assertEqual(self.rodar("medidas", str(arquivo), str(ok), "--commit", COMMIT),
+        self.assertEqual(self.rodar("measurements", str(arquivo), str(ok), "--commit", COMMIT),
                          (0, "ok\nresultado: aprovado\n"))
-        codigo, saida = self.rodar("medidas", str(arquivo), str(ok), "--commit", "c" * 40)
+        codigo, saida = self.rodar("measurements", str(arquivo), str(ok), "--commit", "c" * 40)
         self.assertEqual(codigo, 1)
         self.assertTrue(saida.endswith("resultado: reprovado\n"))
 
@@ -468,7 +468,7 @@ class Cli(Base):
         self.assertEqual(self.rodar("outro")[0], 2)
         arquivo = self.dir / "c.md"
         arquivo.write_text("## Context\nnada\n", encoding="utf-8")
-        self.assertEqual(self.rodar("contrato", str(arquivo))[0], 2)
+        self.assertEqual(self.rodar("contract", str(arquivo))[0], 2)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ O perfil diz ao Fire como trabalhar num repositório. O Fire procura nesta ordem
 `scripts/project.py` é a autoridade das regras do formato. Confira um perfil com:
 
 ```bash
-python3 scripts/project.py validar .fire/project.md
+python3 scripts/project.py validate .fire/project.md
 ```
 
 ## Exemplo

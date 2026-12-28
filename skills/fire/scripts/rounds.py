@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Contabilidade mecânica da rodada do Fire (etapas 4 e 5): as conferências que não dependem de julgamento.
 
-Uso: python3 rounds.py antes <run_dir>
-     python3 rounds.py build <run_dir> [--relatorio round-NN-build-retry.md]
-     python3 rounds.py qa <run_dir> [--relatorio round-NN-qa-reask.md]
-     python3 rounds.py revisao <run_dir> [--relatorio review-NN-retry.md]
-    python3 rounds.py envio <run_dir>
-     python3 rounds.py obstaculos <run_dir> <Programador|QA>
-     python3 rounds.py sensiveis <run_dir>
+Uso: python3 rounds.py before <run_dir>
+     python3 rounds.py build <run_dir> [--report round-NN-build-retry.md]
+     python3 rounds.py qa <run_dir> [--report round-NN-qa-reask.md]
+     python3 rounds.py review <run_dir> [--report review-NN-retry.md]
+    python3 rounds.py submit <run_dir>
+     python3 rounds.py obstacles <run_dir> <Programador|QA>
+     python3 rounds.py sensitive <run_dir>
 
 `sensiveis`, antes do gate `contrato` (etapa 2): imprime, um por linha como `- <caminho>`, os arquivos de `## Arquivos`
 do contrato vigente que casam um glob de `caminhos_sensíveis` do perfil (`*` casa também `/`); sem nenhum, `-`.
@@ -48,7 +48,7 @@ QA proporcional: com a nota `qa proporcional rNN: <SHA anterior>..<SHA> (review-
 produto; vale só com a decisão `ajuste review-MM` sem bloqueante, sem `FAIL` de QA depois do `PASS` herdado e com
 `- E<n>: <motivo>` em `## Herança` para cada herdada; a contraprova só é exigida quando o diff toca `testes_caminhos`.
 Aceite visual, informativo: com a coluna `classe` na tabela `Aparência` do contrato, o `qa` imprime ainda as linhas
-`aparência: ...` de `appearance.py medidas` sobre `evidence/rNN-medidas-*.json` (commit igual ao HEAD), a linha
+`aparência: ...` de `appearance.py measurements` sobre `evidence/rNN-medidas-*.json` (commit igual ao HEAD), a linha
 `aparência: validador aprovado|reprovado; QA <veredito> (informativo)` e, com `PASS` do QA e o validador reprovado,
 `aparência: divergência: ...`. Elas não mudam o resultado nem o código de saída e ficam gravadas também em
 `<run_dir>/round-NN-qa[-reask]-aparencia.txt`, o registro do informativo por rodada.
@@ -132,7 +132,7 @@ def revisao(ex: Execucao, relatorio: str | None) -> tuple[list[str], list[str]]:
         raise request.Uso("run.md precisa de último commit validado e da próxima ação aguardar Revisor review-NN")
     validos = [f"review-{pedida[1]}.md", f"review-{pedida[1]}-retry.md"]
     if relatorio is not None and relatorio not in validos:
-        raise request.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
+        raise request.Uso(f"--report {relatorio!r}, esperado {' ou '.join(validos)}")
     texto = (ex.run_dir / (relatorio or validos[0])).read_text(encoding="utf-8")
     problemas: list[str] = []
     for ident, _, local in final.achados_da_revisao(texto):
@@ -542,7 +542,7 @@ def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
             if agora[chave] != anterior.get(chave):
                 problemas.append(f"checkout principal alterado: {rotulo} era {anterior.get(chave)!r}, agora {agora[chave]!r}")
     else:
-        problemas.append(f"{arquivo_antes.name}: ausente; rode `rounds.py antes` antes do pedido")
+        problemas.append(f"{arquivo_antes.name}: ausente; rode `rounds.py before` antes do pedido")
 
     contrato = ex.contrato()
     base = BASE.fullmatch(ex.run["base"])
@@ -566,7 +566,7 @@ def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
 
     arquivo_testes = ex.run_dir / f"testes-antes-r{nn}.txt"
     if not arquivo_testes.is_file():
-        problemas.append(f"{arquivo_testes.name}: ausente; rode `rounds.py antes` antes do pedido")
+        problemas.append(f"{arquivo_testes.name}: ausente; rode `rounds.py before` antes do pedido")
     else:
         antigos, atuais = arquivo_testes.read_text(encoding="utf-8").splitlines(), testes(ex)
         if atuais is None:
@@ -871,7 +871,7 @@ def informe_aparencia(ex: Execucao, relatorio: str) -> list[str]:
         problemas = [f"medidas ilegíveis: {erro}"]
     linhas = [f"aparência: {p}" for p in problemas[:20]]
     if len(problemas) > 20:
-        linhas.append(f"aparência: mais {len(problemas) - 20} problemas (appearance.py medidas)")
+        linhas.append(f"aparência: mais {len(problemas) - 20} problemas (appearance.py measurements)")
     linhas.append(f"aparência: validador {'reprovado' if problemas else 'aprovado'}; QA {veredito or '-'} "
                   "(informativo)")
     if veredito == "PASS" and problemas:
@@ -881,7 +881,7 @@ def informe_aparencia(ex: Execucao, relatorio: str) -> list[str]:
 
 def main(argv: list[str]) -> int:
     sub = argv[0] if argv else ""
-    if sub == "obstaculos":
+    if sub == "obstacles":
         if len(argv) != 3 or argv[2] not in request.PAPEIS:
             print(__doc__, file=sys.stderr)
             return 2
@@ -895,7 +895,7 @@ def main(argv: list[str]) -> int:
         if descartadas:
             print(f"descartados: {descartadas}")
         return 0
-    if sub == "sensiveis" and len(argv) == 2:
+    if sub == "sensitive" and len(argv) == 2:
         try:
             linhas = sensiveis(Execucao(Path(argv[1]), aceita_00=True))
         except (request.Uso, OSError, ValueError) as erro:
@@ -904,25 +904,25 @@ def main(argv: list[str]) -> int:
         print("\n".join(f"- {linha}" for linha in linhas) or "-")
         return 0
     relatorio = None
-    if sub in ("build", "qa", "revisao") and len(argv) == 4 and argv[2] == "--relatorio":
+    if sub in ("build", "qa", "review") and len(argv) == 4 and argv[2] == "--report":
         relatorio, argv = argv[3], argv[:2]
-    if sub not in ("antes", "build", "qa", "revisao", "envio") or len(argv) != 2:
+    if sub not in ("before", "build", "qa", "review", "submit") or len(argv) != 2:
         print(__doc__, file=sys.stderr)
         return 2
     try:
-        ex = Execucao(Path(argv[1]), *{"antes": ("testes_padrão", "testes_caminhos", "base_padrão"),
+        ex = Execucao(Path(argv[1]), *{"before": ("testes_padrão", "testes_caminhos", "base_padrão"),
                                        "build": ("testes_padrão", "testes_caminhos", "base_padrão"),
-                                       "qa": (), "revisao": (), "envio": ("gate_canônico",)}[sub])
+                                       "qa": (), "review": (), "submit": ("gate_canônico",)}[sub])
         tipos = {"build": ("build", "retry"), "qa": ("qa", "reask")}
         if sub in tipos:
             nome, sufixo = tipos[sub]
             validos = [f"round-{ex.nn}-{nome}.md", f"round-{ex.nn}-{nome}-{sufixo}.md"]
             if relatorio is not None and relatorio not in validos:
-                raise request.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
+                raise request.Uso(f"--report {relatorio!r}, esperado {' ou '.join(validos)}")
             relatorio = relatorio or validos[0]
-        linhas, pendentes = {"antes": lambda: antes(ex), "build": lambda: build(ex, relatorio),
-                             "qa": lambda: qa(ex, relatorio), "revisao": lambda: revisao(ex, relatorio),
-                             "envio": lambda: envio(ex)}[sub]()
+        linhas, pendentes = {"before": lambda: antes(ex), "build": lambda: build(ex, relatorio),
+                             "qa": lambda: qa(ex, relatorio), "review": lambda: revisao(ex, relatorio),
+                             "submit": lambda: envio(ex)}[sub]()
     except (request.Uso, OSError, ValueError) as erro:
         print(erro, file=sys.stderr)
         return 2
@@ -941,7 +941,7 @@ def main(argv: list[str]) -> int:
                                                                              encoding="utf-8")
         linhas.extend(informe)
     print("\n".join(linhas))
-    if sub != "envio":  # o envio confere tudo o que promete
+    if sub != "submit":  # o envio confere tudo o que promete
         print("não conferido: " + ("; ".join(pendentes) if pendentes else "-"))
     return 0 if aceito else 1
 

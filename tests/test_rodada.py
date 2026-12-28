@@ -118,7 +118,7 @@ class Base(unittest.TestCase):
 
 class AntesTest(Base):
     def test_grava_testes_e_checkout_e_nao_sobrescreve(self):
-        codigo, linhas = self.rodar("antes")
+        codigo, linhas = self.rodar("before")
         self.assertEqual((codigo, linhas), (0, ["ok", NAO_CONFERIDO]))
         testes = (self.run_dir / "testes-antes-r01.txt").read_text()
         self.assertEqual(testes, "func testUm\nfunc testDois\n")
@@ -126,7 +126,7 @@ class AntesTest(Base):
             (self.run_dir / "checkout-antes-r01.txt").read_text(),
             f"- worktree: {self.base}\n- checkout: {self.base}\n- base: {self.base}\n## status\n\n")
         antes = (self.run_dir / "checkout-antes-r01.txt").read_text()
-        codigo, linhas = self.rodar("antes")
+        codigo, linhas = self.rodar("before")
         self.assertEqual(codigo, 1)
         self.assertEqual(linhas[:2], [f"testes-antes-r01.txt: já existe em {self.run_dir}; não sobrescrito",
                                        f"checkout-antes-r01.txt: já existe em {self.run_dir}; não sobrescrito"])
@@ -134,53 +134,53 @@ class AntesTest(Base):
 
     def test_um_arquivo_existente_impede_gravar_o_outro(self):
         (self.run_dir / "checkout-antes-r01.txt").write_text("velho\n")
-        codigo, linhas = self.rodar("antes")
+        codigo, linhas = self.rodar("before")
         self.assertEqual(codigo, 1)
         self.assertEqual(linhas[0], f"checkout-antes-r01.txt: já existe em {self.run_dir}; não sobrescrito")
         self.assertFalse((self.run_dir / "testes-antes-r01.txt").exists())
 
     def test_status_do_checkout_principal_entra_no_arquivo(self):
         self.escrever(self.repo, "solto.txt", "x")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.assertEqual(rounds.ler_foto(self.run_dir / "checkout-antes-r01.txt")["status"], "?? solto.txt")
 
     def test_lista_de_testes_usa_regex_estendida(self):
         (self.run_dir / "projeto.md").write_text(
             (self.run_dir / "projeto.md").read_text().replace(
                 "testes_padrão: func test[A-Za-z0-9_]*", "testes_padrão: func testU[a-z]+|func testD[a-z]+"))
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.assertEqual((self.run_dir / "testes-antes-r01.txt").read_text(), "func testUm\nfunc testDois\n")
 
     def test_usa_a_rodada_vigente(self):
         self.gravar_run(rodada="03")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.assertTrue((self.run_dir / "testes-antes-r03.txt").is_file())
 
     def test_nao_toca_run_md_worktree_nem_checkout(self):
         run_md = (self.run_dir / "run.md").read_text()
-        self.rodar("antes")
+        self.rodar("before")
         self.assertEqual((self.run_dir / "run.md").read_text(), run_md)
         self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
         self.assertEqual(self.git(self.repo, "status", "--porcelain"), "")
 
     def test_uso_errado_e_entradas_ilegiveis_saem_com_2(self):
         self.assertEqual(rounds.main([]), 2)
-        self.assertEqual(rounds.main(["antes"]), 2)
-        self.assertEqual(rounds.main(["antes", str(self.run_dir), "extra"]), 2)
-        self.assertEqual(rounds.main(["antes", str(self.run_dir), "--relatorio", "x.md"]), 2)
+        self.assertEqual(rounds.main(["before"]), 2)
+        self.assertEqual(rounds.main(["before", str(self.run_dir), "extra"]), 2)
+        self.assertEqual(rounds.main(["before", str(self.run_dir), "--report", "x.md"]), 2)
         self.assertEqual(rounds.main(["depois", str(self.run_dir)]), 2)
         (self.run_dir / "projeto.md").unlink()
-        self.assertEqual(self.rodar("antes")[0], 2)
+        self.assertEqual(self.rodar("before")[0], 2)
         (self.run_dir / "run.md").unlink()
-        self.assertEqual(self.rodar("antes")[0], 2)
+        self.assertEqual(self.rodar("before")[0], 2)
 
     def test_run_md_sem_rodada_valida_sai_com_2(self):
         for rodada_ruim in ("00", "1", "x"):
             self.gravar_run(rodada=rodada_ruim)
-            self.assertEqual(self.rodar("antes")[0], 2, rodada_ruim)
+            self.assertEqual(self.rodar("before")[0], 2, rodada_ruim)
 
     def test_cli(self):
-        feito = subprocess.run([sys.executable, str(SCRIPT), "antes", str(self.run_dir)], capture_output=True, text=True)
+        feito = subprocess.run([sys.executable, str(SCRIPT), "before", str(self.run_dir)], capture_output=True, text=True)
         self.assertEqual((feito.returncode, feito.stdout), (0, f"ok\n{NAO_CONFERIDO}\n"), feito.stderr)
 
 
@@ -191,7 +191,7 @@ class SensiveisTest(Base):
             "- testes_caminhos:", f"- caminhos_sensíveis: {globs}\n- testes_caminhos:", 1))
         self.gravar_run(rodada=rodada, fase="contrato")
         self.gravar_contrato(arquivos=arquivos)
-        return self.rodar("sensiveis")
+        return self.rodar("sensitive")
 
     def test_lista_os_arquivos_do_contrato_que_casam(self):
         self.assertEqual(self.preparar(".gitlab-ci.yml;App/New Login/*", (
@@ -208,13 +208,13 @@ class SensiveisTest(Base):
         self.gravar_contrato(arquivos=("Sources/A.swift",))
         projeto = self.run_dir / "projeto.md"
         projeto.write_text(projeto.read_text().replace("- caminhos_sensíveis: -\n", ""))
-        self.assertEqual(self.rodar("sensiveis"), (0, ["-"]))
+        self.assertEqual(self.rodar("sensitive"), (0, ["-"]))
 
     def test_base_ilegivel_sai_com_2(self):
         self.preparar("Sources/*", ("Sources/",))
         run = self.run_dir / "run.md"
         run.write_text(run.read_text().replace(self.base, "a" * 40))
-        self.assertEqual(self.rodar("sensiveis"), (2, []))
+        self.assertEqual(self.rodar("sensitive"), (2, []))
 
 
 class BuildBase(Base):
@@ -237,7 +237,7 @@ class BuildBase(Base):
         return alvo
 
     def entrega(self, **troca) -> str:
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar()
         self.relatorio(troca.pop("commit", commit), **troca)
         return commit
@@ -286,11 +286,11 @@ class BuildTest(BuildBase):
     def test_retry_por_relatorio(self):
         commit = self.entrega()
         self.relatorio(commit, nome="round-01-build-retry.md")
-        self.assertEqual(self.rodar("build", "--relatorio", "round-01-build-retry.md"),
+        self.assertEqual(self.rodar("build", "--report", "round-01-build-retry.md"),
                          (0, ["ok", NAO_CONFERIDO]))
         self.assertTrue((self.run_dir / "round-01-build-retry.md").is_file())
-        self.assertEqual(self.rodar("build", "--relatorio", "round-02-build-retry.md")[0], 2)
-        self.assertEqual(self.rodar("build", "--relatorio", "../x.md")[0], 2)
+        self.assertEqual(self.rodar("build", "--report", "round-02-build-retry.md")[0], 2)
+        self.assertEqual(self.rodar("build", "--report", "../x.md")[0], 2)
 
     def test_relatorio_ausente(self):
         self.entrega()
@@ -322,7 +322,7 @@ class BuildTest(BuildBase):
         self.assertIn(f"commit: {'a' * 40} não existe na worktree", problemas)
 
     def test_commit_diferente_do_head(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         velho = self.commitar()
         self.commitar({"Sources/B.swift": "let b = 1\n"})
         self.relatorio(velho)
@@ -332,7 +332,7 @@ class BuildTest(BuildBase):
         self.assertTrue(self.problemas(linhas)[0].startswith(f"commit: {velho}, HEAD da worktree é "))
 
     def test_head_nao_e_novo(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.relatorio(self.base)
         codigo, linhas = self.rodar("build")
         self.assertEqual(codigo, 1)
@@ -353,7 +353,7 @@ class BuildTest(BuildBase):
             self.escrever(self.run_dir, "pedidos/programador-r01-gate-1.md", "x")
         self.commitar({"docs/README.md": "ontologia\n"})
         self.gravar_run(rodada="02")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.tdd({"Sources/A.swift": "let a = 3\n"})
         self.relatorio(commit, "round-02-build.md", rodada="02")
         return self.rodar("build")
@@ -373,14 +373,14 @@ class BuildTest(BuildBase):
         self.escrever(self.run_dir, "pedidos/programador-r01-gate-1.md", "x")
         self.commitar({"docs/README.md": "ontologia\n"})
         self.gravar_run(rodada="02")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.relatorio(self.tdd({"Package.swift": "x\n"}), "round-02-build.md", rodada="02")
         codigo, linhas = self.rodar("build")
         self.assertEqual((codigo, self.problemas(linhas)),
                          (1, [f"diff {self.base[:12]}..HEAD fora de ## Arquivos: Package.swift"]))
 
     def test_diff_fora_de_arquivos(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar({"Sources/A.swift": "let a = 2\n", "Package.swift": "x\n", "Sourcesx/B.swift": "y\n",
                                 "DemoAppTests/ATests.swift": TESTES + "func testTres() {}\n"})
         self.relatorio(commit)
@@ -390,7 +390,7 @@ class BuildTest(BuildBase):
 
     def test_comentario_depois_do_caminho_em_arquivos_nao_reprova(self):
         self.gravar_contrato(arquivos=("`Sources/` (só o A.swift)", "DemoAppTests/ — testes novos"))
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar({"Sources/A.swift": "let a = 2\n", "Package.swift": "x\n",
                                 "DemoAppTests/ATests.swift": TESTES + "func testTres() {}\n"})
         self.relatorio(commit)
@@ -401,7 +401,7 @@ class BuildTest(BuildBase):
     def test_conhecimento_declarado_precisa_estar_no_diff(self):
         self.gravar_contrato(arquivos=("Sources/", "DemoAppTests/", "docs/"),
                              conhecimento="- documento: docs/x.md\n- adr: docs/adr.md")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar({"Sources/A.swift": "let a = 2\n", "docs/adr.md": "adr\n"})
         self.relatorio(commit)
         codigo, linhas = self.rodar("build")
@@ -427,7 +427,7 @@ class BuildTest(BuildBase):
 
     def test_teste_apagado_fica_para_o_orquestrador_com_os_nomes_e_as_contagens(self):
         """Decidir se o contrato muda o comportamento do teste é julgamento: a queda não é problema duro."""
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar({"DemoAppTests/ATests.swift": "import XCTest\nfunc testUm() {}\n"})
         self.relatorio(commit)
         codigo, linhas = self.rodar("build")
@@ -437,7 +437,7 @@ class BuildTest(BuildBase):
             "remover só se o contrato muda o comportamento dele): func testDois"))
 
     def test_teste_renomeado_fica_para_o_orquestrador(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         commit = self.commitar({"DemoAppTests/ATests.swift": "import XCTest\nfunc testUm() {}\nfunc testDoisB() {}\n"})
         self.relatorio(commit)
         codigo, linhas = self.rodar("build")
@@ -523,8 +523,8 @@ class BuildTest(BuildBase):
         codigo, linhas = self.rodar("build")
         self.assertEqual(codigo, 1)
         self.assertEqual(self.problemas(linhas), [
-            "checkout-antes-r01.txt: ausente; rode `rounds.py antes` antes do pedido",
-            "testes-antes-r01.txt: ausente; rode `rounds.py antes` antes do pedido"])
+            "checkout-antes-r01.txt: ausente; rode `rounds.py before` antes do pedido",
+            "testes-antes-r01.txt: ausente; rode `rounds.py before` antes do pedido"])
 
     def test_nunca_grava_run_md_nem_altera_checkout(self):
         self.entrega()
@@ -542,7 +542,7 @@ class VermelhoTest(BuildBase):
     CODIGO = {"Sources/A.swift": "let a = 2\n"}
 
     def entregar(self, *commits: dict[str, str], vermelho: list[str] | None) -> list[str]:
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         shas = [Base.commitar(self, c) for c in commits]
         self.relatorio(shas[-1], vermelho=vermelho)
         return shas
@@ -568,7 +568,7 @@ class VermelhoTest(BuildBase):
         self.assertEqual(self.build()[1], ["Vermelho: 'make test' saiu com 0; vermelho é código de saída diferente de 0"])
 
     def test_commit_misto_reprova(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         misto = Base.commitar(self, {**self.TESTE, **self.CODIGO})
         self.relatorio(misto, vermelho=[f"make test → 65; commit: {misto}; testTres"])
         codigo, linhas = self.build()
@@ -576,7 +576,7 @@ class VermelhoTest(BuildBase):
         self.assertEqual(linhas, [f"Vermelho: commit {misto[:12]} toca código fora de testes_caminhos: Sources/A.swift"])
 
     def test_commit_de_codigo_antes_do_teste_reprova(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         Base.commitar(self, self.CODIGO)
         teste = Base.commitar(self, self.TESTE)
         self.relatorio(teste, vermelho=[f"make test → 65; commit: {teste}; testTres"])
@@ -585,7 +585,7 @@ class VermelhoTest(BuildBase):
         self.assertTrue(linhas[0].startswith(f"Vermelho: commit {teste[:12]} vem depois do primeiro commit de código"))
 
     def test_commit_fora_da_rodada_reprova(self):
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         Base.commitar(self, self.TESTE)
         commit = Base.commitar(self, self.CODIGO)
         outro = "0" * 39 + "1"
@@ -614,7 +614,7 @@ class VermelhoTest(BuildBase):
         self.relatorio(self.git(self.wt, "rev-parse", "HEAD"), vermelho=[f"make test → 65; commit: {teste1}; testTres"])
         self.assertEqual(self.build()[0], 0)
         self.gravar_run(rodada="02")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         Base.commitar(self, {"Sources/A.swift": "let a = 3\n"})
         self.relatorio(self.git(self.wt, "rev-parse", "HEAD"), "round-02-build.md", rodada="02",
                        vermelho=[f"make test → 65; commit: {teste1}; testTres"])
@@ -637,7 +637,7 @@ class VermelhoVerificarTest(BuildBase):
             projeto.write("- vermelho: verificar\n")
 
     def entregar(self, comando: str) -> tuple[str, str]:
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         teste = Base.commitar(self, {"DemoAppTests/ATests.swift": TESTES + "func testTres() {}\n",
                                      "DemoAppTests/Makefile": self.MAKEFILE})
         codigo = Base.commitar(self, {"Sources/A.swift": "let a = 2\n"})
@@ -730,7 +730,7 @@ class BuildComOntologiaTest(BuildBase):
         with (self.run_dir / "run.md").open("a") as run:
             run.write("- 2026-11-13T19:08:00Z ontologia: indisponível na base\n")
         self.gravar_contrato(arquivos=("Sources/", "DemoAppTests/", "Makefile"), ontologia="- indisponível na base")
-        self.assertEqual(self.rodar("antes")[0], 0)
+        self.assertEqual(self.rodar("before")[0], 0)
         self.teste_vermelho = self.commitar({"DemoAppTests/ATests.swift": TESTES + "func testTres() {}\n"})
         commit = self.commitar({"Sources/A.swift": "let a = 2\n", "Makefile": "ontology-diff:\n\t@true\n"})
         self.relatorio(commit)
@@ -977,9 +977,9 @@ class QaTest(QaBase):
 
     def test_reask(self):
         self.relatorio(nome="round-01-qa-reask.md")
-        self.assertEqual(self.resultado("--relatorio", "round-01-qa-reask.md")[:2],
+        self.assertEqual(self.resultado("--report", "round-01-qa-reask.md")[:2],
                          (0, ["ok", "resultado: PASS formal"]))
-        self.assertEqual(self.rodar("qa", "--relatorio", "round-01-qa-outro.md")[0], 2)
+        self.assertEqual(self.rodar("qa", "--report", "round-01-qa-outro.md")[0], 2)
 
     def test_perfil_sem_gate_ou_contrato_ausente_saem_com_2(self):
         self.relatorio()
@@ -995,7 +995,7 @@ class QaTest(QaBase):
 
 
 class EnvioTest(Base):
-    """`rounds.py envio`: o handoff só aparece com o gate em 0 e uma revisão, os dois no `HEAD` validado."""
+    """`rounds.py submit`: o handoff só aparece com o gate em 0 e uma revisão, os dois no `HEAD` validado."""
 
     def setUp(self):
         super().setUp()
@@ -1026,11 +1026,11 @@ class EnvioTest(Base):
         (self.run_dir / nome).write_text(f"# Revisão\n- commit: {commit or self.commit}\n- veredito: APROVA\n")
 
     def defeito(self, *problemas: str):
-        codigo, linhas = self.rodar("envio")
+        codigo, linhas = self.rodar("submit")
         self.assertEqual((codigo, linhas), (1, list(problemas)))
 
     def test_gate_e_revisao_no_head_liberam(self):
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
 
     def test_sem_revisao(self):
         (self.run_dir / "review-01.md").unlink()
@@ -1043,7 +1043,7 @@ class EnvioTest(Base):
     def test_vale_a_ultima_revisao_e_o_retry_vence(self):
         self.review(commit=self.base)
         self.review("review-01-retry.md")
-        self.assertEqual(self.rodar("envio")[0], 0)
+        self.assertEqual(self.rodar("submit")[0], 0)
         self.review("review-02.md", commit=self.base)
         self.defeito(f"review-02.md é do commit {self.base!r}, HEAD da worktree é {self.commit}")
 
@@ -1073,7 +1073,7 @@ class EnvioTest(Base):
         self.gate(codigo="2")  # a última nota da rodada vale
         self.defeito("gate do Orquestrador → código 2, esperado 0")
         self.gate(codigo="0")
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
 
     def test_nota_do_gate_de_execucao_antiga_e_de_outra_rodada(self):
         self.gate(nota="gate reexecutado r01")  # a nota da reexecução antiga não vale como a do gate
@@ -1086,7 +1086,7 @@ class EnvioTest(Base):
     def test_contagem_de_testes_do_log_do_gate_fica_com_o_revisor(self):
         """O log real mistura contadores (xcsift, Swift Testing, bundle vazio): o script não o varre."""
         self.gate(log="✔ Test run with 0 tests passed after 0.001 seconds.\npassed_tests: 1891\n")
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
 
     def test_gate_de_outro_head(self):
         """A evidência traz o SHA do HEAD avaliado: gate de outro commit não vale."""
@@ -1112,7 +1112,7 @@ class EnvioTest(Base):
         """O destino que o `ambiente.md` registra para a execução (aqui o UDID) vale como o RUN_ID."""
         (self.run_dir / "ambiente.md").write_text(f"- worktree: {self.wt}\n- simulador: {UDID}\n- teardown: x\n")
         self.gate(comando=GATE.replace(f"fire-{RUN_ID}", UDID))
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
         self.gate(comando=GATE.replace(f"fire-{RUN_ID}", OUTRO_UDID))
         self.defeito(f"gate do Orquestrador com destino {OUTRO_UDID!r}, que não é desta execução "
                      f"({RUN_ID} ou UDID registrado em ambiente.md)")
@@ -1121,7 +1121,7 @@ class EnvioTest(Base):
         self.gate(comando="make verify-lite")
         with (self.run_dir / "run.md").open("a") as run:
             run.write("- 2026-11-13T19:41:00Z gate_canônico efetivo: make verify-lite\n")
-        self.assertEqual(self.rodar("envio"), (0, ["ok"]))
+        self.assertEqual(self.rodar("submit"), (0, ["ok"]))
 
 
 class QaReduzidoTest(QaBase):
@@ -1364,7 +1364,7 @@ class ObstaculosTest(Base):
         (self.run_dir / nome).write_text(f"# Rodada\n- execução: {RUN_ID}\n## Obstáculos\n{corpo}## Observações\n- -\n")
 
     def obstaculos(self, papel: str) -> tuple[int, list[str]]:
-        return self.rodar("obstaculos", papel)
+        return self.rodar("obstacles", papel)
 
     def test_rodada_01_imprime_so_traco(self):
         self.relatorio("round-01-build.md", "make x → erro; contorno: y; fonte: z")
@@ -1426,8 +1426,8 @@ class ObstaculosTest(Base):
         self.assertEqual(self.obstaculos("QA")[0], 2)
 
     def test_uso_errado_e_run_md_ilegivel_saem_com_2(self):
-        self.assertEqual(self.rodar("obstaculos", "Orquestrador")[0], 2)
-        self.assertEqual(self.rodar("obstaculos")[0], 2)
+        self.assertEqual(self.rodar("obstacles", "Orquestrador")[0], 2)
+        self.assertEqual(self.rodar("obstacles")[0], 2)
         (self.run_dir / "run.md").unlink()
         self.assertEqual(self.obstaculos("QA")[0], 2)
 
@@ -1486,7 +1486,7 @@ class QaAparenciaTest(QaBase):
 
 
 class Revisao(Base):
-    """`rounds.py revisao`: todo `Local` do `review-NN.md` cita `caminho:linha` existente no commit validado."""
+    """`rounds.py review`: todo `Local` do `review-NN.md` cita `caminho:linha` existente no commit validado."""
 
     def preparar(self, locais: list[str]) -> str:
         commit = self.commitar()
@@ -1502,12 +1502,12 @@ class Revisao(Base):
 
     def test_citacao_existente_passa(self):
         self.preparar(["Sources/A.swift:1", "`DemoAppTests/ATests.swift:2-3`", "Sources/A.swift:1; Sources/A.swift:1"])
-        codigo, saida = self.rodar("revisao")
+        codigo, saida = self.rodar("review")
         self.assertEqual((codigo, saida[0]), (0, "ok"), saida)
 
     def test_local_sem_linha_arquivo_ausente_e_linha_fora_reprovam(self):
         self.preparar(["Sources/A.swift", "Sources/Nao.swift:1", "Sources/A.swift:99"])
-        codigo, saida = self.rodar("revisao")
+        codigo, saida = self.rodar("review")
         self.assertEqual(codigo, 1)
         self.assertTrue(any(l.startswith("F1: Local sem caminho:linha") for l in saida), saida)
         self.assertTrue(any(l.startswith("F2: Sources/Nao.swift não existe") for l in saida), saida)
@@ -1517,12 +1517,12 @@ class Revisao(Base):
         self.preparar(["Sources/A.swift"])
         (self.run_dir / "review-01-retry.md").write_text(
             "| Id | Severidade | Local | Achado | Sugestão |\n|---|---|---|---|---|\n| F1 | menor | Sources/A.swift:1 | x | y |\n")
-        self.assertEqual(self.rodar("revisao", "--relatorio", "review-01-retry.md")[0], 0)
-        self.assertEqual(self.rodar("revisao", "--relatorio", "review-02.md")[0], 2)
+        self.assertEqual(self.rodar("review", "--report", "review-01-retry.md")[0], 0)
+        self.assertEqual(self.rodar("review", "--report", "review-02.md")[0], 2)
 
     def test_sem_proxima_acao_de_revisor_sai_2(self):
         self.commitar()
-        self.assertEqual(self.rodar("revisao")[0], 2)
+        self.assertEqual(self.rodar("review")[0], 2)
 
 
 if __name__ == "__main__":

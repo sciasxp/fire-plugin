@@ -55,7 +55,7 @@ class ColetarTest(unittest.TestCase):
         return texto
 
     def test_texto_sem_chave_usa_o_slug(self):
-        campos = self.campos(self.coletar("texto", "--tipo", "Bug", entrada="Ação não salva\n\nAo tocar em salvar."))
+        campos = self.campos(self.coletar("text", "--type", "Bug", entrada="Ação não salva\n\nAo tocar em salvar."))
         self.assertEqual((campos["ticket"], campos["chave"], campos["slug"], campos["tipo"]),
                          ("acao-nao-salva", "não", "acao-nao-salva", "Bug"))
         self.assertEqual(campos["run_dir"], str(self.out / "acao-nao-salva" / RUN_ID))
@@ -66,7 +66,7 @@ class ColetarTest(unittest.TestCase):
     def test_arquivo_com_chave_no_titulo(self):
         arquivo = self.tmp / "tarefa.md"
         arquivo.write_text("nota\n# PROJ-12: Novo filtro\ncorpo\n")
-        campos = self.campos(self.coletar("arquivo", str(arquivo)))
+        campos = self.campos(self.coletar("file", str(arquivo)))
         self.assertEqual((campos["ticket"], campos["chave"], campos["título"]), ("PROJ-12", "sim", "Novo filtro"))
         self.assertIn("## Descrição\nnota\ncorpo\n", self.ticket(campos))
 
@@ -96,7 +96,7 @@ class ColetarTest(unittest.TestCase):
     def test_falha_sai_2_com_motivo_e_sem_pasta(self):
         self.falso("gh", {}, codigo=1)
         casos = {"origem falhou": ("github", "7"), "ref que vira opção": ("github", "7 --web"),
-                 "texto vazio": ("texto",), "arquivo ausente": ("arquivo", str(self.tmp / "nao-existe"))}
+                 "texto vazio": ("text",), "arquivo ausente": ("file", str(self.tmp / "nao-existe"))}
         for nome, args in casos.items():
             with self.subTest(nome):
                 feito = self.coletar(*args)
@@ -109,14 +109,14 @@ class ColetarTest(unittest.TestCase):
         self.assertIn("fora do formato esperado", self.coletar("github", "7").stdout)
 
     def test_run_id_repetido_nao_sobrescreve(self):
-        self.campos(self.coletar("texto", entrada="Tarefa\num"))
-        feito = self.coletar("texto", entrada="Tarefa\ndois")
+        self.campos(self.coletar("text", entrada="Tarefa\num"))
+        feito = self.coletar("text", entrada="Tarefa\ndois")
         self.assertEqual(feito.returncode, 2)
         self.assertIn("já existe", feito.stdout)
         self.assertIn("um", (self.out / "tarefa" / RUN_ID / "ticket.md").read_text())
 
     def test_uso_errado_sai_1(self):
-        for args in (("texto", "x"), ("github",), ("jira", "PROJ-1")):
+        for args in (("text", "x"), ("github",), ("jira", "PROJ-1")):
             with self.subTest(args):
                 self.assertEqual(self.coletar(*args).returncode, 1)
 
