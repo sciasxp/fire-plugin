@@ -4,7 +4,7 @@ Uma plataforma é o arquivo `plataformas/<id>.md` que diz ao Fire como construir
 
 ## Formato
 
-Os campos `- campo: valor` (`plataforma`, `id`, `ferramentas`, `sonda`, `placeholder`, `campos_do_perfil`) e as seções `## Preflight`, `## Recursos` e `## Teardown`, mais `## Hosts`, `## Validação visual` e `## Testes novos` opcionais. As regras do formato estão em `scripts/perfil.py`, que é a autoridade: este README não as repete.
+Os campos `- campo: valor` (`plataforma`, `id`, `ferramentas`, `sonda`, `placeholder`, `campos_do_perfil`) e as seções `## Preflight`, `## Recursos` e `## Teardown`, mais `## Hosts`, `## Validação visual` e `## Testes novos` opcionais. As regras do formato estão em `scripts/project.py`, que é a autoridade: este README não as repete.
 
 Cada seção diz ao orquestrador:
 

@@ -1,25 +1,25 @@
 #!/usr/bin/env python3
 """Wrapper por etapa do Fire: junta em um comando o que o SKILL pedia em vários passos soltos.
-Uso: python3 etapa.py abrir --cwd <dir> [--nome <projeto>] [--perfis <dir>]
+Uso: python3 step.py abrir --cwd <dir> [--nome <projeto>] [--perfis <dir>]
 `abrir`, na etapa 1 e antes de criar `<run_dir>`: imprime `identidade: macos:<IOPlatformUUID>:<usuário>` (de `ioreg
 -rd1 -c IOPlatformExpertDevice` e `id -un`, achados pelo `PATH`) ou `identidade: linux:<machine-id>:<usuário>` (de
-`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `perfil.py selecionar`) e a ficha: `raízes:`
+`/etc/machine-id`), `perfil: <caminho absoluto>` (a seleção de `project.py selecionar`) e a ficha: `raízes:`
 (absolutas, padrão só para variável vazia), `repositório:`, `confiança:` (`dispensada`, com o perfil fora do
 repositório; `aprovada`; ou `pendente <hash>`, seguida de uma linha `comando: <campo>: <valor>` por comando do
 perfil), `origin:`, `permissão:` (só com `CLAUDE_PID`) e, depois de `--- perfil ---`, o perfil com todos os campos; só
 lê, não grava nada, e sai com 0. A identidade vem antes de qualquer consulta a perfis: se ela não está disponível, sai com 2 e imprime só
 `motivo: identidade indisponível: <detalhe>`. Sem perfil único e válido, sai com 2 e imprime em stdout `motivo:
-<texto>`, `candidatos: <a;b>`, como o `perfil.py selecionar`, e uma linha `candidato: <nome> | <repositório>` por
-candidato (`-` se o perfil não se lê). `--perfis` tem o padrão do `perfil.py selecionar`.
+<texto>`, `candidatos: <a;b>`, como o `project.py selecionar`, e uma linha `candidato: <nome> | <repositório>` por
+candidato (`-` se o perfil não se lê). `--perfis` tem o padrão do `project.py selecionar`.
 `identidade`, na retomada e no teardown: imprime só a linha `identidade:`; saída 2 como no `abrir`.
 `worktree <run_dir>`, na etapa 3: cria a worktree a partir do SHA de `base` (ou confere a já registrada), grava
 `branch` e `worktree` em `run.md` e `ambiente.md`, cria `<insumos>` e roda o `preparo_worktree` de `projeto.md`.
 Imprime `branch:`, `worktree:`, `insumos:` e `preparo:` (`<código>` ou `-`). Saída 1: colisão de branch ou de
 worktree (`colisão: ...`), manifesto divergente (`manifesto divergente: <campo> ...`) ou preparo diferente de 0
 (`preparo: <código>` e `erro: <primeira linha>`). Saída 2: `motivo: <texto>` em stderr.
-`build <run_dir> [--relatorio <nome>]`, na etapa 4 (passo 3): roda `rodada.py build` (saídas 1 e 2 voltam como
-estão, sem nota) e grava a nota `build rNN: rodada.py 0`. Não roda o gate. Com a nota e o relatório já em `<run_dir>`
-(retomada, reask) não repete o `rodada.py build` (`build rNN: rodada.py 0 (já registrado)`). Saída 2, `motivo:
+`build <run_dir> [--relatorio <nome>]`, na etapa 4 (passo 3): roda `rounds.py build` (saídas 1 e 2 voltam como
+estão, sem nota) e grava a nota `build rNN: rounds.py 0`. Não roda o gate. Com a nota e o relatório já em `<run_dir>`
+(retomada, reask) não repete o `rounds.py build` (`build rNN: rounds.py 0 (já registrado)`). Saída 2, `motivo:
 <texto>` em stderr: `HEAD` diferente do `commit` que o build aceitou.
 `gate <run_dir> [--repetir] [--correcao]`, só na revisão (`modos/revisao.md`): com `fase: revisao`, o `HEAD` igual ao
 `último commit validado` e a worktree limpa, roda o gate do Orquestrador (`rodada.comando_do_gate`) na worktree, com a
@@ -45,18 +45,18 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import artefatos  # noqa: E402
+import artifacts  # noqa: E402
 import final  # noqa: E402
-import pedido  # noqa: E402
-import perfil  # noqa: E402
-import registro  # noqa: E402
-import rodada  # noqa: E402
+import request  # noqa: E402
+import project  # noqa: E402
+import record  # noqa: E402
+import rounds  # noqa: E402
 
 PLATAFORMA_UUID = re.compile(r'"IOPlatformUUID"\s*=\s*"([^"]+)"')
 
 
 class Indisponivel(Exception):
-    """Dado da máquina que o `etapa.py` não conseguiu obter; `motivo` é uma linha só."""
+    """Dado da máquina que o `step.py` não conseguiu obter; `motivo` é uma linha só."""
     def __init__(self, motivo: str):
         super().__init__(motivo)
         self.motivo = motivo
@@ -111,12 +111,12 @@ def raizes(ambiente=None) -> str:
 
 def confianca(caminho: Path, dados: dict[str, str]) -> list[str]:
     """Linha `confiança:` e, com a aprovação pendente, os comandos que o humano precisa ver."""
-    if not perfil.do_repositorio(caminho):
+    if not project.do_repositorio(caminho):
         return ["confiança: dispensada (perfil fora do repositório)"]
-    if perfil.aprovado(caminho, dados):
+    if project.aprovado(caminho, dados):
         return ["confiança: aprovada"]
-    return [f"confiança: pendente {perfil.impressao(dados)}",
-            *(f"comando: {campo}: {valor}" for campo, valor in perfil.comandos(dados).items())]
+    return [f"confiança: pendente {project.impressao(dados)}",
+            *(f"comando: {campo}: {valor}" for campo, valor in project.comandos(dados).items())]
 
 
 def origin(repositorio: Path) -> str:
@@ -124,7 +124,7 @@ def origin(repositorio: Path) -> str:
     try:
         feito = subprocess.run(
             ["git", "-C", str(repositorio), "remote", "get-url", "origin"], capture_output=True, text=True, timeout=10,
-            env={chave: valor for chave, valor in os.environ.items() if chave not in perfil.GIT_DO_AMBIENTE})
+            env={chave: valor for chave, valor in os.environ.items() if chave not in project.GIT_DO_AMBIENTE})
     except (OSError, subprocess.TimeoutExpired):
         return "origin: -"
     url = feito.stdout.strip()
@@ -179,18 +179,18 @@ def _cli_abrir(cwd: Path, nome: str | None, perfis: Path) -> int:
         print(f"motivo: identidade indisponível: {erro.motivo}")
         return 2
     try:
-        escolhido = perfil.selecionar(perfis, cwd, nome)
-    except perfil.SelecaoIndefinida as erro:
+        escolhido = project.selecionar(perfis, cwd, nome)
+    except project.SelecaoIndefinida as erro:
         print(f"motivo: {erro.motivo}")
         print(f"candidatos: {';'.join(erro.candidatos)}")
         for candidato in erro.candidatos:
             print(_candidato(perfis, candidato))
         return 2
-    dados = perfil.carregar_perfil(escolhido)
+    dados = project.carregar_perfil(escolhido)
     repositorio = Path(dados["repositório"]).expanduser()
     linhas = [f"identidade: {quem}", f"perfil: {escolhido}", raizes(), f"repositório: {repositorio}",
               *confianca(escolhido, dados), origin(repositorio), permissao(), "--- perfil ---",
-              *(f"- {campo}: {dados[campo]}" for campo in (*perfil.CAMPOS, *perfil.CAMPOS_OPCIONAIS)),
+              *(f"- {campo}: {dados[campo]}" for campo in (*project.CAMPOS, *project.CAMPOS_OPCIONAIS)),
               "## Pilha", dados["pilha"]]
     print("\n".join(linha for linha in linhas if linha is not None))
     return 0
@@ -208,8 +208,8 @@ def _cli_identidade() -> int:
 def _candidato(perfis: Path, nome: str) -> str:
     """`candidato: <nome> | <repositório>` para o gate `projeto`; perfil ilegível sai com `-`."""
     try:
-        dados = perfil.carregar(perfis / f"{nome}.md")
-    except (OSError, UnicodeDecodeError, ValueError, perfil.PerfilInvalido):
+        dados = project.carregar(perfis / f"{nome}.md")
+    except (OSError, UnicodeDecodeError, ValueError, project.PerfilInvalido):
         return f"candidato: {nome} | -"
     repositorio = Path(dados.get("repositório", "-")).expanduser()
     return f"candidato: {nome} | {repositorio}"
@@ -227,7 +227,7 @@ def gravar_campos(arquivo: Path, valores: dict[str, str]) -> None:
             cabecalho, trocas = re.subn(rf"(?m)^- {re.escape(campo)}: .*$", lambda _: f"- {campo}: {valor}",
                                         cabecalho, count=1)
             if not trocas:
-                raise pedido.Uso(f"campo {campo!r} ausente em {arquivo}")
+                raise request.Uso(f"campo {campo!r} ausente em {arquivo}")
         temporario = arquivo.with_name(arquivo.name + ".campos.tmp")
         with temporario.open("w", encoding="utf-8") as saida:
             saida.write(cabecalho + separador + resto)
@@ -240,8 +240,8 @@ def rodar_no_shell(comando: str, cwd: Path, saida=subprocess.PIPE, envoltorio: s
     """`/bin/sh -c <comando>` em `cwd`, sem `GIT_*` do ambiente, stdout e stderr juntos em `saida` (arquivo aberto
     ou `subprocess.PIPE`). `stdout` do resultado é o texto, ou `None` quando `saida` é arquivo.
     `envoltorio` é o do perfil (`rodada.envolver`)."""
-    ambiente = {chave: valor for chave, valor in os.environ.items() if chave not in perfil.GIT_DO_AMBIENTE}
-    return subprocess.run(rodada.envolver(["/bin/sh", "-c", comando], envoltorio), cwd=cwd, env=ambiente, text=True,
+    ambiente = {chave: valor for chave, valor in os.environ.items() if chave not in project.GIT_DO_AMBIENTE}
+    return subprocess.run(rounds.envolver(["/bin/sh", "-c", comando], envoltorio), cwd=cwd, env=ambiente, text=True,
                           encoding="utf-8", errors="replace", stdout=saida, stderr=subprocess.STDOUT)
 
 
@@ -249,7 +249,7 @@ def _campos_de(arquivo: Path) -> dict[str, str]:
     """Campos `- campo: valor` antes do primeiro `## `, como `pedido.ler_run`, para um arquivo que não é `run.md`."""
     campos: dict[str, str] = {}
     for linha in arquivo.read_text(encoding="utf-8").split("\n## ", 1)[0].splitlines():
-        if casou := pedido.CAMPO_RUN.fullmatch(linha.strip()):
+        if casou := request.CAMPO_RUN.fullmatch(linha.strip()):
             campos.setdefault(casou[1].strip(), casou[2].strip())
     return campos
 
@@ -257,14 +257,14 @@ def _campos_de(arquivo: Path) -> dict[str, str]:
 def _exigir(campos: dict[str, str], nomes: tuple[str, ...], arquivo: str) -> None:
     for nome in nomes:
         if nome not in campos:
-            raise pedido.Uso(f"campo {nome!r} ausente em {arquivo}")
+            raise request.Uso(f"campo {nome!r} ausente em {arquivo}")
 
 
 def _worktrees(repo: Path) -> list[tuple[str, str | None]]:
     """(caminho real, branch) de cada worktree de `git worktree list --porcelain`; branch `None` se destacada."""
-    feito = rodada.git(repo, "worktree", "list", "--porcelain")
+    feito = rounds.git(repo, "worktree", "list", "--porcelain")
     if feito.returncode != 0:
-        raise pedido.Uso(f"git worktree list falhou em {repo}: {_uma_linha(feito.stderr)}")
+        raise request.Uso(f"git worktree list falhou em {repo}: {_uma_linha(feito.stderr)}")
     itens: list[tuple[str, str | None]] = []
     for linha in feito.stdout.splitlines():
         if linha.startswith("worktree "):
@@ -280,12 +280,12 @@ def _uma_linha(texto: str) -> str:
 
 def _colisoes(repo: Path, remoto: str, branch: str, worktree: Path, existentes: list[tuple[str, str | None]]) -> list[str]:
     achadas: list[str] = []
-    if rodada.git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0:
+    if rounds.git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}").returncode == 0:
         achadas.append(f"colisão: branch {branch} (local)")
     if remoto == "origin":
-        feito = rodada.git(repo, "ls-remote", "origin", f"refs/heads/{branch}")
+        feito = rounds.git(repo, "ls-remote", "origin", f"refs/heads/{branch}")
         if feito.returncode != 0:
-            raise pedido.Uso(f"git ls-remote origin falhou: {_uma_linha(feito.stderr)}")
+            raise request.Uso(f"git ls-remote origin falhou: {_uma_linha(feito.stderr)}")
         if feito.stdout.strip():
             achadas.append(f"colisão: branch {branch} (origin)")
     if os.path.realpath(worktree) in {caminho for caminho, _ in existentes} or worktree.exists():
@@ -296,7 +296,7 @@ def _colisoes(repo: Path, remoto: str, branch: str, worktree: Path, existentes: 
 def _preparo(run_dir: Path, comando: str, worktree: Path) -> int:
     """Roda o `preparo_worktree` na worktree e grava a nota `preparo: <código>`; imprime o código e, se não é 0, o `erro:`."""
     feito = rodar_no_shell(comando.replace("{WORKTREE}", str(worktree)), worktree)
-    registro.anotar(run_dir, f"preparo: {feito.returncode}")
+    record.anotar(run_dir, f"preparo: {feito.returncode}")
     print(f"preparo: {feito.returncode}")
     if feito.returncode != 0:
         primeira = next((linha.strip() for linha in feito.stdout.splitlines() if linha.strip()), "-")
@@ -309,28 +309,28 @@ def _cli_worktree(run_dir: Path) -> int:
     """Etapa 3, passos 4 e 5; levanta `pedido.Uso` nos casos de saída 2."""
     for nome in ("run.md", "ambiente.md", "projeto.md"):
         if not (run_dir / nome).is_file():
-            raise pedido.Uso(f"{nome} ausente: {run_dir / nome}")
-    run, texto = pedido.ler_run(run_dir)
+            raise request.Uso(f"{nome} ausente: {run_dir / nome}")
+    run, texto = request.ler_run(run_dir)
     _exigir(run, ("repositório", "remoto", "base", "branch", "worktree", "ambiente"), "run.md")
-    base = rodada.BASE.fullmatch(run["base"])
+    base = rounds.BASE.fullmatch(run["base"])
     if base is None:
-        raise pedido.Uso(f"base de run.md sem SHA completo: {run['base']!r}")
+        raise request.Uso(f"base de run.md sem SHA completo: {run['base']!r}")
     try:
-        projeto = perfil.carregar(run_dir / "projeto.md")
-    except perfil.PerfilInvalido as erro:
-        raise pedido.Uso(f"projeto.md inválido: {erro}") from erro
+        projeto = project.carregar(run_dir / "projeto.md")
+    except project.PerfilInvalido as erro:
+        raise request.Uso(f"projeto.md inválido: {erro}") from erro
     comando_preparo = projeto.get("preparo_worktree", "-")
     repo = Path(run["repositório"]).expanduser()
     branch, worktree = run["branch"], run["worktree"]
     if (branch == "-") != (worktree == "-"):
-        raise pedido.Uso(f"run.md com branch {branch} e worktree {worktree}: estado misto; registre os dois ou nenhum")
+        raise request.Uso(f"run.md com branch {branch} e worktree {worktree}: estado misto; registre os dois ou nenhum")
 
     if branch == "-":
         _exigir(run, ("branch proposta", "worktree proposta"), "run.md")
         branch, worktree = run["branch proposta"], run["worktree proposta"]
         existentes = _worktrees(repo)
         if (os.path.realpath(worktree), branch) in existentes:
-            raise pedido.Uso(
+            raise request.Uso(
                 f"worktree {worktree} já existe na branch proposta {branch}, mas run.md tem branch e worktree '-': "
                 "estado parcial; confira a worktree e registre branch e worktree em run.md e ambiente.md antes de "
                 "rodar de novo")
@@ -339,20 +339,20 @@ def _cli_worktree(run_dir: Path) -> int:
             print("\n".join(colisoes))
             return 1
         _exigir(_campos_de(run_dir / "ambiente.md"), ("branch", "worktree"), "ambiente.md")
-        criada = rodada.git(repo, "worktree", "add", "-b", branch, worktree, base[1])
+        criada = rounds.git(repo, "worktree", "add", "-b", branch, worktree, base[1])
         if criada.returncode != 0:
-            raise pedido.Uso(f"git worktree add falhou: {_uma_linha(criada.stderr)}")
+            raise request.Uso(f"git worktree add falhou: {_uma_linha(criada.stderr)}")
         # o manifesto primeiro: o teardown o lê, e run.md só aponta para a worktree depois que ele a registra
         gravar_campos(run_dir / "ambiente.md", {"branch": branch, "worktree": worktree})
         gravar_campos(run_dir / "run.md", {"branch": branch, "worktree": worktree})
-        run, texto = pedido.ler_run(run_dir)
+        run, texto = request.ler_run(run_dir)
         refazer_preparo = True
     else:
         ambiente = _campos_de(run_dir / "ambiente.md")
         _exigir(ambiente, ("branch", "worktree", "ambiente"), "ambiente.md")
         divergentes = [f"manifesto divergente: {campo} run.md={run[campo]} ambiente.md={ambiente[campo]}"
                        for campo in ("branch", "worktree", "ambiente") if ambiente[campo] != run[campo]]
-        atual = rodada.git(worktree, "rev-parse", "--abbrev-ref", "HEAD")
+        atual = rounds.git(worktree, "rev-parse", "--abbrev-ref", "HEAD")
         if atual.returncode != 0 or atual.stdout.strip() != branch:
             divergentes.append(f"manifesto divergente: branch run.md={branch} worktree "
                                f"{worktree}={_uma_linha(atual.stdout) if atual.returncode == 0 else 'sem git'}")
@@ -362,7 +362,7 @@ def _cli_worktree(run_dir: Path) -> int:
         notas = re.findall(r"(?m)^- \S+ preparo: (\S+)\s*$", texto)
         refazer_preparo = not notas or notas[-1] != "0"
 
-    insumos = pedido.pasta_insumos(run, texto)
+    insumos = request.pasta_insumos(run, texto)
     insumos.mkdir(parents=True, exist_ok=True)
     print(f"branch: {branch}")
     print(f"worktree: {worktree}")
@@ -379,12 +379,12 @@ def _cli_worktree(run_dir: Path) -> int:
 def _commit_aceito(relatorio: Path) -> str:
     """O `commit:` do relatório de build já em `<run_dir>`, como o `rodada.build` o lê."""
     if not relatorio.is_file():
-        raise pedido.Uso(f"relatório ausente: {relatorio}")
+        raise request.Uso(f"relatório ausente: {relatorio}")
     try:
         texto = relatorio.read_text(encoding="utf-8")
     except UnicodeDecodeError as erro:
-        raise pedido.Uso(f"{relatorio} fora de UTF-8: {erro}") from erro
-    return rodada.limpar(final.campos(texto).get("commit", ""))
+        raise request.Uso(f"{relatorio} fora de UTF-8: {erro}") from erro
+    return rounds.limpar(final.campos(texto).get("commit", ""))
 
 
 def _evidencia_vale(evidencia: Path, head: str, comando: str) -> bool:
@@ -394,12 +394,12 @@ def _evidencia_vale(evidencia: Path, head: str, comando: str) -> bool:
     return evidencia.read_text(encoding="utf-8", errors="replace").splitlines()[:2] == [f"commit: {head}", f"$ {comando}"]
 
 
-def _gate(run_dir: Path, ex: rodada.Execucao, repetir: bool = False) -> int:
+def _gate(run_dir: Path, ex: rounds.Execucao, repetir: bool = False) -> int:
     """O gate do Orquestrador na worktree limpa, com evidência e nota; devolve o código do gate e levanta `pedido.Uso`
     se ele altera a worktree. Já registrado para o mesmo `HEAD` e comando, só roda de novo com `repetir`."""
     nn, worktree = ex.nn, Path(ex.worktree)
-    comando = rodada.comando_do_gate(ex)
-    antes = rodada.head(worktree)
+    comando = rounds.comando_do_gate(ex)
+    antes = rounds.head(worktree)
     evidencia = (run_dir / "evidence" / f"r{nn}-gate-orquestrador.txt").absolute()
     notas = re.findall(rf"(?m)^- \S+ gate r{nn}: (\S+)\s*$", ex.texto)
     if notas and not repetir and _evidencia_vale(evidencia, antes, comando):
@@ -407,7 +407,7 @@ def _gate(run_dir: Path, ex: rodada.Execucao, repetir: bool = False) -> int:
         print(f"evidência: {evidencia}")
         return int(notas[-1])
     evidencia.parent.mkdir(parents=True, exist_ok=True)
-    artefatos.limpar(evidencia.parent, nn)
+    artifacts.limpar(evidencia.parent, nn)
     inicio = time.time()
     # a evidência anterior só sai do lugar com o gate completo: gate interrompido não deixa cabeçalho do HEAD novo
     # ao lado da nota antiga, que a chamada seguinte daria por registrada
@@ -417,21 +417,21 @@ def _gate(run_dir: Path, ex: rodada.Execucao, repetir: bool = False) -> int:
         saida.flush()
         feito = rodar_no_shell(comando, worktree, saida=saida, envoltorio=ex.perfil.get("envoltorio", "-"))
     # sem vaga nada rodou: não é gate reprovado, então não há nota nem evidência
-    if rodada.sem_vaga(feito.returncode, temporario.read_text(encoding="utf-8", errors="replace")):
+    if rounds.sem_vaga(feito.returncode, temporario.read_text(encoding="utf-8", errors="replace")):
         temporario.unlink()
-        raise pedido.Uso("gate não rodou: sem vaga no envoltório; rode o mesmo comando de novo")
+        raise request.Uso("gate não rodou: sem vaga no envoltório; rode o mesmo comando de novo")
     # a nota vem antes da troca: queda entre as duas deixa a evidência velha, que não vale para o HEAD novo
-    registro.anotar(run_dir, f"gate r{nn}: {feito.returncode}")
+    record.anotar(run_dir, f"gate r{nn}: {feito.returncode}")
     os.replace(temporario, evidencia)
     # a cópia não toca a worktree: vem antes das conferências, para a retomada depois de limpar a worktree
     # ainda ter os artefatos
-    linha = artefatos.copiar(run_dir, evidencia.parent, nn, inicio)
-    depois = rodada.head(worktree)
-    sujo = rodada.git(worktree, "status", "--porcelain").stdout.splitlines()
+    linha = artifacts.copiar(run_dir, evidencia.parent, nn, inicio)
+    depois = rounds.head(worktree)
+    sujo = rounds.git(worktree, "status", "--porcelain").stdout.splitlines()
     if depois != antes:
-        raise pedido.Uso(f"worktree alterada pelo gate: {antes}→{depois}")
+        raise request.Uso(f"worktree alterada pelo gate: {antes}→{depois}")
     if sujo:
-        raise pedido.Uso(f"worktree alterada pelo gate: status: {sujo[0]}")
+        raise request.Uso(f"worktree alterada pelo gate: status: {sujo[0]}")
     if linha is not None:
         print(linha)
     print(f"gate r{nn}: {feito.returncode}")
@@ -443,35 +443,35 @@ def _cli_gate(run_dir: Path, repetir: bool, correcao: bool) -> int:
     """`modos/revisao.md`, gate e correção rápida; levanta `pedido.Uso` nos casos de saída 2."""
     ex = _execucao(run_dir)
     if ex.run.get("fase") != "revisao":
-        raise pedido.Uso(f"gate só roda em fase: revisao, e run.md está em {ex.run.get('fase')!r}")
+        raise request.Uso(f"gate só roda em fase: revisao, e run.md está em {ex.run.get('fase')!r}")
     if not (validado := ex.run.get("último commit validado")):
-        raise pedido.Uso("run.md sem último commit validado")
+        raise request.Uso("run.md sem último commit validado")
     if correcao:  # o relatório de cada tentativa fica no run_dir: o Revisor lê a causa e o teardown apaga <insumos>
         for relatorio in ex.insumos.glob(f"gate-r{ex.nn}-correcao-*.md"):
-            pedido.gravar_atomico(run_dir / relatorio.name, relatorio.read_bytes())
-    atual = rodada.head(ex.worktree)
+            request.gravar_atomico(run_dir / relatorio.name, relatorio.read_bytes())
+    atual = rounds.head(ex.worktree)
     if correcao and atual == validado:
-        raise pedido.Uso(f"correção sem commit novo: HEAD é o último commit validado {validado}")
-    descende = correcao and atual and rodada.git(
+        raise request.Uso(f"correção sem commit novo: HEAD é o último commit validado {validado}")
+    descende = correcao and atual and rounds.git(
         ex.worktree, "merge-base", "--is-ancestor", validado, atual).returncode == 0
     if atual != validado and not descende:
         relacao = "não descende do" if correcao else "diferente do"
-        raise pedido.Uso(f"HEAD {atual or 'ilegível'} {relacao} último commit validado {validado}")
-    if sujo := rodada.git(ex.worktree, "status", "--porcelain").stdout.splitlines():
-        raise pedido.Uso(f"worktree suja antes do gate: {sujo[0]}")
+        raise request.Uso(f"HEAD {atual or 'ilegível'} {relacao} último commit validado {validado}")
+    if sujo := rounds.git(ex.worktree, "status", "--porcelain").stdout.splitlines():
+        raise request.Uso(f"worktree suja antes do gate: {sujo[0]}")
     if _gate(run_dir, ex, repetir) == 0 and correcao:
         nota = f"correção rápida r{ex.nn}: {validado}..{atual}"
-        registro.anotar(run_dir, nota, unica=True)
+        record.anotar(run_dir, nota, unica=True)
         gravar_campos(run_dir / "run.md", {"último commit validado": atual})
         print(nota)
     return 0
 
 
-def _execucao(run_dir: Path) -> rodada.Execucao:
+def _execucao(run_dir: Path) -> rounds.Execucao:
     try:
-        return rodada.Execucao(run_dir, "gate_canônico")
-    except perfil.PerfilInvalido as erro:
-        raise pedido.Uso(f"projeto.md inválido: {erro}") from erro
+        return rounds.Execucao(run_dir, "gate_canônico")
+    except project.PerfilInvalido as erro:
+        raise request.Uso(f"projeto.md inválido: {erro}") from erro
 
 
 def _cli_build(run_dir: Path, relatorio: str | None) -> int:
@@ -481,18 +481,18 @@ def _cli_build(run_dir: Path, relatorio: str | None) -> int:
     nome = relatorio or f"round-{nn}-build.md"
     validos = (f"round-{nn}-build.md", f"round-{nn}-build-retry.md")
     if nome not in validos:
-        raise pedido.Uso(f"--relatorio {nome!r}, esperado {' ou '.join(validos)}")
-    nota = rf"(?m)^- \S+ build r{nn}: rodada\.py 0\s*$"
+        raise request.Uso(f"--relatorio {nome!r}, esperado {' ou '.join(validos)}")
+    nota = rf"(?m)^- \S+ build r{nn}: rounds\.py 0\s*$"
     if re.search(nota, ex.texto) and not (ex.insumos / nome).is_file():
-        print(f"build r{nn}: rodada.py 0 (já registrado)")
-        commit, atual = _commit_aceito(run_dir / nome), rodada.head(ex.worktree)
+        print(f"build r{nn}: rounds.py 0 (já registrado)")
+        commit, atual = _commit_aceito(run_dir / nome), rounds.head(ex.worktree)
         if atual != commit:
-            raise pedido.Uso(f"HEAD {atual or 'ilegível'} diferente do commit {commit} que o build aceitou em r{nn}")
+            raise request.Uso(f"HEAD {atual or 'ilegível'} diferente do commit {commit} que o build aceitou em r{nn}")
     else:
-        codigo = rodada.main(["build", str(run_dir), *(["--relatorio", relatorio] if relatorio else [])])
+        codigo = rounds.main(["build", str(run_dir), *(["--relatorio", relatorio] if relatorio else [])])
         if codigo != 0:
             return codigo
-        registro.anotar(run_dir, f"build r{nn}: rodada.py 0", unica=True)
+        record.anotar(run_dir, f"build r{nn}: rounds.py 0", unica=True)
     return 0
 
 
@@ -503,7 +503,7 @@ def main(argv: list[str]) -> int:
     comandos.add_parser("identidade", help="imprime a identidade da máquina; saída 2 se indisponível")
     abrir_parser.add_argument("--cwd", type=Path, required=True)
     abrir_parser.add_argument("--nome")
-    abrir_parser.add_argument("--perfis", type=Path, default=perfil._pasta_de_perfis())
+    abrir_parser.add_argument("--perfis", type=Path, default=project._pasta_de_perfis())
     worktree_parser = comandos.add_parser("worktree", help="cria a worktree, grava o manifesto e roda o preparo")
     worktree_parser.add_argument("run_dir", type=Path)
     build_parser = comandos.add_parser("build", help="confere a entrega e grava a nota do build")
@@ -524,7 +524,7 @@ def main(argv: list[str]) -> int:
         if args.comando == "gate":
             return _cli_gate(args.run_dir, args.repetir, args.correcao)
         return _cli_build(args.run_dir, args.relatorio)
-    except (pedido.Uso, OSError, ValueError) as erro:
+    except (request.Uso, OSError, ValueError) as erro:
         print(f"motivo: {_uma_linha(str(erro))}", file=sys.stderr)
         return 2
 

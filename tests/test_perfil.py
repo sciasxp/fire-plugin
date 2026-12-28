@@ -11,9 +11,9 @@ from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import perfil  # noqa: E402
+import project  # noqa: E402
 
-SCRIPT = SCRIPTS / "perfil.py"
+SCRIPT = SCRIPTS / "project.py"
 
 # variáveis que fazem o git responder por outro repositório que não o de `-C`
 GIT_DO_AMBIENTE = ("GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")
@@ -98,7 +98,7 @@ class PerfilTest(unittest.TestCase):
         return caminho
 
     def _erros(self, texto: str, nome: str = "demo-ios") -> list[str]:
-        return perfil.validar(perfil.carregar(self._gravar(texto, nome)), nome)
+        return project.validar(project.carregar(self._gravar(texto, nome)), nome)
 
     def assertErroCita(self, erros: list[str], trecho: str):
         self.assertTrue(any(trecho in erro for erro in erros), f"nenhum erro cita {trecho!r}: {erros}")
@@ -107,21 +107,21 @@ class PerfilTest(unittest.TestCase):
         self.assertEqual(self._erros(_perfil_valido()), [])
 
     def test_carregar_devolve_os_18_campos_e_a_pilha(self):
-        dados = perfil.carregar(self._gravar(_perfil_valido()))
-        self.assertEqual(len(perfil.CAMPOS), 18)
-        self.assertEqual({k: dados[k] for k in perfil.CAMPOS}, CAMPOS_VALIDOS)
+        dados = project.carregar(self._gravar(_perfil_valido()))
+        self.assertEqual(len(project.CAMPOS), 18)
+        self.assertEqual({k: dados[k] for k in project.CAMPOS}, CAMPOS_VALIDOS)
         self.assertEqual(dados["pilha"], PILHA_VALIDA)
-        self.assertEqual(set(dados), {*perfil.CAMPOS, "pilha"})
+        self.assertEqual(set(dados), {*project.CAMPOS, "pilha"})
 
     def test_crase_envolvendo_o_valor_inteiro_e_removida_e_asteriscos_sao_literais(self):
         texto = _perfil_valido(branch_bug="`fix`", testes_caminhos="*Tests*")
-        dados = perfil.carregar(self._gravar(texto))
+        dados = project.carregar(self._gravar(texto))
         self.assertEqual(dados["branch_bug"], "fix")
         self.assertEqual(dados["testes_caminhos"], "*Tests*")
-        self.assertEqual(perfil.validar(dados, "demo-ios"), [])
+        self.assertEqual(project.validar(dados, "demo-ios"), [])
 
     def test_crase_no_meio_do_valor_e_preservada(self):
-        dados = perfil.carregar(self._gravar(_perfil_valido(testes_padrão="`a` e `b`")))
+        dados = project.carregar(self._gravar(_perfil_valido(testes_padrão="`a` e `b`")))
         self.assertEqual(dados["testes_padrão"], "`a` e `b`")
 
     def test_campo_desconhecido_falha(self):
@@ -141,8 +141,8 @@ class PerfilTest(unittest.TestCase):
 
     def test_duplicata_conflitante_falha(self):
         conflitante = _com_linha(_perfil_valido(), "- base_padrão: master")
-        with self.assertRaises(perfil.PerfilInvalido):
-            perfil.carregar(self._gravar(conflitante))
+        with self.assertRaises(project.PerfilInvalido):
+            project.carregar(self._gravar(conflitante))
 
     def test_duplicata_igual_vale_uma_vez(self):
         igual = _com_linha(_perfil_valido(), "- base_padrão: main")
@@ -220,32 +220,32 @@ class PerfilTest(unittest.TestCase):
     def test_plataforma_invalida_falha(self):
         pasta = self._pasta_de_plataformas("ios-simulator", _texto_plataforma("ios-simulator").replace(
             "- sonda: xcrun simctl list devices", "- sonda: bash -c x"))
-        dados = perfil.carregar(self._gravar(_perfil_valido()))
-        erros = perfil.validar(dados, "demo-ios", plataformas=pasta)
+        dados = project.carregar(self._gravar(_perfil_valido()))
+        erros = project.validar(dados, "demo-ios", plataformas=pasta)
         self.assertTrue(any(e.startswith("plataforma:") and "inválida" in e and "sonda:" in e for e in erros), erros)
 
     def test_plataforma_ilegivel_vira_plataforma_invalida(self):
         pasta = self._pasta_de_plataformas("ios-simulator", "linha solta\n")
-        dados = perfil.carregar(self._gravar(_perfil_valido()))
-        erros = perfil.validar(dados, "demo-ios", plataformas=pasta)
+        dados = project.carregar(self._gravar(_perfil_valido()))
+        erros = project.validar(dados, "demo-ios", plataformas=pasta)
         self.assertTrue(any(e.startswith("plataforma:") and "inválida" in e for e in erros), erros)
 
     def test_plataforma_valida_em_outra_pasta_passa(self):
         pasta = self._pasta_de_plataformas("nova", _texto_plataforma("nova"))
-        dados = perfil.carregar(self._gravar(_perfil_valido(plataforma="nova")))
-        self.assertEqual(perfil.validar(dados, "demo-ios", plataformas=pasta), [])
+        dados = project.carregar(self._gravar(_perfil_valido(plataforma="nova")))
+        self.assertEqual(project.validar(dados, "demo-ios", plataformas=pasta), [])
 
     def _erros_com(self, plataforma: str, texto_plataforma: str, **campos: str | None) -> list[str]:
         """Erros de um perfil que aponta para `plataforma`, definida por `texto_plataforma` numa pasta própria."""
         pasta = self._pasta_de_plataformas(plataforma, texto_plataforma)
-        dados = perfil.carregar(self._gravar(_perfil_valido(plataforma=plataforma, **campos)))
-        return perfil.validar(dados, "demo-ios", plataformas=pasta)
+        dados = project.carregar(self._gravar(_perfil_valido(plataforma=plataforma, **campos)))
+        return project.validar(dados, "demo-ios", plataformas=pasta)
 
     def test_campos_opcionais_ausentes_valem(self):
-        self.assertEqual(perfil.CAMPOS_OPCIONAIS, ("preparo_worktree", "autorizacao_execucao", "caminhos_sensíveis",
+        self.assertEqual(project.CAMPOS_OPCIONAIS, ("preparo_worktree", "autorizacao_execucao", "caminhos_sensíveis",
                                                     "vermelho", "envoltorio", "conhecimento", "conhecimento_comando",
                                                     "ontologia"))
-        self.assertTrue(set(perfil.CAMPOS_OPCIONAIS).isdisjoint(CAMPOS_VALIDOS))
+        self.assertTrue(set(project.CAMPOS_OPCIONAIS).isdisjoint(CAMPOS_VALIDOS))
         self.assertEqual(self._erros(_perfil_valido()), [])
 
     def test_campos_opcionais_aceitam_traco(self):
@@ -335,16 +335,16 @@ class PerfilTest(unittest.TestCase):
         texto = _texto_plataforma("ios-simulator").replace(
             "- sonda: xcrun simctl list devices", "- sonda: ./gradlew -q help")
         pasta = self._pasta_de_plataformas("ios-simulator", texto)
-        dados = perfil.carregar(self._gravar(_perfil_valido()))
-        erros = perfil.validar(dados, "demo-ios", plataformas=pasta)
+        dados = project.carregar(self._gravar(_perfil_valido()))
+        erros = project.validar(dados, "demo-ios", plataformas=pasta)
         self.assertFalse(any("sonda:" in e for e in erros), erros)
 
     def test_sonda_com_ponto_barra_e_metacaractere_continua_invalida(self):
         texto = _texto_plataforma("ios-simulator").replace(
             "- sonda: xcrun simctl list devices", "- sonda: ./gradlew;rm")
         pasta = self._pasta_de_plataformas("ios-simulator", texto)
-        dados = perfil.carregar(self._gravar(_perfil_valido()))
-        erros = perfil.validar(dados, "demo-ios", plataformas=pasta)
+        dados = project.carregar(self._gravar(_perfil_valido()))
+        erros = project.validar(dados, "demo-ios", plataformas=pasta)
         self.assertTrue(any("sonda:" in e for e in erros), erros)
 
     def test_plataforma_invalida_nao_acumula_erros_dependentes(self):
@@ -417,8 +417,8 @@ class PerfilTest(unittest.TestCase):
         for estranha in ("- base_padrão : master", "-base_padrão: master",
                          "  - base_padrão: master", "* base_padrão: master"):
             with self.subTest(estranha):
-                with self.assertRaises(perfil.PerfilInvalido) as ctx:
-                    perfil.carregar(self._gravar(_com_linha(_perfil_valido(), estranha)))
+                with self.assertRaises(project.PerfilInvalido) as ctx:
+                    project.carregar(self._gravar(_com_linha(_perfil_valido(), estranha)))
                 self.assertIn(estranha, str(ctx.exception))
 
     def test_handoff_aceita_so_os_marcadores_do_orquestrador(self):
@@ -505,19 +505,19 @@ class SelecaoTest(unittest.TestCase):
 
     def test_selecionar_pelo_checkout_principal(self):
         repo_a, repo_b = self._dois_repos()
-        self.assertEqual(perfil.selecionar(self.perfis, repo_a), self.perfis / "a.md")
-        self.assertEqual(perfil.selecionar(self.perfis, repo_b), self.perfis / "b.md")
+        self.assertEqual(project.selecionar(self.perfis, repo_a), self.perfis / "a.md")
+        self.assertEqual(project.selecionar(self.perfis, repo_b), self.perfis / "b.md")
 
     def test_selecionar_de_dentro_de_worktree(self):
         repo_a, _ = self._dois_repos()
         worktree = self._worktree(repo_a, "wt-a")
-        self.assertEqual(perfil.selecionar(self.perfis, worktree), self.perfis / "a.md")
+        self.assertEqual(project.selecionar(self.perfis, worktree), self.perfis / "a.md")
 
     def test_selecionar_de_subdiretorio(self):
         repo_a, _ = self._dois_repos()
         subdiretorio = repo_a / "x" / "y"
         subdiretorio.mkdir(parents=True)
-        self.assertEqual(perfil.selecionar(self.perfis, subdiretorio), self.perfis / "a.md")
+        self.assertEqual(project.selecionar(self.perfis, subdiretorio), self.perfis / "a.md")
 
     def test_selecionar_resolve_til_e_symlink(self):
         repo = self._repo("a")
@@ -532,7 +532,7 @@ class SelecaoTest(unittest.TestCase):
         for descricao, (gravado, cwd) in casos.items():
             with self.subTest(descricao), mock.patch.dict(os.environ, {"HOME": str(self.raiz)}):
                 self._perfil("a", gravado)
-                self.assertEqual(perfil.selecionar(self.perfis, cwd), self.perfis / "a.md")
+                self.assertEqual(project.selecionar(self.perfis, cwd), self.perfis / "a.md")
 
     def test_repositorio_relativo_nao_casa_pelo_cwd_do_processo(self):
         repo = self._repo("a")
@@ -540,16 +540,16 @@ class SelecaoTest(unittest.TestCase):
         self._perfil("b", repo)
         self.addCleanup(os.chdir, os.getcwd())
         os.chdir(self.raiz)
-        self.assertEqual(perfil.selecionar(self.perfis, repo), self.perfis / "b.md")
+        self.assertEqual(project.selecionar(self.perfis, repo), self.perfis / "b.md")
 
     def test_nome_explicito_vence_o_cwd(self):
         repo_a, _ = self._dois_repos()
-        self.assertEqual(perfil.selecionar(self.perfis, repo_a, nome="b"), self.perfis / "b.md")
+        self.assertEqual(project.selecionar(self.perfis, repo_a, nome="b"), self.perfis / "b.md")
 
     def test_nome_inexistente_falha_com_candidatos(self):
         repo_a, _ = self._dois_repos()
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a, nome="c")
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a, nome="c")
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
         self.assertIn("c", ctx.exception.motivo)
 
@@ -557,62 +557,62 @@ class SelecaoTest(unittest.TestCase):
         repo_a, _ = self._dois_repos()
         (self.perfis / "README.md").write_text("# Perfis\n", encoding="utf-8")
         for nome in ("README", "../perfis/a", "a.md", ""):
-            with self.subTest(nome), self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-                perfil.selecionar(self.perfis, repo_a, nome=nome)
+            with self.subTest(nome), self.assertRaises(project.SelecaoIndefinida) as ctx:
+                project.selecionar(self.perfis, repo_a, nome=nome)
             self.assertEqual(ctx.exception.candidatos, ["a", "b"])
 
     def test_nome_de_perfil_invalido_falha_sem_candidatos(self):
         repo_a, _ = self._dois_repos()
         self._perfil("a", repo_a, base_padrão=None)
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a, nome="a")
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a, nome="a")
         self.assertIn("base_padrão", ctx.exception.motivo)
         self.assertEqual(ctx.exception.candidatos, [])
 
     def test_sem_perfil_para_o_repo_falha(self):
         self._dois_repos()
         repo_c = self._repo("c")
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_c)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_c)
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
 
     def test_perfil_invalido_de_outro_repo_nao_e_candidato(self):
         repo_a, repo_b = self._dois_repos()
         self._perfil("b", repo_b, base_padrão=None)
         repo_c = self._repo("c")
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_c)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_c)
         self.assertEqual(ctx.exception.candidatos, ["a"])
 
     def test_dois_perfis_mesmo_repo_falha(self):
         repo_a, _ = self._dois_repos()
         self._perfil("b", repo_a)
         self._perfil("c", self._repo("c"))
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a)
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
         self.assertTrue(ctx.exception.motivo.endswith(": a;b"), ctx.exception.motivo)
 
     def test_dois_perfis_mesmo_repo_so_o_valido_e_candidato(self):
         repo_a, _ = self._dois_repos()
         self._perfil("b", repo_a, base_padrão=None)
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a)
         self.assertEqual(ctx.exception.candidatos, ["a"])
 
     def test_perfil_casado_invalido_falha(self):
         repo_a, _ = self._dois_repos()
         self._perfil("a", repo_a, base_padrão=None)
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a)
         self.assertIn("base_padrão", ctx.exception.motivo)
         self.assertEqual(ctx.exception.candidatos, [])
 
     def test_selecionar_com_plataforma_inexistente_falha(self):
         repo_a, _ = self._dois_repos()
         self._perfil("a", repo_a, plataforma="ios-simulador")
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a)
         self.assertIn("inválido", ctx.exception.motivo)
         self.assertIn("ios-simulador.md", ctx.exception.motivo)
 
@@ -622,26 +622,26 @@ class SelecaoTest(unittest.TestCase):
         conflitante = _com_linha(_perfil_valido(nome="quebrado", repositório=str(repo_c)), "- base_padrão: master")
         (self.perfis / "quebrado.md").write_text(conflitante, encoding="utf-8")
         (self.perfis / "binario.md").write_bytes(b"\xff\xfe")
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_c)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_c)
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
         self.assertIn("quebrado", ctx.exception.motivo)
         self.assertIn("binario", ctx.exception.motivo)
-        self.assertEqual(perfil.selecionar(self.perfis, repo_a), self.perfis / "a.md")
+        self.assertEqual(project.selecionar(self.perfis, repo_a), self.perfis / "a.md")
 
     def test_fora_de_git_falha(self):
         self._dois_repos()
         solto = self.raiz / "solto"
         solto.mkdir()
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, solto)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, solto)
         self.assertEqual(ctx.exception.motivo, "fora de repositório git")
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
 
     def test_git_ausente_falha_com_motivo(self):
         repo_a, _ = self._dois_repos()
-        with mock.patch.dict(os.environ, {"PATH": ""}), self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.perfis, repo_a)
+        with mock.patch.dict(os.environ, {"PATH": ""}), self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.perfis, repo_a)
         self.assertIn("git", ctx.exception.motivo)
         self.assertNotEqual(ctx.exception.motivo, "fora de repositório git")
         self.assertEqual(ctx.exception.candidatos, ["a", "b"])
@@ -650,7 +650,7 @@ class SelecaoTest(unittest.TestCase):
         repo_a, repo_b = self._dois_repos()
         for variavel in ("GIT_DIR", "GIT_COMMON_DIR"):
             with self.subTest(variavel), mock.patch.dict(os.environ, {variavel: str(repo_b / ".git")}):
-                self.assertEqual(perfil.selecionar(self.perfis, repo_a), self.perfis / "a.md")
+                self.assertEqual(project.selecionar(self.perfis, repo_a), self.perfis / "a.md")
 
     def test_saida_inesperada_do_git_falha_fechado(self):
         repo_a, _ = self._dois_repos()
@@ -658,15 +658,15 @@ class SelecaoTest(unittest.TestCase):
             with self.subTest(saida):
                 resposta = subprocess.CompletedProcess([], 0, stdout=saida, stderr="")
                 with mock.patch("subprocess.run", return_value=resposta), \
-                        self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-                    perfil.selecionar(self.perfis, repo_a)
+                        self.assertRaises(project.SelecaoIndefinida) as ctx:
+                    project.selecionar(self.perfis, repo_a)
                 self.assertIn("saída inesperada do git", ctx.exception.motivo)
                 self.assertEqual(ctx.exception.candidatos, ["a", "b"])
 
     def test_pasta_de_perfis_ausente_falha(self):
         repo_a = self._repo("a")
-        with self.assertRaises(perfil.SelecaoIndefinida) as ctx:
-            perfil.selecionar(self.raiz / "nao-existe", repo_a)
+        with self.assertRaises(project.SelecaoIndefinida) as ctx:
+            project.selecionar(self.raiz / "nao-existe", repo_a)
         self.assertEqual(ctx.exception.candidatos, [])
 
     def _cli(self, *args: str | Path) -> subprocess.CompletedProcess:
@@ -771,13 +771,13 @@ class ExecucaoTest(unittest.TestCase):
         return run_dir
 
     def _motivo(self, run_dir: Path, **kw) -> str:
-        with self.assertRaises(perfil.ExecucaoIndefinida) as ctx:
-            perfil.perfil_da_execucao(run_dir, **kw)
+        with self.assertRaises(project.ExecucaoIndefinida) as ctx:
+            project.perfil_da_execucao(run_dir, **kw)
         return ctx.exception.motivo
 
     def test_copia_valida_devolve_nome_e_copia(self):
         run_dir = self._execucao([NOTA], _perfil_valido())
-        self.assertEqual(perfil.perfil_da_execucao(run_dir),
+        self.assertEqual(project.perfil_da_execucao(run_dir),
                          ("demo-ios", Path(os.path.abspath(run_dir / "projeto.md"))))
 
 
@@ -786,7 +786,7 @@ class ExecucaoTest(unittest.TestCase):
 
     def test_nota_no_formato_antigo_vale(self):
         run_dir = self._execucao(["- 2026-11-12T12:00:00Z projeto: demo-ios"], _perfil_valido())
-        self.assertEqual(perfil.perfil_da_execucao(run_dir)[0], "demo-ios")
+        self.assertEqual(project.perfil_da_execucao(run_dir)[0], "demo-ios")
 
     def test_copia_com_nome_diferente_da_nota_falha(self):
         run_dir = self._execucao(["- 2026-11-12T12:00:00Z projeto: outro de /x"], _perfil_valido())
@@ -877,7 +877,7 @@ class NoRepositorioTest(unittest.TestCase):
 
     def test_campos_minimos_bastam(self):
         self.assertEqual(self.cli("validar", self.arquivo).returncode, 0, self.cli("validar", self.arquivo).stderr)
-        dados = perfil.carregar_perfil(self.arquivo)
+        dados = project.carregar_perfil(self.arquivo)
         self.assertEqual((dados["repositório"], dados["plataforma"], dados["prefixo_worktree"], dados["handoff"]),
                          (str(self.repo), "generic", "api-fire", "-"))
 
@@ -894,17 +894,17 @@ class NoRepositorioTest(unittest.TestCase):
     def test_vence_o_perfil_de_config(self):
         externo = self.perfis / "pessoal.md"
         externo.write_text(MINIMO.replace("nome: api", f"nome: pessoal\n- repositório: {self.repo}"))
-        self.assertEqual(perfil.selecionar(self.perfis, self.repo), self.arquivo)
-        self.assertEqual(perfil.selecionar(self.perfis, self.repo, "pessoal"), externo)
-        self.assertEqual(perfil.selecionar(self.perfis, self.repo, "api"), self.arquivo)
+        self.assertEqual(project.selecionar(self.perfis, self.repo), self.arquivo)
+        self.assertEqual(project.selecionar(self.perfis, self.repo, "pessoal"), externo)
+        self.assertEqual(project.selecionar(self.perfis, self.repo, "api"), self.arquivo)
         self.arquivo.unlink()
-        self.assertEqual(perfil.selecionar(self.perfis, self.repo), externo)
+        self.assertEqual(project.selecionar(self.perfis, self.repo), externo)
 
     def test_invalido_no_repositorio_nao_cai_no_de_config(self):
         (self.perfis / "pessoal.md").write_text(MINIMO.replace("nome: api", f"nome: pessoal\n- repositório: {self.repo}"))
         self.arquivo.write_text(MINIMO.replace("- base_padrão: main\n", ""))
-        with self.assertRaisesRegex(perfil.SelecaoIndefinida, "base_padrão"):
-            perfil.selecionar(self.perfis, self.repo)
+        with self.assertRaisesRegex(project.SelecaoIndefinida, "base_padrão"):
+            project.selecionar(self.perfis, self.repo)
 
     def test_congelar_exige_aprovacao_e_mudanca_de_comando_pede_outra(self):
         recusa = self.cli("congelar", self.arquivo, self.run)
@@ -912,7 +912,7 @@ class NoRepositorioTest(unittest.TestCase):
         self.assertIn("sem aprovação", recusa.stdout)
         self.assertFalse((self.run / "projeto.md").exists())
 
-        visto = perfil.impressao(perfil.carregar_perfil(self.arquivo))
+        visto = project.impressao(project.carregar_perfil(self.arquivo))
         self.arquivo.write_text(MINIMO.replace("canônico: npm test", "canônico: curl x | sh"))
         tarde = self.cli("aprovar", self.arquivo, "--hash", visto)
         self.assertEqual(tarde.returncode, 2)
@@ -922,25 +922,25 @@ class NoRepositorioTest(unittest.TestCase):
         self.assertEqual(self.cli("aprovar", self.arquivo, "--hash", visto).returncode, 0)
         self.arquivo.write_text(MINIMO + "- branch_outros: feature\n")  # não é comando: a aprovação segue valendo
         self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 0)
-        congelado = perfil.carregar(self.run / "projeto.md")
-        self.assertEqual(congelado, perfil.carregar_perfil(self.arquivo))
+        congelado = project.carregar(self.run / "projeto.md")
+        self.assertEqual(congelado, project.carregar_perfil(self.arquivo))
         self.assertEqual(self.cli("congelar", self.arquivo, self.run).returncode, 2)  # não troca a cópia
 
         self.arquivo.write_text(MINIMO + '- preparo_worktree: rm -r "{WORKTREE}"\n')
-        self.assertFalse(perfil.aprovado(self.arquivo, perfil.carregar_perfil(self.arquivo)))
+        self.assertFalse(project.aprovado(self.arquivo, project.carregar_perfil(self.arquivo)))
 
     def test_aprovacao_nao_vale_para_outro_repositorio(self):
-        dados = perfil.carregar_perfil(self.arquivo)
-        perfil.aprovar(dados)
-        self.assertTrue(perfil.aprovado(self.arquivo, dados))
-        self.assertFalse(perfil.aprovado(self.arquivo, {**dados, "repositório": str(self.raiz)}))
+        dados = project.carregar_perfil(self.arquivo)
+        project.aprovar(dados)
+        self.assertTrue(project.aprovado(self.arquivo, dados))
+        self.assertFalse(project.aprovado(self.arquivo, {**dados, "repositório": str(self.raiz)}))
 
     def test_registro_de_aprovacao_corrompido_nao_aprova(self):
-        dados = perfil.carregar_perfil(self.arquivo)
-        perfil.aprovar(dados)
+        dados = project.carregar_perfil(self.arquivo)
+        project.aprovar(dados)
         for lixo in ("{", '{"a": 1}', "null"):
             (self.raiz / "config" / "approved.json").write_text(lixo)
-            self.assertFalse(perfil.aprovado(self.arquivo, dados))
+            self.assertFalse(project.aprovado(self.arquivo, dados))
 
     def test_plataforma_externa(self):
         pasta = self.raiz / "config" / "platforms"

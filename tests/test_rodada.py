@@ -1,4 +1,4 @@
-"""Contabilidade da rodada do Fire (`scripts/rodada.py`): `antes`, `build` e `qa`."""
+"""Contabilidade da rodada do Fire (`scripts/rounds.py`): `antes`, `build` e `qa`."""
 from __future__ import annotations
 
 import contextlib
@@ -15,10 +15,10 @@ from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import pedido  # noqa: E402
-import rodada  # noqa: E402
+import request  # noqa: E402
+import rounds  # noqa: E402
 
-SCRIPT = SCRIPTS / "rodada.py"
+SCRIPT = SCRIPTS / "rounds.py"
 RUN_ID = "20261113T190702Z"
 OUTRO = "20261113T171210Z"
 UDID = "2A2E3BC4-4C62-40CF-8DC8-30AAD232D4A7"
@@ -103,7 +103,7 @@ class Base(unittest.TestCase):
     def rodar(self, sub: str, *extra: str) -> tuple[int, list[str]]:
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(io.StringIO()):
-            codigo = rodada.main([sub, str(self.run_dir), *extra])
+            codigo = rounds.main([sub, str(self.run_dir), *extra])
         return codigo, saida.getvalue().splitlines()
 
     def commitar(self, arquivos: dict[str, str] | None = None) -> str:
@@ -142,7 +142,7 @@ class AntesTest(Base):
     def test_status_do_checkout_principal_entra_no_arquivo(self):
         self.escrever(self.repo, "solto.txt", "x")
         self.assertEqual(self.rodar("antes")[0], 0)
-        self.assertEqual(rodada.ler_foto(self.run_dir / "checkout-antes-r01.txt")["status"], "?? solto.txt")
+        self.assertEqual(rounds.ler_foto(self.run_dir / "checkout-antes-r01.txt")["status"], "?? solto.txt")
 
     def test_lista_de_testes_usa_regex_estendida(self):
         (self.run_dir / "projeto.md").write_text(
@@ -164,11 +164,11 @@ class AntesTest(Base):
         self.assertEqual(self.git(self.repo, "status", "--porcelain"), "")
 
     def test_uso_errado_e_entradas_ilegiveis_saem_com_2(self):
-        self.assertEqual(rodada.main([]), 2)
-        self.assertEqual(rodada.main(["antes"]), 2)
-        self.assertEqual(rodada.main(["antes", str(self.run_dir), "extra"]), 2)
-        self.assertEqual(rodada.main(["antes", str(self.run_dir), "--relatorio", "x.md"]), 2)
-        self.assertEqual(rodada.main(["depois", str(self.run_dir)]), 2)
+        self.assertEqual(rounds.main([]), 2)
+        self.assertEqual(rounds.main(["antes"]), 2)
+        self.assertEqual(rounds.main(["antes", str(self.run_dir), "extra"]), 2)
+        self.assertEqual(rounds.main(["antes", str(self.run_dir), "--relatorio", "x.md"]), 2)
+        self.assertEqual(rounds.main(["depois", str(self.run_dir)]), 2)
         (self.run_dir / "projeto.md").unlink()
         self.assertEqual(self.rodar("antes")[0], 2)
         (self.run_dir / "run.md").unlink()
@@ -523,8 +523,8 @@ class BuildTest(BuildBase):
         codigo, linhas = self.rodar("build")
         self.assertEqual(codigo, 1)
         self.assertEqual(self.problemas(linhas), [
-            "checkout-antes-r01.txt: ausente; rode `rodada.py antes` antes do pedido",
-            "testes-antes-r01.txt: ausente; rode `rodada.py antes` antes do pedido"])
+            "checkout-antes-r01.txt: ausente; rode `rounds.py antes` antes do pedido",
+            "testes-antes-r01.txt: ausente; rode `rounds.py antes` antes do pedido"])
 
     def test_nunca_grava_run_md_nem_altera_checkout(self):
         self.entrega()
@@ -685,8 +685,8 @@ class VermelhoVerificarTest(BuildBase):
 
     def test_timeout_vai_para_o_orquestrador(self):
         _, codigo = self.entregar(f"make -C DemoAppTests devagar {self.DESTINO}")
-        antigo, rodada.VERMELHO_TIMEOUT = rodada.VERMELHO_TIMEOUT, 1
-        self.addCleanup(setattr, rodada, "VERMELHO_TIMEOUT", antigo)
+        antigo, rounds.VERMELHO_TIMEOUT = rounds.VERMELHO_TIMEOUT, 1
+        self.addCleanup(setattr, rounds, "VERMELHO_TIMEOUT", antigo)
         resultado, linhas = self.rodar("build")
         self.assertEqual((resultado, linhas[0]), (0, "ok"))
         self.assertIn("vermelho não verificado:", linhas[-1])
@@ -701,10 +701,10 @@ class VermelhoVerificarTest(BuildBase):
         self.assert_worktree_de_volta(codigo)
 
     def test_comando_com_palavras_do_teste_alvo_na_ordem(self):
-        ex = rodada.Execucao(self.run_dir)
-        self.assertTrue(rodada.comando_do_teste_alvo(ex, f"cd {self.wt} && make test-x {self.DESTINO}"))
-        self.assertFalse(rodada.comando_do_teste_alvo(ex, f"{self.DESTINO} make test-x"))
-        self.assertFalse(rodada.comando_do_teste_alvo(ex, "make test-x"))
+        ex = rounds.Execucao(self.run_dir)
+        self.assertTrue(rounds.comando_do_teste_alvo(ex, f"cd {self.wt} && make test-x {self.DESTINO}"))
+        self.assertFalse(rounds.comando_do_teste_alvo(ex, f"{self.DESTINO} make test-x"))
+        self.assertFalse(rounds.comando_do_teste_alvo(ex, "make test-x"))
 
 
 class BuildComOntologiaTest(BuildBase):
@@ -745,9 +745,9 @@ class ComandoDoGateTest(Base):
         projeto.write_text("\n".join([*linhas, f"- gate_canônico: {comando}"]) + "\n")
 
     def casa(self) -> str:
-        ex = rodada.Execucao(self.run_dir, "gate_canônico")
-        comando = rodada.comando_do_gate(ex)
-        self.assertIsNotNone(rodada.gate_esperado(ex).fullmatch(rodada.normalizar(comando)), comando)
+        ex = rounds.Execucao(self.run_dir, "gate_canônico")
+        comando = rounds.comando_do_gate(ex)
+        self.assertIsNotNone(rounds.gate_esperado(ex).fullmatch(rounds.normalizar(comando)), comando)
         return comando
 
     def test_com_plataforma_troca_o_placeholder(self):
@@ -758,10 +758,10 @@ class ComandoDoGateTest(Base):
         run.write_text(re.sub(r"(?m)^- worktree: .*$", "- worktree: /tmp/a b", run.read_text()))
         self.gate("make -C {WORKTREE} verify")
         self.assertEqual(self.casa(), "make -C '/tmp/a b' verify")
-        import montagem
-        ex = rodada.Execucao(self.run_dir, "gate_canônico", "teste_alvo")
+        import assemble
+        ex = rounds.Execucao(self.run_dir, "gate_canônico", "teste_alvo")
         with mock.patch.dict(ex.perfil, {"teste_alvo": "make -C {WORKTREE} test"}):
-            self.assertEqual(montagem.comando_efetivo(ex, "teste_alvo"), "make -C '/tmp/a b' test")
+            self.assertEqual(assemble.comando_efetivo(ex, "teste_alvo"), "make -C '/tmp/a b' test")
 
     def test_worktree_citada_conforme_as_aspas_do_perfil(self):
         run = self.run_dir / "run.md"
@@ -807,8 +807,8 @@ class ComandoDoGateTest(Base):
 
     def test_placeholder_que_sobra_levanta_uso(self):
         self.gate("make verify DESTINO={OUTRO}")
-        with self.assertRaisesRegex(pedido.Uso, r"\{OUTRO\}"):
-            rodada.comando_do_gate(rodada.Execucao(self.run_dir, "gate_canônico"))
+        with self.assertRaisesRegex(request.Uso, r"\{OUTRO\}"):
+            rounds.comando_do_gate(rounds.Execucao(self.run_dir, "gate_canônico"))
 
 
 class QaBase(Base):
@@ -995,7 +995,7 @@ class QaTest(QaBase):
 
 
 class EnvioTest(Base):
-    """`rodada.py envio`: o handoff só aparece com o gate em 0 e uma revisão, os dois no `HEAD` validado."""
+    """`rounds.py envio`: o handoff só aparece com o gate em 0 e uma revisão, os dois no `HEAD` validado."""
 
     def setUp(self):
         super().setUp()
@@ -1486,7 +1486,7 @@ class QaAparenciaTest(QaBase):
 
 
 class Revisao(Base):
-    """`rodada.py revisao`: todo `Local` do `review-NN.md` cita `caminho:linha` existente no commit validado."""
+    """`rounds.py revisao`: todo `Local` do `review-NN.md` cita `caminho:linha` existente no commit validado."""
 
     def preparar(self, locais: list[str]) -> str:
         commit = self.commitar()

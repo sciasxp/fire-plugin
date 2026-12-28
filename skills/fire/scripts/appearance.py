@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Aceite visual do Fire: confere a tabela `Aparência` do contrato e a calcula sobre as medidas da tela real.
 
-Uso: python3 aparencia.py contrato <contract.md> [--plataforma <id>]
-     python3 aparencia.py medidas <contract.md> <medidas.json>... [--commit <SHA>]
+Uso: python3 appearance.py contrato <contract.md> [--plataforma <id>]
+     python3 appearance.py medidas <contract.md> <medidas.json>... [--commit <SHA>]
 
 `contrato`, no gate de contrato de ticket visual: a tabela `Aparência` de `## Context` tem as colunas
 `| modo | elemento | propriedade | classe | valor | fonte |`, com `| vista |` na frente quando o ticket tem mais de
@@ -607,7 +607,7 @@ def avaliar(contrato: str, arquivos: list[Path], commit: str | None = None) -> l
             continue
         if linha.classe == "fixo" and valor_fixo(linha) is None or linha.classe == "relativo" and (
                 relacao(linha.valor) is None):
-            problemas.append(f"{linha}: valor ilegível {linha.valor!r} (confira com `aparencia.py contrato`)")
+            problemas.append(f"{linha}: valor ilegível {linha.valor!r} (confira com `appearance.py contrato`)")
             continue
         aplicaveis = [m for m in medidas if linha.aplica(m.variante.get("modo"), m.vista)]
         if not aplicaveis:

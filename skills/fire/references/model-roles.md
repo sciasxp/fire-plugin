@@ -8,7 +8,7 @@ A independência do veredito vem de produtor e verificador em linhas de modelo d
 | Planejador | opus | medium | Crítico e humano |
 | Crítico | sonnet | high | humano (gate do contrato) |
 | Programador | sonnet | high | QA e Revisor |
-| QA | opus | medium | `rodada.py qa` |
+| QA | opus | medium | `rounds.py qa` |
 | Revisor | opus | medium | humano |
 | Piloto (auto drive) | sonnet | high | humano (gate final) |
 | Sonda | haiku | low | saída do script |

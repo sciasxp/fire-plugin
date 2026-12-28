@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Monta os insumos do Programador fora do run_dir: o contrato sem Expectations e uma cópia do ticket.
 
-Uso: python3 insumos.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>
-     python3 insumos.py --checar <run_dir>/contract-rN.md
+Uso: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>
+     python3 inputs.py --checar <run_dir>/contract-rN.md
 
 Grava <insumos>/implementacao.md e <insumos>/ticket.md e imprime o caminho de implementacao.md.
 Copia também <run_dir>/design/, quando existe, para <insumos>/design/: os caminhos relativos de

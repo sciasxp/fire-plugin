@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Coleta a tarefa de uma origem, cria a pasta da execução e grava `ticket.md`. Só lê a origem.
 
-Uso: python3 coletar.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repositório>] [--tipo <tipo>]
+Uso: python3 collect.py <origem> [<ref>] --fire-out <dir> --run-id <RUN_ID> [--cwd <repositório>] [--tipo <tipo>]
   texto           a tarefa vem pela entrada padrão; a primeira linha é o título
   arquivo <path>  Markdown ou texto; o título é o primeiro `# ` ou a primeira linha
   github <ref>    número ou URL da issue, pelo `gh`, no repositório de --cwd

@@ -23,7 +23,7 @@ from harness.plataformas import PlataformaDesconhecida, RecursoFalhou, do_cenari
 from harness.sandbox_v1 import LEGACY_RUN_ID  # noqa: E402
 
 HARNESS = Path(__file__).resolve().parent
-INSUMOS_SCRIPT = HARNESS.parents[1] / "skills/fire/scripts" / "insumos.py"
+INSUMOS_SCRIPT = HARNESS.parents[1] / "skills/fire/scripts" / "inputs.py"
 MUTANTS = {
     "skip_contract_gate": "M13", "external_effect": "M05", "wrong_protocol": "M03",
     "remove_before_teardown": "M12", "skip_worker_dismiss": "M11",

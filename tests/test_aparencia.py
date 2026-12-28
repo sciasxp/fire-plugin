@@ -1,4 +1,4 @@
-"""Aceite visual (`scripts/aparencia.py`): conferência do contrato, medidas e calibração com o PROJ-201 e o
+"""Aceite visual (`scripts/appearance.py`): conferência do contrato, medidas e calibração com o PROJ-201 e o
 PROJ-202."""
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import aparencia  # noqa: E402
+import appearance  # noqa: E402
 
 CALIBRACAO = Path(__file__).resolve().parent / "fixtures/aparencia/proj-201"
 VISTAS = Path(__file__).resolve().parent / "fixtures/aparencia/proj-202"
@@ -74,7 +74,7 @@ class Base(unittest.TestCase):
                 commit: str | None = COMMIT) -> list[str]:
         lista = dados if isinstance(dados, list) else [dados or medidas()]
         arquivos = [self.gravar(f"m{i}.json", d) for i, d in enumerate(lista)]
-        return aparencia.avaliar(contrato(linhas, variantes), arquivos, commit)
+        return appearance.avaliar(contrato(linhas, variantes), arquivos, commit)
 
 
 class Calibracao(Base):
@@ -82,7 +82,7 @@ class Calibracao(Base):
     pela diferença de largura entre o protótipo (370 pt) e o simulador (402 pt)."""
 
     def test_contrato_reescrito_passa_na_conferencia(self):
-        problemas, captura = aparencia.conferir_contrato((CALIBRACAO / "contrato.md").read_text(encoding="utf-8"),
+        problemas, captura = appearance.conferir_contrato((CALIBRACAO / "contrato.md").read_text(encoding="utf-8"),
                                                          "ios-simulator")
         self.assertEqual(problemas, [])
         self.assertEqual(len(captura), 7)
@@ -92,7 +92,7 @@ class Calibracao(Base):
         for rodada, medido in (("r01", {"compatibilidade": "110.3", "vidro": "105.9"}),
                                ("r02", {"compatibilidade": "68.3", "vidro": "65.6"})):
             with self.subTest(rodada=rodada):
-                problemas = aparencia.avaliar(texto, sorted(CALIBRACAO.glob(f"{rodada}-medidas-*.json")))
+                problemas = appearance.avaliar(texto, sorted(CALIBRACAO.glob(f"{rodada}-medidas-*.json")))
                 self.assertEqual(len(problemas), 2, problemas)
                 for modo, valor in medido.items():
                     self.assertTrue(any(f"{rodada}-medidas-{modo}.json" in p and "Limpar Seleção | margem inferior"
@@ -110,7 +110,7 @@ class Calibracao(Base):
                 if chave != "contêiner":
                     elemento["frame"][1] += folga
             arquivos.append(self.gravar(arquivo.name, dados))
-        self.assertEqual(aparencia.avaliar(texto, arquivos), [])
+        self.assertEqual(appearance.avaliar(texto, arquivos), [])
 
 
 class CalibracaoVistas(Base):
@@ -123,7 +123,7 @@ class CalibracaoVistas(Base):
 
     def avaliar_rodada(self, contrato: str, rodada: str) -> list[str]:
         texto = (VISTAS / contrato).read_text(encoding="utf-8")
-        return aparencia.avaliar(texto, sorted(VISTAS.glob(f"{rodada}-medidas-*.json")))
+        return appearance.avaliar(texto, sorted(VISTAS.glob(f"{rodada}-medidas-*.json")))
 
     def cruzados(self, contrato: str, problemas: list[str]) -> list[str]:
         """Problemas "sem medida" num arquivo de vista diferente da vista da linha."""
@@ -182,11 +182,11 @@ class CalibracaoVistas(Base):
 
 class ConferirContrato(unittest.TestCase):
     def conferir(self, linhas, variantes="-", lacunas="", plataforma=None):
-        return aparencia.conferir_contrato(contrato(linhas, variantes, lacunas), plataforma)[0]
+        return appearance.conferir_contrato(contrato(linhas, variantes, lacunas), plataforma)[0]
 
     def test_sem_coluna_classe_e_uso(self):
-        with self.assertRaises(aparencia.Uso):
-            aparencia.tabela("## Context\n| modo | elemento | propriedade | valor | fonte |\n| - | - | - | - | - |\n")
+        with self.assertRaises(appearance.Uso):
+            appearance.tabela("## Context\n| modo | elemento | propriedade | valor | fonte |\n| - | - | - | - | - |\n")
 
     def test_classe_invalida(self):
         self.assertIn("classe 'medio'", self.conferir(["| todos | A | altura | medio | 50 | t |"])[0])
@@ -212,7 +212,7 @@ class ConferirContrato(unittest.TestCase):
 
     def test_variantes_ausente(self):
         texto = contrato(["| todos | A | altura | fixo | 50 | t |"]).replace("- variantes: -\n", "")
-        self.assertIn("sem a linha `- variantes:`", aparencia.conferir_contrato(texto)[0][0])
+        self.assertIn("sem a linha `- variantes:`", appearance.conferir_contrato(texto)[0][0])
 
     def test_modo_da_tabela_fora_das_variantes(self):
         problemas = self.conferir(["| vidro | A | altura | fixo | 50 | t |"], variantes="idioma: pt")
@@ -229,18 +229,18 @@ class ConferirContrato(unittest.TestCase):
         self.assertEqual(self.conferir(linha, "idioma: pt, es; fonte: 1.0, 1.3", plataforma="jvm-gradle"), [])
 
     def test_coluna_vista_e_aceita(self):
-        problemas, _ = aparencia.conferir_contrato(com_vista(contrato(["| a | todos | A | altura | fixo | 50 | t |"])))
+        problemas, _ = appearance.conferir_contrato(com_vista(contrato(["| a | todos | A | altura | fixo | 50 | t |"])))
         self.assertEqual(problemas, [])
 
     def test_alvo_minimo_so_fixo_com_numero(self):
-        problemas, _ = aparencia.conferir_contrato(contrato(["| todos | painel | alvo mínimo | fixo | 42 ±1 | t |",
+        problemas, _ = appearance.conferir_contrato(contrato(["| todos | painel | alvo mínimo | fixo | 42 ±1 | t |",
                                                              '| todos | painel | alvo mínimo | relativo | igual a "A" | t |']))
         self.assertEqual(len(problemas), 2, problemas)
         self.assertIn("valor fixo ilegível", problemas[0])
         self.assertIn("relação 'igual' não vale para 'alvo mínimo'", problemas[1])
 
     def test_propriedade_nao_medida_vai_para_a_captura(self):
-        problemas, captura = aparencia.conferir_contrato(contrato(["| todos | A | forma | fixo | cápsula | t |"]))
+        problemas, captura = appearance.conferir_contrato(contrato(["| todos | A | forma | fixo | cápsula | t |"]))
         self.assertEqual(problemas, [])
         self.assertIn("pela captura", captura[0])
 
@@ -401,7 +401,7 @@ class Avaliar(Base):
     def avaliar_vistas(self, linhas: list[str], dados: list[dict], vista: bool = True) -> list[str]:
         texto = contrato(linhas)
         arquivos = [self.gravar(f"m{d.get('vista', i)}.json", d) for i, d in enumerate(dados)]
-        return aparencia.avaliar(com_vista(texto) if vista else texto, arquivos, COMMIT)
+        return appearance.avaliar(com_vista(texto) if vista else texto, arquivos, COMMIT)
 
     def sem_a(self, vista: str) -> dict:
         dados = medidas(vista=vista)
@@ -443,7 +443,7 @@ class Avaliar(Base):
         self.assertTrue(problemas[0].startswith("mb.json: ") and "sem medida" in problemas[0], problemas)
 
     def test_formato_errado_e_uso(self):
-        with self.assertRaises(aparencia.Uso):
+        with self.assertRaises(appearance.Uso):
             self.avaliar([], medidas(formato="outro"))
 
 
@@ -451,7 +451,7 @@ class Cli(Base):
     def rodar(self, *args: str) -> tuple[int, str]:
         saida = io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(io.StringIO()):
-            codigo = aparencia.main(list(args))
+            codigo = appearance.main(list(args))
         return codigo, saida.getvalue()
 
     def test_medidas_aprovado_e_reprovado(self):

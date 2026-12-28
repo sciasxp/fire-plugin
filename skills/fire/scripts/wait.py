@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Espera a linha de retorno de um worker do Claude Code no transcript dele.
 
-Uso: python3 espera.py --nome <worker> <saída> [limite_s]
+Uso: python3 wait.py --nome <worker> <saída> [limite_s]
 
 <worker> é o `name` passado ao `Agent` (`fire-<RUN_ID>-<papel>`). O script acha o transcript pelo `name` do
 `~/.claude/projects/*/*/subagents/agent-<id>.meta.json`, inclusive quando o meta só aparece depois do início da

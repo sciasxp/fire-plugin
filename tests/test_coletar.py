@@ -1,4 +1,4 @@
-"""`coletar.py`: cada origem vira `ticket.md` no formato que o `pedido.py` lê; falha não deixa pasta."""
+"""`collect.py`: cada origem vira `ticket.md` no formato que o `request.py` lê; falha não deixa pasta."""
 from __future__ import annotations
 
 import json
@@ -11,8 +11,8 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire/scripts"
 sys.path.insert(0, str(SCRIPTS))
-import coletar  # noqa: E402
-import montagem  # noqa: E402
+import collect  # noqa: E402
+import assemble  # noqa: E402
 
 RUN_ID = "20261223T120000Z"
 ISSUE = {"number": 7, "title": "Corrige o prazo", "body": "Texto\n![tela](https://x.test/a.png)", "url": "https://github.com/o/r/issues/7",
@@ -39,7 +39,7 @@ class ColetarTest(unittest.TestCase):
         alvo.chmod(0o755)
 
     def coletar(self, *args: str, entrada: str = "") -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(SCRIPTS / "coletar.py"), *args, "--fire-out", str(self.out), "--run-id", RUN_ID,
+        return subprocess.run([sys.executable, str(SCRIPTS / "collect.py"), *args, "--fire-out", str(self.out), "--run-id", RUN_ID,
                                "--cwd", str(self.tmp)], input=entrada, capture_output=True, text=True,
                               env={**os.environ, "PATH": f"{self.bin}:{os.environ['PATH']}"})
 
@@ -51,7 +51,7 @@ class ColetarTest(unittest.TestCase):
         self.assertTrue((Path(campos["run_dir"]) / "evidence").is_dir())
         texto = (Path(campos["run_dir"]) / "ticket.md").read_text()
         # o pedido do Planejador lê a chave e o título daqui
-        self.assertEqual(montagem.TICKET_TITULO.search(texto).groups(), (campos["ticket"], campos["título"]))
+        self.assertEqual(assemble.TICKET_TITULO.search(texto).groups(), (campos["ticket"], campos["título"]))
         return texto
 
     def test_texto_sem_chave_usa_o_slug(self):
@@ -121,9 +121,9 @@ class ColetarTest(unittest.TestCase):
                 self.assertEqual(self.coletar(*args).returncode, 1)
 
     def test_slug(self):
-        self.assertEqual(coletar.slug("日本"), "ticket")
-        self.assertLessEqual(len(coletar.slug("palavra " * 20)), 40)
-        self.assertFalse(coletar.slug("a" * 39 + " b").endswith("-"))
+        self.assertEqual(collect.slug("日本"), "ticket")
+        self.assertLessEqual(len(collect.slug("palavra " * 20)), 40)
+        self.assertFalse(collect.slug("a" * 39 + " b").endswith("-"))
 
 
 if __name__ == "__main__":

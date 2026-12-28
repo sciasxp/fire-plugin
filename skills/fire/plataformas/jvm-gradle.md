@@ -58,7 +58,7 @@ Evidência: o fonte do harness fica em `<run_dir>/evidence/rNN-<nome>.kt` e é c
 
 Medido num caso real: a quebra de linha do harness bateu com a do aparelho em português a 360dp ("Enviado após o / prazo:") e em espanhol a 320dp ("Enviado / después del / plazo:"); a matriz pegou o corte em espanhol que a validação só em português deixou passar. Fonte acima de 1.3 e tela abaixo de 320dp ficam fora da matriz.
 
-Em ticket visual, o QA grava também, por variante declarada no contrato (combinação de idioma, largura, escala e tema; `tema` por `RuntimeEnvironment.setQualifiers("+night")`), o arquivo de medidas `rNN-medidas-<variante>.json` no formato `fire-medidas/1` (`scripts/aparencia.py`), com `plataforma: android`, `vista` quando a tabela `Aparência` tem a coluna (um arquivo por tela) e medidas em dp: frame de cada view por `getLocationInWindow` e `width`/`height` divididos pela densidade, ou, no Compose, `boundsInWindow` do nó de semântica; `truncado` pela medida de texto acima; cor por amostra de pixel da imagem `NATIVE`. A medida é do componente montado offscreen, sem barra do sistema nem área segura real.
+Em ticket visual, o QA grava também, por variante declarada no contrato (combinação de idioma, largura, escala e tema; `tema` por `RuntimeEnvironment.setQualifiers("+night")`), o arquivo de medidas `rNN-medidas-<variante>.json` no formato `fire-medidas/1` (`scripts/appearance.py`), com `plataforma: android`, `vista` quando a tabela `Aparência` tem a coluna (um arquivo por tela) e medidas em dp: frame de cada view por `getLocationInWindow` e `width`/`height` divididos pela densidade, ou, no Compose, `boundsInWindow` do nó de semântica; `truncado` pela medida de texto acima; cor por amostra de pixel da imagem `NATIVE`. A medida é do componente montado offscreen, sem barra do sistema nem área segura real.
 
 Tela inteira (área segura, posição na tela, diálogo, sheet, barra de navegação) se mede no emulador, por este método, sondado num app real (API 35, 1080×2400, 420 dpi):
 
@@ -75,7 +75,7 @@ Com `emulador: -` no manifesto, expectativa `no emulador` é `BLOCKED` no QA.
 
 ## Testes novos
 
-O `gate_canônico` (`app:testDebugUnitTest`) roda todo teste de `src/test`, sem plano nem lista: teste permanente novo entra no gate sem arquivo extra. O QA executa a classe nova pelo `teste_alvo`. O Revisor confere que ela rodou no gate pelo log e pelo `TEST-<FQN>.xml` que o `etapa.py gate` copiou para `evidence/` (`rNN-gate-TEST-<FQN>.xml`; logo depois do gate, ele copia todo `TEST-*.xml` gravado depois do início dele) (`tests` maior que 0 e `skipped="0"`). O Programador verifica o teste novo de forma direcionada antes de entregar.
+O `gate_canônico` (`app:testDebugUnitTest`) roda todo teste de `src/test`, sem plano nem lista: teste permanente novo entra no gate sem arquivo extra. O QA executa a classe nova pelo `teste_alvo`. O Revisor confere que ela rodou no gate pelo log e pelo `TEST-<FQN>.xml` que o `step.py gate` copiou para `evidence/` (`rNN-gate-TEST-<FQN>.xml`; logo depois do gate, ele copia todo `TEST-*.xml` gravado depois do início dele) (`tests` maior que 0 e `skipped="0"`). O Programador verifica o teste novo de forma direcionada antes de entregar.
 
 ## Hosts
 

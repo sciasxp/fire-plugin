@@ -5,10 +5,10 @@ O perfil diz ao Fire como trabalhar num repositório. O Fire procura nesta ordem
 1. `.fire/project.md` no repositório, versionado e dividido com o time.
 2. `~/.config/fire/projects/<nome>.md`, para quem não quer arquivo no repositório. Precisa do campo `repositório`, com o caminho absoluto (aceita `~`).
 
-`scripts/perfil.py` é a autoridade das regras do formato. Confira um perfil com:
+`scripts/project.py` é a autoridade das regras do formato. Confira um perfil com:
 
 ```bash
-python3 scripts/perfil.py validar .fire/project.md
+python3 scripts/project.py validar .fire/project.md
 ```
 
 ## Exemplo

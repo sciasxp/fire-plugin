@@ -1,4 +1,4 @@
-"""Conferência do pedido ao Programador e ao QA contra o `run.md` (`scripts/pedido.py`)."""
+"""Conferência do pedido ao Programador e ao QA contra o `run.md` (`scripts/request.py`)."""
 from __future__ import annotations
 
 import os
@@ -12,10 +12,10 @@ from unittest import mock
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-import montagem  # noqa: E402
-import pedido  # noqa: E402
+import assemble  # noqa: E402
+import request  # noqa: E402
 
-SCRIPT = SCRIPTS / "pedido.py"
+SCRIPT = SCRIPTS / "request.py"
 RUN_ID = "20261113T190702Z"
 ANTIGO = "20261113T171210Z"
 
@@ -54,8 +54,8 @@ class PedidoTest(unittest.TestCase):
                   "critério": f"relatório gravado; depois responda FIRE-DONE {saida} ou FIRE-BLOCKED {saida}"}
         campos.update(troca)
         cabecalho = "\n".join(f"{k}: {v}" for k, v in campos.items() if v is not None)
-        return (f"{cabecalho}\n\nImplemente o ticket. {pedido.TRABALHE_SO}\n\n"
-                f"{pedido.AUTORIZACAO['Programador']}\n\n# Build rodada 01\n- contrato: contract-r1.md\n")
+        return (f"{cabecalho}\n\nImplemente o ticket. {request.TRABALHE_SO}\n\n"
+                f"{request.AUTORIZACAO['Programador']}\n\n# Build rodada 01\n- contrato: contract-r1.md\n")
 
     def qa(self, **troca) -> str:
         saida = troca.pop("saida", self.run_dir / "round-01-qa.md")
@@ -64,19 +64,19 @@ class PedidoTest(unittest.TestCase):
                   "commit": self.head, "critério": f"depois responda FIRE-DONE {saida}"}
         campos.update(troca)
         cabecalho = "\n".join(f"{k}: {v}" for k, v in campos.items())
-        return (f"{cabecalho}\n\nValide. Contrato: {self.run_dir}/contract-r1.md. {pedido.TRABALHE_SO}\n\n"
-                f"{pedido.AUTORIZACAO['QA']}\nGate: ./gradlew assembleDebug\n")
+        return (f"{cabecalho}\n\nValide. Contrato: {self.run_dir}/contract-r1.md. {request.TRABALHE_SO}\n\n"
+                f"{request.AUTORIZACAO['QA']}\nGate: ./gradlew assembleDebug\n")
 
     def test_pedido_ao_programador_coerente_passa(self):
-        self.assertEqual(pedido.conferir(self.run_dir, self.programador()), [])
+        self.assertEqual(request.conferir(self.run_dir, self.programador()), [])
 
     def test_retry_do_programador_passa(self):
         texto = self.programador(saida=self.insumos / "round-01-build-retry.md")
-        self.assertEqual(pedido.conferir(self.run_dir, texto), [])
+        self.assertEqual(request.conferir(self.run_dir, texto), [])
 
     def test_pedido_ao_qa_coerente_passa(self):
         self.gravar_run(fase="qa")
-        self.assertEqual(pedido.conferir(self.run_dir, self.qa()), [])
+        self.assertEqual(request.conferir(self.run_dir, self.qa()), [])
 
     def rodada_02_com_obstaculo(self, papel: str) -> str:
         run = self.run_dir / "run.md"
@@ -90,22 +90,22 @@ class PedidoTest(unittest.TestCase):
         linha = self.rodada_02_com_obstaculo("Programador")
         saida = self.insumos / "round-02-build.md"
         sem = self.programador(rodada="02", saida=saida, critério=f"FIRE-DONE {saida}")
-        problemas = pedido.conferir(self.run_dir, sem)
+        problemas = request.conferir(self.run_dir, sem)
         self.assertEqual(problemas, [f"falta o obstáculo de rodada anterior: {linha}"])
-        self.assertEqual(pedido.conferir(self.run_dir, sem + f"\nTropeços: {linha}\n"), [])
+        self.assertEqual(request.conferir(self.run_dir, sem + f"\nTropeços: {linha}\n"), [])
 
     def test_retry_nao_exige_o_obstaculo(self):
         self.rodada_02_com_obstaculo("Programador")
         saida = self.insumos / "round-02-build-retry.md"
         retry = self.programador(rodada="02", saida=saida, critério=f"FIRE-DONE {saida}")
-        self.assertEqual(pedido.conferir(self.run_dir, retry), [])
+        self.assertEqual(request.conferir(self.run_dir, retry), [])
 
     def test_reask_nao_exige_o_obstaculo(self):
         self.gravar_run(fase="qa")
         self.rodada_02_com_obstaculo("QA")
         saida = self.run_dir / "round-02-qa-reask.md"
         reask = self.qa(rodada="02", saida=saida, critério=f"FIRE-DONE {saida}")
-        self.assertEqual(pedido.conferir(self.run_dir, reask), [])
+        self.assertEqual(request.conferir(self.run_dir, reask), [])
 
     def test_linha_que_o_pedido_recusaria_nao_trava_e_e_contada(self):
         recusadas = ["cita contract-r2.md → x", "placeholder {DEVICE} → y",
@@ -116,7 +116,7 @@ class PedidoTest(unittest.TestCase):
             run.write_text(run.read_text().replace("- rodada: 01", "- rodada: 02"))
             (self.run_dir / f"round-01-{nome}.md").write_text(
                 "# R\n## Obstáculos\n" + "".join(f"- {l}\n" for l in [*recusadas, "make ok → ok"]))
-            linhas, descartadas = pedido.obstaculos(self.run_dir, papel, pedido.ler_run(self.run_dir)[0])
+            linhas, descartadas = request.obstaculos(self.run_dir, papel, request.ler_run(self.run_dir)[0])
             self.assertEqual((linhas, descartadas), (["make ok → ok"], 3), papel)
             saida = (self.insumos / "round-02-build.md") if papel == "Programador" else self.run_dir / "round-02-qa.md"
             if papel == "QA":
@@ -124,7 +124,7 @@ class PedidoTest(unittest.TestCase):
                 run.write_text(run.read_text().replace("- rodada: 01", "- rodada: 02"))
             texto = (self.programador if papel == "Programador" else self.qa)(
                 rodada="02", saida=saida, critério=f"FIRE-DONE {saida}") + "\nmake ok → ok\n"
-            self.assertEqual(pedido.conferir(self.run_dir, texto), [], papel)
+            self.assertEqual(request.conferir(self.run_dir, texto), [], papel)
 
     def test_relatorio_anterior_fora_de_utf8_sai_com_2(self):
         run = self.run_dir / "run.md"
@@ -145,45 +145,45 @@ class PedidoTest(unittest.TestCase):
         linha = self.rodada_02_com_obstaculo("QA")
         saida = self.run_dir / "round-02-qa.md"
         sem = self.qa(rodada="02", saida=saida, critério=f"FIRE-DONE {saida}")
-        self.assertEqual(pedido.conferir(self.run_dir, sem), [f"falta o obstáculo de rodada anterior: {linha}"])
-        self.assertEqual(pedido.conferir(self.run_dir, sem + linha), [])
+        self.assertEqual(request.conferir(self.run_dir, sem), [f"falta o obstáculo de rodada anterior: {linha}"])
+        self.assertEqual(request.conferir(self.run_dir, sem + linha), [])
 
     def test_rodada_01_nao_exige_obstaculo(self):
         (self.run_dir / "round-01-build.md").write_text("# R\n## Obstáculos\n- algo → erro\n")
-        self.assertEqual(pedido.conferir(self.run_dir, self.programador()), [])
+        self.assertEqual(request.conferir(self.run_dir, self.programador()), [])
 
     def test_copia_de_outra_execucao_e_recusada(self):
         """O defeito da requalificação PROJ-301: pedido copiado da execução anterior."""
         velho = self.programador(contrato="contract-r2.md").replace(RUN_ID, ANTIGO)
-        problemas = "\n".join(pedido.conferir(self.run_dir, velho))
+        problemas = "\n".join(request.conferir(self.run_dir, velho))
         for trecho in ("execução:", "contrato: 'contract-r2.md'", "saída:",
                        "contrato citado não é o vigente: contract-r2.md", f"caminho de outra execução: {ANTIGO}"):
             self.assertIn(trecho, problemas)
 
     def test_contrato_antigo_no_texto_livre_e_recusado(self):
         texto = self.programador() + "\n- contrato: contract-r2.md\n"
-        self.assertEqual(pedido.conferir(self.run_dir, texto),
+        self.assertEqual(request.conferir(self.run_dir, texto),
                          ["contrato citado não é o vigente: contract-r2.md"])
 
     def test_fase_diferente_do_run_e_recusada(self):
         self.gravar_run(fase="worktree")
-        self.assertEqual(pedido.conferir(self.run_dir, self.programador()),
+        self.assertEqual(request.conferir(self.run_dir, self.programador()),
                          ["fase: 'build', run.md tem fase 'worktree'"])
 
     def test_qa_com_commit_diferente_do_head_e_recusado(self):
         self.gravar_run(fase="qa")
-        problemas = pedido.conferir(self.run_dir, self.qa(commit="a" * 40))
+        problemas = request.conferir(self.run_dir, self.qa(commit="a" * 40))
         self.assertEqual(len(problemas), 1)
         self.assertTrue(problemas[0].startswith("commit: "))
 
     def test_campos_ausentes_e_commit_no_programador(self):
-        problemas = pedido.conferir(self.run_dir, self.programador(rodada=None, commit=self.head))
+        problemas = request.conferir(self.run_dir, self.programador(rodada=None, commit=self.head))
         self.assertIn("rodada: ausente", problemas)
         self.assertIn("commit: só o pedido ao QA e ao Revisor leva commit", problemas)
 
     def test_programador_nao_recebe_run_dir_nem_placeholder(self):
         texto = self.programador() + f"\nVeja {self.run_dir}/ticket.md e rode make SIMULATOR_DEVICE={{SIMULADOR}} ${{HOME}}\n"
-        self.assertEqual(pedido.conferir(self.run_dir, texto),
+        self.assertEqual(request.conferir(self.run_dir, texto),
                          ["o pedido ao Programador cita o run_dir", "placeholder sem troca: {SIMULADOR}"])
 
     def test_programador_nao_recebe_id_de_expectations(self):
@@ -191,45 +191,45 @@ class PedidoTest(unittest.TestCase):
             "# Contrato PROJ-1 r1\n## Intent\nCódigo de erro E42 do produto.\n"
             "## Expectations\n- E1: abre\n- E18: ordena\n## Arquivos\n- a.swift\n")
         texto = self.programador() + "\nA ordem da E18 não muda; o erro E42 continua. Veja E1.\n"
-        self.assertEqual(pedido.conferir(self.run_dir, texto),
+        self.assertEqual(request.conferir(self.run_dir, texto),
                          ["o pedido ao Programador cita ID de Expectations: E1, E18"])
-        self.assertEqual(pedido.conferir(self.run_dir, self.programador()), [])
+        self.assertEqual(request.conferir(self.run_dir, self.programador()), [])
 
     def test_textos_literais_obrigatorios(self):
-        texto = self.programador().replace(pedido.TRABALHE_SO, "").replace(pedido.AUTORIZACAO["Programador"], "")
-        self.assertEqual(len(pedido.conferir(self.run_dir, texto)), 2)
+        texto = self.programador().replace(request.TRABALHE_SO, "").replace(request.AUTORIZACAO["Programador"], "")
+        self.assertEqual(len(request.conferir(self.run_dir, texto)), 2)
         self.gravar_run(fase="build", autorizacao=False)
-        self.assertEqual(len(pedido.conferir(self.run_dir, texto)), 1)
+        self.assertEqual(len(request.conferir(self.run_dir, texto)), 1)
 
     def test_arquivo_do_pedido_fora_de_pedidos_e_recusado(self):
         """Programador e QA: o arquivo é `<run_dir>/pedidos/<papel em minúsculas>-rNN.md`, com `-retry`/`-reask`."""
         pedidos = self.run_dir / "pedidos"
         esperado = pedidos / "programador-r01.md"
         saida = self.insumos / "round-01-build.md"
-        self.assertEqual(pedido.conferir(self.run_dir, self.programador(), esperado), [])
+        self.assertEqual(request.conferir(self.run_dir, self.programador(), esperado), [])
         for errado in (self.run_dir / "pedido.txt", pedidos / "Programador-r01.md", pedidos / "programador-r02.md",
                        pedidos / "qa-r01.md", pedidos / "programador-r01-reask.md",
                        pedidos / "programador-r01-retry.md",
                        self.run_dir / "pedidos" / "x" / ".." / ".." / "p.md"):
-            problemas = pedido.conferir(self.run_dir, self.programador(), errado)
+            problemas = request.conferir(self.run_dir, self.programador(), errado)
             self.assertEqual(problemas, [f"arquivo: {str(errado)!r}, esperado {str(esperado)!r} (saída: {str(saida)!r})"])
         self.gravar_run(fase="qa")
-        self.assertEqual(pedido.conferir(self.run_dir, self.qa(), pedidos / "qa-r01.md"), [])
+        self.assertEqual(request.conferir(self.run_dir, self.qa(), pedidos / "qa-r01.md"), [])
         for errado in (pedidos / "programador-r01.md", pedidos / "qa-r01-retry.md", pedidos / "qa-r01-reask.md"):
-            self.assertEqual(len(pedido.conferir(self.run_dir, self.qa(), errado)), 1)
+            self.assertEqual(len(request.conferir(self.run_dir, self.qa(), errado)), 1)
 
     def test_sufixo_do_arquivo_acompanha_a_saida(self):
         """`-retry`/`-reask` no arquivo se e somente se a `saída:` é o relatório refeito."""
         pedidos = self.run_dir / "pedidos"
         retry = self.programador(saida=self.insumos / "round-01-build-retry.md")
-        self.assertEqual(pedido.conferir(self.run_dir, retry, pedidos / "programador-r01-retry.md"), [])
-        problemas = pedido.conferir(self.run_dir, retry, pedidos / "programador-r01.md")
+        self.assertEqual(request.conferir(self.run_dir, retry, pedidos / "programador-r01-retry.md"), [])
+        problemas = request.conferir(self.run_dir, retry, pedidos / "programador-r01.md")
         self.assertEqual(len(problemas), 1)
         self.assertIn("programador-r01-retry.md", problemas[0])
         self.gravar_run(fase="qa")
         reask = self.qa(saida=str(self.run_dir / "round-01-qa-reask.md"))
-        self.assertEqual(pedido.conferir(self.run_dir, reask, pedidos / "qa-r01-reask.md"), [])
-        problemas = pedido.conferir(self.run_dir, reask, pedidos / "qa-r01.md")
+        self.assertEqual(request.conferir(self.run_dir, reask, pedidos / "qa-r01-reask.md"), [])
+        problemas = request.conferir(self.run_dir, reask, pedidos / "qa-r01.md")
         self.assertEqual(len(problemas), 1)
         self.assertIn("qa-r01-reask.md", problemas[0])
 
@@ -291,15 +291,15 @@ class PedidoTest(unittest.TestCase):
     def test_completar_saida_troca_so_no_criterio_do_cabecalho(self):
         saida = self.insumos / "round-01-build.md"
         literal = self.programador(critério="relatório gravado; depois responda FIRE-DONE <saída> ou FIRE-BLOCKED <saída>")
-        novo = pedido.completar_saida(literal)
+        novo = request.completar_saida(literal)
         self.assertIn(f"critério: relatório gravado; depois responda FIRE-DONE {saida} ou FIRE-BLOCKED {saida}\n", novo)
-        self.assertEqual(pedido.conferir(self.run_dir, novo), [])
-        corpo = pedido.completar_saida(literal + "\nCite <saída> no relatório.\n")
+        self.assertEqual(request.conferir(self.run_dir, novo), [])
+        corpo = request.completar_saida(literal + "\nCite <saída> no relatório.\n")
         self.assertTrue(corpo.endswith("\nCite <saída> no relatório.\n"))
         self.assertNotIn("FIRE-DONE <saída>", corpo)
         for igual in (self.programador(saída=None, critério="FIRE-DONE <saída>"), self.programador()):
             with self.subTest(igual.splitlines()[-1]):
-                self.assertEqual(pedido.completar_saida(igual), igual)
+                self.assertEqual(request.completar_saida(igual), igual)
 
     def test_cli_com_saida_literal_no_criterio_passa_e_regrava_o_arquivo(self):
         pedidos = self.run_dir / "pedidos"
@@ -314,7 +314,7 @@ class PedidoTest(unittest.TestCase):
         self.assertEqual((self.insumos / "pedido-programador-r01.md").read_text(), texto)
         self.assertEqual(self.rodar(arquivo).returncode, 0)
         self.assertEqual(arquivo.read_text(), texto)
-        notas = re.findall(r"^- \S+ pedido programador-r01: pedido\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
+        notas = re.findall(r"^- \S+ pedido programador-r01: request\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
         self.assertEqual(len(notas), 1)
 
     def test_cli_recusado_nao_regrava_e_completa_depois_da_correcao(self):
@@ -344,37 +344,37 @@ class PedidoTest(unittest.TestCase):
         self.assertEqual(arquivo.read_text(), original)
 
     def sem_literais(self, texto: str, papel: str = "Programador") -> str:
-        return texto.replace(pedido.TRABALHE_SO, "").replace(pedido.AUTORIZACAO[papel], "")
+        return texto.replace(request.TRABALHE_SO, "").replace(request.AUTORIZACAO[papel], "")
 
     def test_completar_literais_acrescenta_o_que_falta(self):
         sem = self.sem_literais(self.programador())
-        novo = pedido.completar_literais(self.run_dir, sem)
-        self.assertIn(pedido.TRABALHE_SO, novo)
-        self.assertTrue(novo.endswith(pedido.AUTORIZACAO["Programador"] + "\n"))
-        self.assertEqual(pedido.conferir(self.run_dir, novo), [])
-        self.assertEqual(pedido.completar_literais(self.run_dir, self.programador()), self.programador())
+        novo = request.completar_literais(self.run_dir, sem)
+        self.assertIn(request.TRABALHE_SO, novo)
+        self.assertTrue(novo.endswith(request.AUTORIZACAO["Programador"] + "\n"))
+        self.assertEqual(request.conferir(self.run_dir, novo), [])
+        self.assertEqual(request.completar_literais(self.run_dir, self.programador()), self.programador())
         planejador = self.sem_literais(self.programador(papel="Planejador"))
-        self.assertEqual(pedido.completar_literais(self.run_dir, planejador), planejador)
+        self.assertEqual(request.completar_literais(self.run_dir, planejador), planejador)
         self.gravar_run(fase="build", autorizacao=False)
-        so_trabalhe = pedido.completar_literais(self.run_dir, sem)
-        self.assertIn(pedido.TRABALHE_SO, so_trabalhe)
-        self.assertNotIn(pedido.AUTORIZACAO["Programador"], so_trabalhe)
+        so_trabalhe = request.completar_literais(self.run_dir, sem)
+        self.assertIn(request.TRABALHE_SO, so_trabalhe)
+        self.assertNotIn(request.AUTORIZACAO["Programador"], so_trabalhe)
         (self.run_dir / "projeto.md").unlink()
-        self.assertEqual(pedido.completar_literais(self.run_dir, sem), so_trabalhe)
+        self.assertEqual(request.completar_literais(self.run_dir, sem), so_trabalhe)
 
     def test_completar_literais_do_qa_usa_a_autorizacao_do_qa(self):
         self.gravar_run(fase="qa")
-        novo = pedido.completar_literais(self.run_dir, self.sem_literais(self.qa(), "QA"))
-        self.assertIn(pedido.TRABALHE_SO, novo)
-        self.assertIn(pedido.AUTORIZACAO["QA"], novo)
-        self.assertNotIn(pedido.AUTORIZACAO["Programador"], novo)
-        self.assertEqual(pedido.conferir(self.run_dir, novo), [])
+        novo = request.completar_literais(self.run_dir, self.sem_literais(self.qa(), "QA"))
+        self.assertIn(request.TRABALHE_SO, novo)
+        self.assertIn(request.AUTORIZACAO["QA"], novo)
+        self.assertNotIn(request.AUTORIZACAO["Programador"], novo)
+        self.assertEqual(request.conferir(self.run_dir, novo), [])
 
     def test_completar_literais_com_parafrase_acrescenta_o_literal(self):
-        parafrase = self.programador().replace(pedido.TRABALHE_SO, "Trabalhe só no diretório da worktree.")
-        novo = pedido.completar_literais(self.run_dir, parafrase)
-        self.assertIn(pedido.TRABALHE_SO, novo)
-        self.assertEqual(pedido.conferir(self.run_dir, novo), [])
+        parafrase = self.programador().replace(request.TRABALHE_SO, "Trabalhe só no diretório da worktree.")
+        novo = request.completar_literais(self.run_dir, parafrase)
+        self.assertIn(request.TRABALHE_SO, novo)
+        self.assertEqual(request.conferir(self.run_dir, novo), [])
 
     def test_cli_sem_literais_passa_e_regrava_o_arquivo_e_a_copia(self):
         pedidos = self.run_dir / "pedidos"
@@ -384,13 +384,13 @@ class PedidoTest(unittest.TestCase):
         feito = self.rodar(arquivo)
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = arquivo.read_text()
-        for trecho in (pedido.TRABALHE_SO, pedido.AUTORIZACAO["Programador"],
+        for trecho in (request.TRABALHE_SO, request.AUTORIZACAO["Programador"],
                        f"FIRE-DONE {self.insumos / 'round-01-build.md'}\n"):
             self.assertIn(trecho, texto)
         self.assertEqual((self.insumos / "pedido-programador-r01.md").read_text(), texto)
         self.assertEqual(self.rodar(arquivo).returncode, 0)
         self.assertEqual(arquivo.read_text(), texto)
-        notas = re.findall(r"^- \S+ pedido programador-r01: pedido\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
+        notas = re.findall(r"^- \S+ pedido programador-r01: request\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
         self.assertEqual(len(notas), 1)
 
     def test_cli_sem_literais_recusado_por_outro_campo_nao_altera(self):
@@ -420,9 +420,9 @@ class PedidoTest(unittest.TestCase):
     def test_autorizacao_de_outro_papel_e_recusada(self):
         self.gravar_run(fase="qa")
         problema = "autorização literal de outro papel: Programador"
-        self.assertIn(problema, pedido.conferir(self.run_dir, self.qa() + f"\n{pedido.AUTORIZACAO['Programador']}\n"))
-        trocada = self.qa().replace(pedido.AUTORIZACAO["QA"], pedido.AUTORIZACAO["Programador"])
-        self.assertIn(problema, pedido.conferir(self.run_dir, pedido.completar_literais(self.run_dir, trocada)))
+        self.assertIn(problema, request.conferir(self.run_dir, self.qa() + f"\n{request.AUTORIZACAO['Programador']}\n"))
+        trocada = self.qa().replace(request.AUTORIZACAO["QA"], request.AUTORIZACAO["Programador"])
+        self.assertIn(problema, request.conferir(self.run_dir, request.completar_literais(self.run_dir, trocada)))
 
     def rodar(self, arquivo: Path):
         return subprocess.run([sys.executable, str(SCRIPT), str(self.run_dir), str(arquivo)],
@@ -437,7 +437,7 @@ class PedidoTest(unittest.TestCase):
             feito = self.rodar(arquivo)
             self.assertEqual(feito.returncode, 0, feito.stderr)
             self.assertEqual(feito.stdout, f"ok\nenvie: {self.insumos / 'pedido-programador-r01.md'}\n")
-        notas = re.findall(r"^- \S+ pedido programador-r01: pedido\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
+        notas = re.findall(r"^- \S+ pedido programador-r01: request\.py 0$", (self.run_dir / "run.md").read_text(), re.M)
         self.assertEqual(len(notas), 1)
 
     def test_cli_reask_do_qa_usa_o_nome_do_arquivo(self):
@@ -448,7 +448,7 @@ class PedidoTest(unittest.TestCase):
         arquivo.write_text(self.qa(saida=self.run_dir / "round-01-qa-reask.md"))
         feito = self.rodar(arquivo)
         self.assertEqual(feito.returncode, 0, feito.stderr)
-        self.assertRegex((self.run_dir / "run.md").read_text(), r"(?m)^- \S+ pedido qa-r01-reask: pedido\.py 0$")
+        self.assertRegex((self.run_dir / "run.md").read_text(), r"(?m)^- \S+ pedido qa-r01-reask: request\.py 0$")
 
     def test_cli_recusado_nao_grava_nota(self):
         pedidos = self.run_dir / "pedidos"
@@ -457,7 +457,7 @@ class PedidoTest(unittest.TestCase):
         for texto, codigo in ((self.programador(fase="qa"), 1), (self.programador(papel="Explorador"), 2)):
             arquivo.write_text(texto)
             self.assertEqual(self.rodar(arquivo).returncode, codigo)
-        self.assertNotIn("pedido.py 0", (self.run_dir / "run.md").read_text())
+        self.assertNotIn("request.py 0", (self.run_dir / "run.md").read_text())
 
 UDID = "14dcf604-d5ef-5fea-ad08-9cd016b0e1b5"
 PERFIL = ("- nome: proj\n- autorizacao_execucao: contrato\n- plataforma: ios-simulator\n- branch_bug: fix\n"
@@ -473,7 +473,7 @@ def ligar_ontologia(run_dir: Path) -> None:
 
 
 class MontarTest(unittest.TestCase):
-    """`pedido.py montar`: o pedido inteiro sai do modelo e dos arquivos da execução."""
+    """`request.py montar`: o pedido inteiro sai do modelo e dos arquivos da execução."""
     gravar_run = PedidoTest.gravar_run
 
     def setUp(self):
@@ -519,7 +519,7 @@ class MontarTest(unittest.TestCase):
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         self.assertIn(f"envie: {self.insumos / 'pedido-programador-r01.md'}", feito.stdout)
         texto = self.pedido()
-        for trecho in (pedido.TRABALHE_SO, pedido.AUTORIZACAO["Programador"], "- Sources/A.swift", "3. A", "4. B",
+        for trecho in (request.TRABALHE_SO, request.AUTORIZACAO["Programador"], "- Sources/A.swift", "3. A", "4. B",
                        f"id={UDID}", f"name=fire-{RUN_ID}", "O shell dos seus comandos é zsh",
                        "Não envie mensagem a outros workers.", "Escreva o menor código", "# Build rodada 01"):
             with self.subTest(trecho=trecho):
@@ -531,7 +531,7 @@ class MontarTest(unittest.TestCase):
         self.assertNotRegex(texto, r"\n- `make verify[^`]*`\n")
         self.assertNotIn("{{", texto)
         self.assertNotIn(str(self.run_dir), texto)
-        self.assertIn("pedido programador-r01: pedido.py 0", (self.run_dir / "run.md").read_text())
+        self.assertIn("pedido programador-r01: request.py 0", (self.run_dir / "run.md").read_text())
 
     def test_montar_condicionais_do_contrato(self):
         self.montar()
@@ -565,7 +565,7 @@ class MontarTest(unittest.TestCase):
         self.assertEqual(feito.returncode, 1)
         self.assertIn("o pedido ao Programador cita o run_dir", feito.stdout)
         self.assertTrue((self.run_dir / "pedidos" / "programador-r01.md").is_file())
-        self.assertNotIn("pedido.py 0", (self.run_dir / "run.md").read_text())
+        self.assertNotIn("request.py 0", (self.run_dir / "run.md").read_text())
 
     def test_montar_contrato_sem_arquivos_sai_1(self):
         self.gravar_contrato(arquivos="-")
@@ -592,7 +592,7 @@ class MontarTest(unittest.TestCase):
         self.assertIn("host sem literais: outro", feito.stderr)
 
     def preparar_qa(self, nota_build=True):
-        self.gravar_execucao(fase="qa", notas="- 2026-11-13T19:30:00Z build r01: rodada.py 0\n" if nota_build else "")
+        self.gravar_execucao(fase="qa", notas="- 2026-11-13T19:30:00Z build r01: rounds.py 0\n" if nota_build else "")
 
     def evidencia_do_gate(self, rodada="01"):
         evidencias = self.run_dir / "evidence"
@@ -615,8 +615,8 @@ class MontarTest(unittest.TestCase):
         self.assertIn("erro: lint", log.read_text())
         for trecho in (str(log), f"saída: {self.insumos / 'gate-r01-correcao-1.md'}\n", "fase: revisao\n",
                        "não rode o gate inteiro", "Não desligue regra, teste nem verificação para passar",
-                       "FIRE-BLOCKED", str(self.insumos / "implementacao.md"), f"id={UDID}", pedido.TRABALHE_SO,
-                       pedido.AUTORIZACAO["Programador"], "O shell dos seus comandos é zsh"):
+                       "FIRE-BLOCKED", str(self.insumos / "implementacao.md"), f"id={UDID}", request.TRABALHE_SO,
+                       request.AUTORIZACAO["Programador"], "O shell dos seus comandos é zsh"):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
         for fora in (str(self.run_dir), "{{", "# Build rodada", "Altere só esses caminhos", "de até 5"):
@@ -654,7 +654,7 @@ class MontarTest(unittest.TestCase):
         for trecho in (f"commit: {self.head}", "evidence/r01-",
                        "Não rode o gate canônico: o Orquestrador o roda na revisão.",
                        "suítes existentes que exercitam os arquivos alterados",
-                       pedido.AUTORIZACAO["QA"], "# QA rodada 01", f"id={UDID}"):
+                       request.AUTORIZACAO["QA"], "# QA rodada 01", f"id={UDID}"):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
         for fora in ("{{", "gate-orquestrador", "log do gate"):
@@ -681,7 +681,7 @@ class MontarTest(unittest.TestCase):
         self.preparar_qa(nota_build=False)
         feito = self.montar("QA")
         self.assertEqual(feito.returncode, 1)
-        self.assertIn("build r01 sem nota: rode etapa.py build", feito.stdout)
+        self.assertIn("build r01 sem nota: rode step.py build", feito.stdout)
 
     def test_montar_reask_sem_veredito_fora_do_criterio(self):
         self.preparar_qa()
@@ -698,7 +698,7 @@ class MontarTest(unittest.TestCase):
         feito = self.montar("Programador", "--variante", "retry", nota="commit ausente no relatório\n")
         self.assertEqual(feito.returncode, 0, feito.stdout + feito.stderr)
         texto = self.pedido("programador-r01-retry.md")
-        self.assertIn(pedido.TRABALHE_SO, texto)
+        self.assertIn(request.TRABALHE_SO, texto)
         self.assertIn("commit ausente no relatório", texto)
         self.assertNotIn("Escreva o menor código", texto)
         self.assertNotIn("# Build rodada", texto)
@@ -730,7 +730,7 @@ class MontarTest(unittest.TestCase):
                        "Expectations descreve comportamento observável", "Fora de Expectations, não cite os IDs"):
             with self.subTest(trecho=trecho):
                 self.assertIn(trecho, texto)
-        self.assertNotIn(pedido.TRABALHE_SO, texto)
+        self.assertNotIn(request.TRABALHE_SO, texto)
         self.assertNotIn("{{", texto)
         for desligado in ("ontologia", "Ontologia", "acervo", "busque lições"):
             self.assertNotIn(desligado, texto)
@@ -762,15 +762,15 @@ class MontarTest(unittest.TestCase):
         alvo.parent.mkdir(exist_ok=True)
         alvo.write_text("velho")
         with mock.patch("os.replace", wraps=os.replace) as troca:
-            pedido.gravar_atomico(alvo, "novo".encode())
+            request.gravar_atomico(alvo, "novo".encode())
         self.assertEqual(alvo.read_text(), "novo")
         self.assertEqual(Path(troca.call_args[0][1]), alvo)
         self.assertEqual([p.name for p in alvo.parent.iterdir()], ["x.md"])
 
     def test_montar_grava_o_pedido_por_gravar_atomico(self):
-        import montagem
-        with mock.patch.object(pedido, "gravar_atomico", wraps=pedido.gravar_atomico) as gravar:
-            arquivo = montagem.montar(self.run_dir, "Programador")
+        import assemble
+        with mock.patch.object(request, "gravar_atomico", wraps=request.gravar_atomico) as gravar:
+            arquivo = assemble.montar(self.run_dir, "Programador")
         self.assertIn(arquivo, [Path(c[0][0]) for c in gravar.call_args_list])
 
     def test_montar_sonda_literal_e_papel(self):
@@ -780,7 +780,7 @@ class MontarTest(unittest.TestCase):
         texto = self.pedido("sonda.md")
         self.assertTrue(texto.startswith("papel: Sonda\n"))
         self.assertIn("Execute, sem alterar nem reescrever, `sh ", texto)
-        self.assertRegex(texto, rf"sh '[^']+/scripts/sonda\.sh' '[^']+' '[^']+' '{re.escape(str(self.run_dir))}/sonda\.md' ")
+        self.assertRegex(texto, rf"sh '[^']+/scripts/probe\.sh' '[^']+' '[^']+' '{re.escape(str(self.run_dir))}/sonda\.md' ")
         self.assertIn("xcrun simctl list devices", texto)
         self.assertIn(f"FIRE-DONE {self.run_dir}/sonda.md", texto)
 
@@ -793,15 +793,15 @@ class MontarTest(unittest.TestCase):
         self.assertIn("rodada: 00\n", self.pedido("sonda.md"))
 
     def test_limite_rodadas_segue_as_decisoes_limite(self):
-        import montagem
+        import assemble
         cab = "## Decisões\n"
-        self.assertEqual(montagem.limite_rodadas(cab), 5)
+        self.assertEqual(assemble.limite_rodadas(cab), 5)
         um = cab + '- 2026-10-16T12:30:00Z limite contract-r1 [limite]: "aumentar para 10"\n'
-        self.assertEqual(montagem.limite_rodadas(um), 10)
+        self.assertEqual(assemble.limite_rodadas(um), 10)
         sem_numero = cab + '- 2026-10-16T12:30:00Z limite contract-r1 [limite] (piloto): "Aumentar"\n'
-        self.assertEqual(montagem.limite_rodadas(sem_numero), 10)
+        self.assertEqual(assemble.limite_rodadas(sem_numero), 10)
         dois = um + '- 2026-10-16T13:30:00Z limite contract-r1 [limite]: "limite de 12"\n'
-        self.assertEqual(montagem.limite_rodadas(dois), 12)
+        self.assertEqual(assemble.limite_rodadas(dois), 12)
 
     def test_montar_programador_recusa_rodada_00(self):
         run = self.run_dir / "run.md"
@@ -815,7 +815,7 @@ class MontarTest(unittest.TestCase):
         self.assertEqual(self.montar("Planejador").returncode, 0)
         arquivo = self.run_dir / "pedidos" / "planejador-r1.md"
         texto = arquivo.read_text().replace(f"diretório: {self.run_dir}", f"diretório: {self.worktree}")
-        problemas = pedido.conferir(self.run_dir, texto, arquivo)
+        problemas = request.conferir(self.run_dir, texto, arquivo)
         self.assertTrue(any(p.startswith("diretório:") for p in problemas), problemas)
 
 
@@ -826,7 +826,7 @@ class MontarTest(unittest.TestCase):
         texto = self.pedido("planejador-r2-retry.md")
         self.assertIn(f"saída: {self.run_dir / 'contract-r2.md'}", texto)
         self.assertIn("falta a linha - gatilho de design:", texto)
-        self.assertNotIn(pedido.TRABALHE_SO, texto)
+        self.assertNotIn(request.TRABALHE_SO, texto)
 
     def test_montar_variante_errada_para_o_papel_sai_2(self):
         self.preparar_qa()
@@ -857,12 +857,12 @@ class MontarTest(unittest.TestCase):
 
 
     def test_preencher_bloco_e_campo_ausente(self):
-        import montagem
-        self.assertEqual(montagem.preencher("a{{#x}}b{{/x}}{{y}}", {"y": "1"}, set()), "a1")
-        self.assertEqual(montagem.preencher("a{{#x}}b{{/x}}", {}, {"x"}), "ab")
-        self.assertEqual(montagem.preencher("a{{#x}}b{{#y}}c{{/y}}{{/x}}", {}, {"x"}), "ab")
-        with self.assertRaises(pedido.Uso):
-            montagem.preencher("{{z}}", {}, set())
+        import assemble
+        self.assertEqual(assemble.preencher("a{{#x}}b{{/x}}{{y}}", {"y": "1"}, set()), "a1")
+        self.assertEqual(assemble.preencher("a{{#x}}b{{/x}}", {}, {"x"}), "ab")
+        self.assertEqual(assemble.preencher("a{{#x}}b{{#y}}c{{/y}}{{/x}}", {}, {"x"}), "ab")
+        with self.assertRaises(request.Uso):
+            assemble.preencher("{{z}}", {}, set())
 
 
 AUTODRIVE = (SCRIPTS.parent / "modos" / "autodrive.md").read_text(encoding="utf-8")
@@ -871,7 +871,7 @@ T0, T1, T2, T3 = ("2026-11-13T19:10:00Z", "2026-11-13T19:20:00Z", "2026-11-13T19
 
 
 class MontarLeitoresTest(unittest.TestCase):
-    """`pedido.py montar` para Crítico, Revisor e Piloto (R3 do PROJ-202): o Orquestrador deixa de montá-los à mão."""
+    """`request.py montar` para Crítico, Revisor e Piloto (R3 do PROJ-202): o Orquestrador deixa de montá-los à mão."""
     gravar_run = PedidoTest.gravar_run
     gravar_execucao = MontarTest.gravar_execucao
     montar = MontarTest.montar
@@ -934,7 +934,7 @@ class MontarLeitoresTest(unittest.TestCase):
                      "leitura adotada: verde", "{{"):
             with self.subTest(fora=fora):
                 self.assertNotIn(fora, texto)
-        self.assertIn("pedido piloto-03: pedido.py 0", (self.run_dir / "run.md").read_text())
+        self.assertIn("pedido piloto-03: request.py 0", (self.run_dir / "run.md").read_text())
 
     def test_montar_piloto_review_tem_catalogo_fixo_e_tetos_de_codigo(self):
         self.preparar_piloto(fase="aguardando-decisao", rodada="02",
@@ -975,9 +975,9 @@ class MontarLeitoresTest(unittest.TestCase):
                 self.assertIn(trecho, texto)
         self.assertNotIn("Registrar errata", texto.split("Linha do gate", 1)[0])
         self.assertNotIn(str(self.run_dir / "round-02-build.md"), texto)
-        for notas, errata in ((f"- {T3} qa r02: rodada.py qa 0, PASS formal (E1-E20)\n", True),
-                              (f"- {T2} qa r02: rodada.py qa 0, PASS formal\n- {T3} qa r02: rodada.py qa 1, FAIL\n", False),
-                              (f"- {T3} qa r01: rodada.py qa 0, PASS formal\n", False)):
+        for notas, errata in ((f"- {T3} qa r02: rounds.py qa 0, PASS formal (E1-E20)\n", True),
+                              (f"- {T2} qa r02: rounds.py qa 0, PASS formal\n- {T3} qa r02: rounds.py qa 1, FAIL\n", False),
+                              (f"- {T3} qa r01: rounds.py qa 0, PASS formal\n", False)):
             with self.subTest(notas=notas):
                 self.preparar_piloto(fase="aguardando-decisao", rodada="02", notas=notas)
                 self.assertEqual(self.montar("Piloto", "--gate", "decisao").returncode, 0)
@@ -1081,7 +1081,7 @@ class MontarLeitoresTest(unittest.TestCase):
                 log.write_text(texto) if texto else log.unlink()
                 feito = self.montar("Revisor")
                 self.assertEqual(feito.returncode, 1, feito.stdout + feito.stderr)
-                self.assertIn("log do gate r02 não é do último commit validado: rode etapa.py gate", feito.stdout)
+                self.assertIn("log do gate r02 não é do último commit validado: rode step.py gate", feito.stdout)
 
     def test_montar_revisor_completo_leva_lentes_literais_e_modelo(self):
         self.preparar_revisor()
@@ -1179,11 +1179,11 @@ class MontarLeitoresTest(unittest.TestCase):
                 self.preparar_revisor(notas=notas)
                 feito = self.montar("Revisor")
                 self.assertEqual(feito.returncode, 1)
-                self.assertIn("gate r02 sem código 0: rode etapa.py gate", feito.stdout)
+                self.assertIn("gate r02 sem código 0: rode step.py gate", feito.stdout)
 
     def test_montar_piloto_decisao_com_gate_vermelho_leva_o_log_e_nao_oferece_errata(self):
         self.preparar_piloto(fase="aguardando-decisao", rodada="02",
-                             notas=f"- {T2} qa r02: rodada.py PASS formal\n- {T3} gate r02: 2\n")
+                             notas=f"- {T2} qa r02: rounds.py PASS formal\n- {T3} gate r02: 2\n")
         self.gravar_contrato()
         self.evidencia_do_gate("02")
         (self.run_dir / "round-02-qa.md").write_text("# QA\n- veredito: PASS\n")
@@ -1231,19 +1231,19 @@ class MontarLeitoresTest(unittest.TestCase):
         self.assertEqual(self.montar("Revisor").returncode, 0)
         arquivo = self.run_dir / "pedidos" / "revisor-01.md"
         texto = arquivo.read_text().replace(f"commit: {self.head}\n", f"commit: {'b' * 40}\n", 1)
-        self.assertTrue(any(p.startswith("commit:") for p in pedido.conferir(self.run_dir, texto, arquivo)))
+        self.assertTrue(any(p.startswith("commit:") for p in request.conferir(self.run_dir, texto, arquivo)))
         self.gravar_execucao(fase="critica", rodada="00", contrato="contract-r2.md")
         self.gravar_contrato(n=2)
         self.assertEqual(self.montar("Crítico").returncode, 0)
         arquivo = self.run_dir / "pedidos" / "critico-r2.md"
         texto = arquivo.read_text().replace("contract-r2-critica.md", "contract-r1-critica.md")
-        self.assertTrue(any(p.startswith("saída:") for p in pedido.conferir(self.run_dir, texto, arquivo)))
+        self.assertTrue(any(p.startswith("saída:") for p in request.conferir(self.run_dir, texto, arquivo)))
         self.preparar_piloto()
         self.gravar_contrato()
         self.assertEqual(self.montar("Piloto", "--gate", "contrato").returncode, 0)
         arquivo = self.run_dir / "pedidos" / "piloto-03.md"
         texto = arquivo.read_text().replace("piloto-03.md", "piloto-02.md")
-        self.assertTrue(any(p.startswith("saída:") for p in pedido.conferir(self.run_dir, texto, arquivo)))
+        self.assertTrue(any(p.startswith("saída:") for p in request.conferir(self.run_dir, texto, arquivo)))
 
 
     def commitar_na_base(self, arquivos: dict[str, str]) -> str:
@@ -1312,8 +1312,8 @@ class MontarLeitoresTest(unittest.TestCase):
             with self.subTest(campo):
                 MontarTest.setUp(self)
                 sha = self.commitar_na_base({"ontologia.json": texto})
-                with self.assertRaises(montagem.Falta) as erro:
-                    montagem.dominio_da_ontologia(str(self.worktree), sha)
+                with self.assertRaises(assemble.Falta) as erro:
+                    assemble.dominio_da_ontologia(str(self.worktree), sha)
                 self.assertIn(f"`{campo}`", str(erro.exception))
                 self.assertIn(sha, str(erro.exception))
 
@@ -1338,8 +1338,8 @@ class MontarLeitoresTest(unittest.TestCase):
                 MontarTest.setUp(self)
                 ligar_ontologia(self.run_dir)
                 sha = self.commitar_na_base({"ontologia.json": texto})
-                with self.assertRaises(montagem.Falta) as erro:
-                    montagem.indice_da_ontologia(str(self.worktree), sha)
+                with self.assertRaises(assemble.Falta) as erro:
+                    assemble.indice_da_ontologia(str(self.worktree), sha)
                 self.assertIn("ontologia.json", str(erro.exception))
                 self.assertIn(sha, str(erro.exception))
                 MontarTest.preparar_planejador(self)
@@ -1351,8 +1351,8 @@ class MontarLeitoresTest(unittest.TestCase):
     def test_indice_da_ontologia_com_ontologia_json_fora_de_utf8_falha_citando_arquivo_e_sha(self):
         (self.worktree / "ontologia.json").write_bytes(b'{"indice": "\xff"}')
         sha = self.commitar_na_base({})
-        with self.assertRaises(montagem.Falta) as erro:
-            montagem.indice_da_ontologia(str(self.worktree), sha)
+        with self.assertRaises(assemble.Falta) as erro:
+            assemble.indice_da_ontologia(str(self.worktree), sha)
         self.assertIn("ontologia.json", str(erro.exception))
         self.assertIn(sha, str(erro.exception))
 
@@ -1363,8 +1363,8 @@ class MontarLeitoresTest(unittest.TestCase):
         for rotulo, repo, sha in (("SHA ausente do repositório", str(self.worktree), ausente),
                                   ("repositório inexistente", str(self.worktree / "nao-existe"), self.head)):
             with self.subTest(rotulo):
-                with self.assertRaises(montagem.Falta) as erro:
-                    montagem.indice_da_ontologia(repo, sha)
+                with self.assertRaises(assemble.Falta) as erro:
+                    assemble.indice_da_ontologia(repo, sha)
                 self.assertIn(sha, str(erro.exception))
         MontarTest.preparar_planejador(self)
         run_md = self.run_dir / "run.md"
@@ -1377,7 +1377,7 @@ class MontarLeitoresTest(unittest.TestCase):
     def test_indice_da_ontologia_nao_olha_o_checkout(self):
         base = self.commitar_na_base({"README.md": "x\n"})
         (self.worktree / "ontologia.json").write_text('{"indice": "docs/outro.jsonl"}\n')
-        self.assertEqual(montagem.indice_da_ontologia(str(self.worktree), base), "_docs/ddd/state/ontology-index.jsonl")
+        self.assertEqual(assemble.indice_da_ontologia(str(self.worktree), base), "_docs/ddd/state/ontology-index.jsonl")
 
 if __name__ == "__main__":
     unittest.main()

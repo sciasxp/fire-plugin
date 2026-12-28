@@ -1,9 +1,9 @@
-"""Artefatos do gate do Orquestrador, copiados pelo `etapa.py gate` para `<run_dir>/evidence/rNN-gate-*`.
+"""Artefatos do gate do Orquestrador, copiados pelo `step.py gate` para `<run_dir>/evidence/rNN-gate-*`.
 
 Hoje só há o resumo dos `.xcresult`: com a linha `- deriveddata: WorkspacePath=<caminho>` em `ambiente.md` (a chave
 de posse que a plataforma declara), cada `.xcresult` em `Logs/Test` do DerivedData de `WorkspacePath` igual,
 criado depois do início do gate, vira `rNN-gate-xcresult-<n>.json` pelo `xcresulttool`. Sem a linha, não há cópia.
-A cópia nunca levanta: devolve a linha `artefatos: ...` que o `etapa.py` imprime.
+A cópia nunca levanta: devolve a linha `artefatos: ...` que o `step.py` imprime.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ def copiar(run_dir: Path, evidencia: Path, nn: str, inicio: float) -> str | None
             temporario.write_text(feito.stdout, encoding="utf-8")
             os.replace(temporario, destino)
             gravados.append(destino)
-    except Exception as erro:  # a cópia nunca muda o código de saída do etapa.py gate
+    except Exception as erro:  # a cópia nunca muda o código de saída do step.py gate
         for caminho in (*gravados, *evidencia.glob(f"r{nn}-gate-xcresult-*.tmp")):
             caminho.unlink(missing_ok=True)
         return f"artefatos: falhou: {' '.join(str(erro).split())}"

@@ -415,7 +415,7 @@ class FireMultiharnessTest(unittest.TestCase):
         result = self.run_fire(id="sintetica-sonda", plataforma="sintetica",
                                capabilities={"acesso_worker_garantido": False})
         self.assertEqual((result["findings"], result["final_phase"]), ([], "concluida"), result)
-        # o worker fake grava `sonda.txt` com o comando que a plataforma declara; `sonda.md` é do sonda.sh real
+        # o worker fake grava `sonda.txt` com o comando que a plataforma declara; `sonda.md` é do probe.sh real
         self.assertEqual((Path(result["run_dir"]) / "sonda.txt").read_text(),
                          "worktree, run_dir e true acessíveis\n")
 

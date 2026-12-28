@@ -2,11 +2,11 @@
 """Carrega, valida, aprova e congela o perfil de projeto do Fire (formato em `references/perfil.md`).
 
 Uso:
-  python3 perfil.py validar <arquivo>
-  python3 perfil.py selecionar --cwd <dir> [--nome <projeto>] [--perfis <dir>]
-  python3 perfil.py aprovar <arquivo> --hash <hash>
-  python3 perfil.py congelar <arquivo> <run_dir>
-  python3 perfil.py execucao <run_dir>
+  python3 project.py validar <arquivo>
+  python3 project.py selecionar --cwd <dir> [--nome <projeto>] [--perfis <dir>]
+  python3 project.py aprovar <arquivo> --hash <hash>
+  python3 project.py congelar <arquivo> <run_dir>
+  python3 project.py execucao <run_dir>
 
 `validar` sai com 0 e sem texto se o perfil é válido; com 1 e um erro por linha em stderr se é
 inválido, ilegível ou tem campos duplicados com valores diferentes. `validar` também exige que
@@ -20,7 +20,7 @@ em stdout `motivo: <texto>` e `candidatos: <a;b>`.
 ou `~/.config/fire`.
 
 `aprovar` registra em `<config>/approved.json` que o humano aprovou os comandos de um `.fire/project.md`, que vêm do
-repositório e podem ser de terceiros. `--hash` é o que o `etapa.py abrir` mostrou ao lado dos comandos: com o arquivo
+repositório e podem ser de terceiros. `--hash` é o que o `step.py abrir` mostrou ao lado dos comandos: com o arquivo
 mudado desde então, sai com 2 e não aprova.
 
 `congelar` grava `<run_dir>/projeto.md`, o perfil com todos os campos (os omitidos com o valor padrão). Sai com 2, sem
@@ -376,7 +376,7 @@ def validar(perfil: dict[str, str], nome_arquivo: str, plataformas: Path = PLATA
               lambda v: v == "-" or all(g and g == g.strip() and g != "-" and not g.startswith("/") for g in v.split(";")),
               "deve ser '-' ou globs relativos ao repositório separados por ';'")
     if "vermelho" in perfil:
-        # `verificar`: o `rodada.py build` roda o comando de `## Vermelho` no commit só de teste
+        # `verificar`: o `rounds.py build` roda o comando de `## Vermelho` no commit só de teste
         exige("vermelho", lambda v: v in ("-", "verificar"), "deve ser '-' ou verificar")
     if "envoltorio" in perfil:
         exige("envoltorio", lambda v: v == "-" or bool(_palavras(v)), "deve ser '-' ou um comando simples")
@@ -595,7 +595,7 @@ def _cli_aprovar(arquivo: Path, visto: str) -> int:
         print(f"motivo: {arquivo} inválido: {'; '.join(erros)}")
         return 2
     if visto != impressao(dados):
-        print(f"motivo: os comandos de {arquivo} mudaram depois de mostrados; rode etapa.py abrir de novo")
+        print(f"motivo: os comandos de {arquivo} mudaram depois de mostrados; rode step.py abrir de novo")
         return 2
     aprovar(dados)
     print(f"aprovado: {visto}")

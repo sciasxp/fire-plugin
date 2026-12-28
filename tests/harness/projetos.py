@@ -14,7 +14,7 @@ PROJETOS = Path(__file__).resolve().parents[1] / "fixtures/projetos"
 @functools.cache
 def _perfil_py():
     # por caminho, como o próprio Fire: `scripts/` não é pacote nem está no sys.path do harness
-    spec = importlib.util.spec_from_file_location("fire_perfil", SKILL / "scripts" / "perfil.py")
+    spec = importlib.util.spec_from_file_location("fire_perfil", SKILL / "scripts" / "project.py")
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo

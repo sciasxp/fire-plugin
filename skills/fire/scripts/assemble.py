@@ -3,7 +3,7 @@
 
 O modelo tem campos `{{nome}}` e blocos `{{#nome}}...{{/nome}}`, que ficam só quando a condição vale. Ao texto
 preenchido, `montar` acrescenta `pedidos/comum.md` e `pedidos/hosts/<host>.md` e grava o pedido em
-`<run_dir>/pedidos/`. Quem chama é `pedido.py montar`, que confere o arquivo gravado antes do envio.
+`<run_dir>/pedidos/`. Quem chama é `request.py montar`, que confere o arquivo gravado antes do envio.
 
 No Crítico, no Revisor e no Piloto, os trechos que a skill também usa (o modelo de `contract-rN-critica.md`, o de
 `review-NN.md`, a política e os tetos do auto drive, o modelo de `piloto-NN.md`) são lidos da skill a cada pedido:
@@ -17,10 +17,10 @@ import shlex
 import subprocess
 from pathlib import Path
 
-import aparencia
+import appearance
 import final
-import pedido
-import rodada
+import request
+import rounds
 
 MODELOS = Path(__file__).resolve().parent.parent / "pedidos"
 BLOCO = re.compile(r"\{\{#([a-z_]+)\}\}(.*?)\{\{/\1\}\}", re.S)
@@ -59,7 +59,7 @@ TETOS = {"contrato": ("No máximo 3 revisões de contrato",),  # itens de `## Te
 
 
 class Falta(Exception):
-    """Dado da execução que impede o pedido e que o Orquestrador corrige (saída 1 de `pedido.py montar`)."""
+    """Dado da execução que impede o pedido e que o Orquestrador corrige (saída 1 de `request.py montar`)."""
 
 
 def preencher(modelo: str, campos: dict[str, str], ligados: set[str]) -> str:
@@ -69,7 +69,7 @@ def preencher(modelo: str, campos: dict[str, str], ligados: set[str]) -> str:
 
     def valor(campo: re.Match[str]) -> str:
         if campo[1] not in campos:
-            raise pedido.Uso(f"campo sem valor: {{{{{campo[1]}}}}}")
+            raise request.Uso(f"campo sem valor: {{{{{campo[1]}}}}}")
         return campos[campo[1]]
 
     return re.sub(r"\n{3,}", "\n\n", CAMPO.sub(valor, texto))
@@ -79,16 +79,16 @@ def trecho(arquivo: Path, padrao: str) -> str:
     """O único trecho de `arquivo` que casa `padrao` (o grupo 1, se houver); ausente ou repetido é `Uso`."""
     achados = re.findall(padrao, arquivo.read_text(encoding="utf-8"), re.M | re.S)
     if len(achados) != 1:
-        raise pedido.Uso(f"{arquivo.name}: {len(achados)} trechos para {padrao!r}, esperado 1")
+        raise request.Uso(f"{arquivo.name}: {len(achados)} trechos para {padrao!r}, esperado 1")
     return achados[0]
 
 
-def comando_efetivo(ex: rodada.Execucao, campo: str) -> str:
+def comando_efetivo(ex: rounds.Execucao, campo: str) -> str:
     """`teste_alvo` ou `gate_canônico` como a execução roda: o da última nota `<campo> efetivo:`, sem troca; senão o
     do perfil, com `{WORKTREE}` trocado pela worktree e o placeholder da plataforma pelo UDID de `ambiente.md` quando
-    vem depois de `id=`, ou por `fire-<execução>` (o nome que o `etapa.py gate` usa)."""
+    vem depois de `id=`, ou por `fire-<execução>` (o nome que o `step.py gate` usa)."""
     if campo == "gate_canônico":
-        return rodada.comando_do_gate(ex)
+        return rounds.comando_do_gate(ex)
     if efetivo := NOTA_TESTE_ALVO.findall(ex.texto):
         return efetivo[-1]
     comando, marca = ex.perfil[campo], ex.placeholder
@@ -103,7 +103,7 @@ def comando_efetivo(ex: rodada.Execucao, campo: str) -> str:
             else:
                 comando += f"fire-{ex.id}"
             comando += parte
-    return pedido.perfil.trocar_worktree(comando, ex.worktree)
+    return request.project.trocar_worktree(comando, ex.worktree)
 
 
 def _cabecalho(run: dict[str, str], diretorio: str, saida: Path) -> dict[str, str]:
@@ -126,30 +126,30 @@ def limite_rodadas(texto_run: str) -> int:
     return limite
 
 
-def _envoltorio(ex: rodada.Execucao, campos: dict[str, str], ligados: set[str]) -> None:
+def _envoltorio(ex: rounds.Execucao, campos: dict[str, str], ligados: set[str]) -> None:
     if (envoltorio := ex.perfil.get("envoltorio", "-")) != "-":
         campos["envoltorio"] = envoltorio
         ligados.add("envoltorio")
 
 
-def _comum(papel: str, ex: rodada.Execucao, run: dict[str, str], run_dir: Path,
+def _comum(papel: str, ex: rounds.Execucao, run: dict[str, str], run_dir: Path,
            campos: dict[str, str], ligados: set[str]) -> None:
     """Literais de Programador e QA: `Trabalhe só em`, a rodada contra o limite, a autorização do papel e os
     obstáculos de rodadas anteriores."""
     _envoltorio(ex, campos, ligados)
-    campos["trabalhe_so"] = pedido.TRABALHE_SO
+    campos["trabalhe_so"] = request.TRABALHE_SO
     campos["rodadas"] = (f"Esta é a rodada {ex.nn} de até {limite_rodadas((run_dir / 'run.md').read_text(encoding='utf-8'))}"
                          "; passado o limite, o humano decide se o Fire continua.")
     if ex.perfil.get("autorizacao_execucao") == "contrato":
-        campos["autorizacao"] = pedido.AUTORIZACAO[papel]
+        campos["autorizacao"] = request.AUTORIZACAO[papel]
         ligados.add("autorizacao")
-    if linhas := pedido.obstaculos(run_dir, papel, run)[0]:
+    if linhas := request.obstaculos(run_dir, papel, run)[0]:
         campos["obstaculos"] = "\n".join(f"- {linha}" for linha in linhas)
         ligados.add("obstaculos")
 
 
 def _programador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rodada.Execucao(run_dir, "teste_alvo", "gate_canônico")
+    ex = rounds.Execucao(run_dir, "teste_alvo", "gate_canônico")
     contrato = ex.contrato()
     arquivos = [linha.strip() for linha in final.secao(contrato, "Arquivos").splitlines()
                 if linha.strip().startswith("- ")]
@@ -186,7 +186,7 @@ def _log_do_gate(run_dir: Path, nn: str) -> Path:
 def _correcao_rapida(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
     """Variante `gate` do Programador (`modos/revisao.md`, "Correção rápida"): um worker novo conserta o que o gate
     apontou. O log vai para `<insumos>`, porque o Programador não recebe o `run_dir`."""
-    ex = rodada.Execucao(run_dir, "teste_alvo", "gate_canônico")
+    ex = rounds.Execucao(run_dir, "teste_alvo", "gate_canônico")
     if codigo_do_gate(ex.texto, ex.nn) in (None, "0"):
         raise Falta(f"gate r{ex.nn} sem falha registrada: a correção rápida parte do gate vermelho")
     k = next((k for k in (1, 2) if not (ex.insumos / f"gate-r{ex.nn}-correcao-{k}.md").exists()), None)
@@ -194,14 +194,14 @@ def _correcao_rapida(run_dir: Path) -> tuple[str, dict[str, str], set[str]]:
         raise Falta(f"duas correções rápidas já feitas em r{ex.nn}: leve o caso ao gate decisao")
     log = ex.insumos / f"gate-r{ex.nn}-correcao-{k}.log"
     log.parent.mkdir(parents=True, exist_ok=True)
-    pedido.gravar_atomico(log, _log_do_gate(run_dir, ex.nn).read_bytes())
+    request.gravar_atomico(log, _log_do_gate(run_dir, ex.nn).read_bytes())
     campos = {**_cabecalho(ex.run, ex.worktree, log.with_suffix(".md")), "tentativa": str(k), "gate_log": str(log),
               "gate": comando_efetivo(ex, "gate_canônico"), "teste_alvo": comando_efetivo(ex, "teste_alvo"),
-              "implementacao": str(ex.insumos / "implementacao.md"), "trabalhe_so": pedido.TRABALHE_SO}
+              "implementacao": str(ex.insumos / "implementacao.md"), "trabalhe_so": request.TRABALHE_SO}
     ligados: set[str] = set()
     _envoltorio(ex, campos, ligados)
     if ex.perfil.get("autorizacao_execucao") == "contrato":
-        campos["autorizacao"] = pedido.AUTORIZACAO["Programador"]
+        campos["autorizacao"] = request.AUTORIZACAO["Programador"]
         ligados.add("autorizacao")
     return f"programador-r{ex.nn}-gate-{k}", campos, ligados
 
@@ -210,7 +210,7 @@ def _recursos(run_dir: Path) -> str:
     """Linhas de recurso de `ambiente.md`: as que vêm depois de `worktree` e antes de `teardown`."""
     arquivo, linhas, dentro = run_dir / "ambiente.md", [], False
     for linha in arquivo.read_text(encoding="utf-8").splitlines() if arquivo.is_file() else []:
-        if not (casou := pedido.CAMPO_RUN.fullmatch(linha.strip())):
+        if not (casou := request.CAMPO_RUN.fullmatch(linha.strip())):
             continue
         if casou[1].strip() == "teardown":
             break
@@ -221,12 +221,12 @@ def _recursos(run_dir: Path) -> str:
 
 
 def _qa(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rodada.Execucao(run_dir, "teste_alvo")
-    commit = rodada.head(ex.worktree)
+    ex = rounds.Execucao(run_dir, "teste_alvo")
+    commit = rounds.head(ex.worktree)
     if not commit:
         raise Falta(f"HEAD ilegível em {ex.worktree}")
-    if not re.search(rf"^- \S+ build r{ex.nn}: rodada\.py 0\s*$", ex.texto, re.M):
-        raise Falta(f"build r{ex.nn} sem nota: rode etapa.py build")
+    if not re.search(rf"^- \S+ build r{ex.nn}: rounds\.py 0\s*$", ex.texto, re.M):
+        raise Falta(f"build r{ex.nn} sem nota: rode step.py build")
     sufixo = "-reask" if variante == "reask" else ""
     saida = run_dir / f"round-{ex.nn}-qa{sufixo}.md"
     campos = {**_cabecalho(ex.run, ex.worktree, saida), "commit": commit,
@@ -239,9 +239,9 @@ def _qa(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[s
     if ex.perfil.get("ontologia") == "sim" and ONTOLOGIA_EVIDENCIA.search(final.secao(ex.contrato(), "Ontologia")):
         ligados.add("ontologia")
     try:
-        aparencia.tabela(ex.contrato())
+        appearance.tabela(ex.contrato())
         ligados.add("aparencia")
-    except aparencia.Uso:
+    except appearance.Uso:
         pass
     _comum("QA", ex, ex.run, run_dir, campos, ligados)
     return f"qa-r{ex.nn}{sufixo}", campos, ligados
@@ -250,8 +250,8 @@ def _qa(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[s
 def _perfil(run_dir: Path) -> dict[str, str]:
     projeto = run_dir / "projeto.md"
     if not projeto.is_file():
-        raise pedido.Uso(f"projeto.md ausente: {projeto}")
-    return pedido.perfil.carregar(projeto)
+        raise request.Uso(f"projeto.md ausente: {projeto}")
+    return request.project.carregar(projeto)
 
 
 def _campos_da_ontologia(repo: str, sha: str, campos: tuple[str, ...]) -> list[str] | None:
@@ -303,7 +303,7 @@ def _ontologia(perfil_dados: dict[str, str], run: dict[str, str], sha: str, camp
 
 
 def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, texto = pedido.ler_run(run_dir)
+    run, texto = request.ler_run(run_dir)
     numero = CONTRATO_N.fullmatch(run.get("contrato", ""))
     base = BASE.fullmatch(run.get("base", ""))
     ticket = run_dir / "ticket.md"
@@ -335,9 +335,9 @@ def _planejador(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str
 
 
 def _sonda(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    ex = rodada.Execucao(run_dir, aceita_00=True)
+    ex = rounds.Execucao(run_dir, aceita_00=True)
     plataforma = ex.perfil.get("plataforma", "")
-    sonda = pedido.perfil.carregar(pedido.perfil.arquivo_da_plataforma(plataforma)).get("sonda") if plataforma else None
+    sonda = request.project.carregar(request.project.arquivo_da_plataforma(plataforma)).get("sonda") if plataforma else None
     if not sonda:
         raise Falta(f"plataforma sem sonda: {plataforma or '-'}")
     campos = {**_cabecalho(ex.run, ex.worktree, run_dir / "sonda.md"), "skill": str(Path(__file__).resolve().parent.parent),
@@ -353,7 +353,7 @@ def _base(run: dict[str, str]) -> re.Match[str]:
 
 def _testes_alterados(worktree: str, caminhos: str, intervalo: str) -> list[str]:
     """Arquivos de teste que já existiam no início do intervalo e mudaram ou sumiram; o renomeado conta como apagado."""
-    feito = rodada.git(worktree, "diff", "--name-status", "-z", "--no-renames", "--diff-filter=MD", intervalo, "--", caminhos)
+    feito = rounds.git(worktree, "diff", "--name-status", "-z", "--no-renames", "--diff-filter=MD", intervalo, "--", caminhos)
     if feito.returncode != 0:
         raise Falta(f"git diff falhou no intervalo {intervalo}: {feito.stderr.strip()}")
     partes = feito.stdout.split("\0")
@@ -367,7 +367,7 @@ def _design(run_dir: Path, campos: dict[str, str], ligados: set[str]) -> None:
 
 
 def _critico(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, _ = pedido.ler_run(run_dir)
+    run, _ = request.ler_run(run_dir)
     if not (numero := CONTRATO_N.fullmatch(run.get("contrato", ""))):
         raise Falta("run.md precisa de contrato: contract-rN.md")
     n, sha, sufixo = numero[1], _base(run)[2], "-retry" if variante else ""
@@ -384,8 +384,8 @@ def _critico(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], 
 
 
 def _revisor(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], set[str]]:
-    run, texto = pedido.ler_run(run_dir)
-    pedida = pedido.REVISAO_PEDIDA.search(run.get("próxima ação", ""))
+    run, texto = request.ler_run(run_dir)
+    pedida = request.REVISAO_PEDIDA.search(run.get("próxima ação", ""))
     commit = run.get("último commit validado", "")
     if not pedida or not commit:
         raise Falta("run.md precisa de último commit validado e da próxima ação aguardar Revisor review-NN (completa) "
@@ -393,10 +393,10 @@ def _revisor(run_dir: Path, variante: str | None) -> tuple[str, dict[str, str], 
     nn, mm, sufixo = pedida[1], pedida[2], "-retry" if variante else ""
     rodada_nn = run.get("rodada", "")
     if codigo_do_gate(texto, rodada_nn) != "0":
-        raise Falta(f"gate r{rodada_nn} sem código 0: rode etapa.py gate")
+        raise Falta(f"gate r{rodada_nn} sem código 0: rode step.py gate")
     log = _log_do_gate(run_dir, rodada_nn)
     if not log.is_file() or not log.read_bytes().startswith(f"commit: {commit}\n".encode()):
-        raise Falta(f"log do gate r{rodada_nn} não é do último commit validado: rode etapa.py gate")
+        raise Falta(f"log do gate r{rodada_nn} não é do último commit validado: rode step.py gate")
     artefatos = sorted(p for p in log.parent.glob(f"r{rodada_nn}-gate-*") if p != log)
     modelo = trecho(REVISAO, r"^## Modelo\n.*?```markdown\n(.*?)```").strip()
     modelo = (modelo.replace("# Revisão NN", f"# Revisão {nn}").replace("- revisão: NN", f"- revisão: {nn}")
@@ -459,14 +459,14 @@ def contadores(run_dir: Path, texto_run: str) -> tuple[str, str]:
 
 def _piloto(run_dir: Path, variante: str | None, gate: str) -> tuple[str, dict[str, str], set[str]]:
     if not (casou := GATE_PILOTO.fullmatch(gate)):
-        raise pedido.Uso(f"gate fora do Piloto: {gate!r} (contrato, limite, decisao ou review-NN)")
-    run, texto = pedido.ler_run(run_dir)
-    nn, tipo = pedido.proximo_piloto(run_dir), "review" if casou[1] else gate
+        raise request.Uso(f"gate fora do Piloto: {gate!r} (contrato, limite, decisao ou review-NN)")
+    run, texto = request.ler_run(run_dir)
+    nn, tipo = request.proximo_piloto(run_dir), "review" if casou[1] else gate
     contrato = run_dir / run.get("contrato", "")
     arquivos = [run_dir / "run.md", contrato]
-    qas = final.mais_recente(run_dir, "round", pedido.RELATORIOS["QA"])
+    qas = final.mais_recente(run_dir, "round", request.RELATORIOS["QA"])
     if gate == "contrato":
-        if contrato.is_file() and (sensiveis := rodada.sensiveis(rodada.Execucao(run_dir, aceita_00=True))):
+        if contrato.is_file() and (sensiveis := rounds.sensiveis(rounds.Execucao(run_dir, aceita_00=True))):
             raise Falta(f"contrato altera caminho sensível ({', '.join(sensiveis)}): o gate contrato é do humano "
                         "(modos/autodrive.md, \"Contrato sensível\")")
         arquivos += [run_dir / "ticket.md"] + [c for c in (run_dir / f"{contrato.stem}-critica{s}.md"
@@ -478,12 +478,12 @@ def _piloto(run_dir: Path, variante: str | None, gate: str) -> tuple[str, dict[s
     elif gate == "limite":
         arquivos += [qas[k] for k in sorted(qas, key=int)[-2:]]
     elif relatorio := qas.get(run.get("rodada", "")) or final.mais_recente(
-            run_dir, "round", pedido.RELATORIOS["Programador"]).get(run.get("rodada", "")):
+            run_dir, "round", request.RELATORIOS["Programador"]).get(run.get("rodada", "")):
         arquivos.append(relatorio)
     gate_vermelho = gate == "decisao" and codigo_do_gate(texto, run.get("rodada", "")) not in (None, "0")
     if gate_vermelho:
         arquivos += [_log_do_gate(run_dir, run["rodada"]),
-                     *sorted(pedido.pasta_insumos(run, texto).glob(f"gate-r{run['rodada']}-correcao-*.md"))]
+                     *sorted(request.pasta_insumos(run, texto).glob(f"gate-r{run['rodada']}-correcao-*.md"))]
     if casou[1]:
         opcoes = list(CATALOGO_REVIEW)
     else:
@@ -493,13 +493,13 @@ def _piloto(run_dir: Path, variante: str | None, gate: str) -> tuple[str, dict[s
         if not (limite := re.search(r"limite de (\d+) rodadas atingido", run.get("próxima ação", ""))):
             raise Falta("run.md sem próxima ação: limite de L rodadas atingido")
         opcoes = [o.replace("\\<L+5\\>", str(int(limite[1]) + 5)) for o in opcoes]
-    notas_qa = re.findall(rf"^- \S+ qa r{run.get('rodada')}: rodada\.py\b([^\n]*)", texto, re.M)
+    notas_qa = re.findall(rf"^- \S+ qa r{run.get('rodada')}: rounds\.py\b([^\n]*)", texto, re.M)
     if gate == "decisao" and (gate_vermelho or not (notas_qa and "PASS formal" in notas_qa[-1])):
         opcoes = [o for o in opcoes if not o.startswith("Registrar errata")]  # só com `PASS` formal (etapa 5, passo 4)
     tetos = [item for item in final.secao(AUTODRIVE.read_text(encoding="utf-8"), "Tetos").splitlines()
              if item.startswith(tuple(f"- {prefixo}" for prefixo in TETOS[tipo]))]
     if len(tetos) != len(TETOS[tipo]):
-        raise pedido.Uso(f"autodrive.md: itens de ## Tetos do gate {gate} não encontrados")
+        raise request.Uso(f"autodrive.md: itens de ## Tetos do gate {gate} não encontrados")
     desde, contagem = contadores(run_dir, texto)
     modelo = trecho(AUTODRIVE, r"^- (Modelo de `piloto-NN\.md`\.[^\n]*\n\n  ```markdown\n.*?\n  ```)$")
     campos = {**_cabecalho(run, str(run_dir), run_dir / f"piloto-{nn}.md"), "gate": gate,
@@ -528,18 +528,18 @@ def montar(run_dir: Path, papel: str, variante: str | None = None, nota: str | N
            gate: str | None = None) -> Path:
     """Grava `<run_dir>/pedidos/<papel>-rNN[-variante].md` e devolve o caminho; rodar de novo regrava."""
     if papel not in CONTEXTOS:
-        raise pedido.Uso(f"papel fora do escopo do montar: {papel!r} (só {', '.join(CONTEXTOS)})")
+        raise request.Uso(f"papel fora do escopo do montar: {papel!r} (só {', '.join(CONTEXTOS)})")
     correcao = (papel, variante) == ("Programador", "gate")
     if variante and not correcao and VARIANTES.get(papel) != variante:
-        raise pedido.Uso(f"variante {variante} não vale para {papel}")
+        raise request.Uso(f"variante {variante} não vale para {papel}")
     if (gate is None) == (papel == "Piloto"):
-        raise pedido.Uso("o Piloto exige --gate contrato|limite|decisao|review-NN" if gate is None
+        raise request.Uso("o Piloto exige --gate contrato|limite|decisao|review-NN" if gate is None
                          else "--gate só vale para o Piloto")
-    run, _ = pedido.ler_run(run_dir)
+    run, _ = request.ler_run(run_dir)
     host = run.get("host", "")
     literais_host = MODELOS / "hosts" / f"{host}.md"
     if not host or not literais_host.is_file():
-        raise pedido.Uso(f"host sem literais: {host or '-'}")
+        raise request.Uso(f"host sem literais: {host or '-'}")
     nome, campos, ligados = (_correcao_rapida(run_dir) if correcao else _piloto(run_dir, variante, gate) if gate
                              else CONTEXTOS[papel](run_dir, variante))
     if nota and nota.strip():
@@ -551,7 +551,7 @@ def montar(run_dir: Path, papel: str, variante: str | None = None, nota: str | N
         raise Falta("nota obrigatória na revisão do contrato: a resposta do humano, os achados ou as condições que falharam")
     if variante and not correcao:  # seguimento ao mesmo worker: cabeçalho, nota e literais do papel, sem o resto do modelo
         campos["papel"] = papel
-        if papel in pedido.COM_WORKTREE:
+        if papel in request.COM_WORKTREE:
             ligados.add("trabalhe")
     modelo = MODELOS / ("correcao-rapida.md" if correcao else "seguimento.md" if variante else f"{papel.lower().replace('í', 'i')}.md")
     texto = preencher(modelo.read_text(encoding="utf-8"), campos, ligados).rstrip()
@@ -562,5 +562,5 @@ def montar(run_dir: Path, papel: str, variante: str | None = None, nota: str | N
             texto += f"\n\n{conteudo}"
     arquivo = run_dir / "pedidos" / f"{nome}.md"
     arquivo.parent.mkdir(exist_ok=True)
-    pedido.gravar_atomico(arquivo, (texto + "\n").encode("utf-8"))
+    request.gravar_atomico(arquivo, (texto + "\n").encode("utf-8"))
     return arquivo

@@ -114,7 +114,7 @@ class RetroTest(unittest.TestCase):
         self.assertNotIn("command not found: y", saida)
 
     def test_pedido_pelo_caminho_vale_para_revisor_piloto_e_sonda(self):
-        # revisor-NN, piloto-NN e sonda.md não seguem o <papel>-rNN dos demais (pedido.py)
+        # revisor-NN, piloto-NN e sonda.md não seguem o <papel>-rNN dos demais (request.py)
         texto = "papel: {papel}\nLeia o arquivo /x/PROJ-1/" + RUN_ID + "/pedidos/{nome} e siga o Pedido escrito nele."
         for arquivo, papel, nome in (("r.jsonl", "Revisor", "revisor-03.md"), ("p.jsonl", "Piloto", "piloto-02.md"),
                                      ("s.jsonl", "Sonda", "sonda.md")):
@@ -123,7 +123,7 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- ×3 (Piloto r02, Revisor r03, Sonda): zsh: command not found: z ← `Bash: z`", self.montar())
 
     def test_pedido_do_programador_pela_copia_nos_insumos(self):
-        # o Programador não recebe o run_dir: lê a cópia em <insumos>/pedido-<arquivo> (pedido.py)
+        # o Programador não recebe o run_dir: lê a cópia em <insumos>/pedido-<arquivo> (request.py)
         texto = f"papel: Programador\nLeia o arquivo /wt/.fire-insumos-{RUN_ID}/pedido-programador-r04.md e siga."
         claude(self.claude_dir / "g.jsonl", texto, [uso("1", "w"), resultado("1", "zsh: command not found: w")])
         self.assertIn("- ×1 (Programador r04): zsh: command not found: w ← `Bash: w`", self.montar())
@@ -166,10 +166,10 @@ class ProtocoloRetroTest(unittest.TestCase):
         self.assertIn("nunca invalida o relatório nem abre retry", self.SKILL)
 
     def test_pedido_avisa_que_o_shell_e_zsh(self):
-        # o `pedido.py montar` acrescenta `pedidos/comum.md` ao pedido de todo papel
+        # o `request.py montar` acrescenta `pedidos/comum.md` ao pedido de todo papel
         self.assertIn("nunca `===` solto, que o zsh lê como `=cmd`",
                       (SCRIPTS.parent / "pedidos" / "comum.md").read_text(encoding="utf-8"))
-        self.assertIn('MODELOS / "comum.md"', (SCRIPTS / "montagem.py").read_text(encoding="utf-8"))
+        self.assertIn('MODELOS / "comum.md"', (SCRIPTS / "assemble.py").read_text(encoding="utf-8"))
 
     def test_gates_da_retro_sao_humanos(self):
         self.assertIn("| `retro` |", self.SKILL)

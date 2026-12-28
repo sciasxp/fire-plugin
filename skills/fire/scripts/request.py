@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Monta e confere o pedido a um worker contra o `run.md` vigente, antes do envio.
 
-Uso: python3 pedido.py montar <run_dir> <Papel> [--gate <gate>] [--variante retry|reask|gate] [--nota -|<arquivo>]
-     python3 pedido.py <run_dir> <arquivo do pedido>
+Uso: python3 request.py montar <run_dir> <Papel> [--gate <gate>] [--variante retry|reask|gate] [--nota -|<arquivo>]
+     python3 request.py <run_dir> <arquivo do pedido>
 
 `montar` grava o pedido inteiro a partir do modelo em `skills/fire/pedidos/` e dos arquivos da execução
-(`montagem.py`), com o texto da `--nota` (entrada padrão com `-`) numa seção própria, e o confere como abaixo.
+(`assemble.py`), com o texto da `--nota` (entrada padrão com `-`) numa seção própria, e o confere como abaixo.
 O Piloto exige `--gate contrato|limite|decisao|review-NN`, o gate aberto.
 Sai com 0 (`ok` e `envie:`), com 1 (o que corrigir, com o arquivo gravado e sem nota) ou com 2 (uso errado).
 
@@ -26,7 +26,7 @@ autorização literal de outro papel no pedido é recusada.
 Sai com 0 e imprime `ok` quando o pedido bate com a execução, seguido de `envie: <caminho>`, o arquivo que o
 worker lê: no Programador, a cópia que o script grava em `<insumos>/pedido-<nome do arquivo>` (ele nunca recebe
 caminho de `<run_dir>`); no QA, o próprio arquivo. Com 0, grava também `- <ISO> pedido <arquivo sem .md>:
-pedido.py 0` em `## Notas` de `run.md`, uma vez só por arquivo. Com 1, uma linha por problema, sem cópia nem nota;
+request.py 0` em `## Notas` de `run.md`, uma vez só por arquivo. Com 1, uma linha por problema, sem cópia nem nota;
 com 2, uso errado, `run.md` ilegível ou papel fora de Planejador, Sonda, Programador, QA, Crítico, Revisor e Piloto."""
 from __future__ import annotations
 
@@ -37,10 +37,10 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from insumos import EXPECTATION_ID, split_contract  # noqa: E402
+from inputs import EXPECTATION_ID, split_contract  # noqa: E402
 import final  # noqa: E402
-import perfil  # noqa: E402
-import registro  # noqa: E402
+import project  # noqa: E402
+import record  # noqa: E402
 from retro import itens  # noqa: E402
 
 PAPEIS = ("Planejador", "Sonda", "Programador", "QA", "Crítico", "Revisor", "Piloto")
@@ -247,7 +247,7 @@ def conferir(run_dir: Path, texto: str, arquivo: Path | None = None) -> list[str
     if papel in COM_WORKTREE and TRABALHE_SO not in texto:
         problemas.append("falta o parágrafo literal 'Trabalhe só em `diretório:`'")
     if papel in COM_WORKTREE and projeto.is_file() \
-            and perfil.carregar(projeto).get("autorizacao_execucao") == "contrato" and AUTORIZACAO[papel] not in texto:
+            and project.carregar(projeto).get("autorizacao_execucao") == "contrato" and AUTORIZACAO[papel] not in texto:
         problemas.append("falta a autorização literal de execução do papel")
     for outro in COM_WORKTREE:
         if outro != papel and AUTORIZACAO[outro] in texto:
@@ -297,7 +297,7 @@ def completar_literais(run_dir: Path, texto: str) -> str:
         return texto
     faltam = [] if TRABALHE_SO in texto else [TRABALHE_SO]
     projeto = run_dir / "projeto.md"
-    if projeto.is_file() and perfil.carregar(projeto).get("autorizacao_execucao") == "contrato" \
+    if projeto.is_file() and project.carregar(projeto).get("autorizacao_execucao") == "contrato" \
             and AUTORIZACAO[papel] not in texto:
         faltam.append(AUTORIZACAO[papel])
     if not faltam:
@@ -307,9 +307,9 @@ def completar_literais(run_dir: Path, texto: str) -> str:
 
 def _cli_montar(argv: list[str]) -> int:
     import argparse
-    import montagem
-    usos = (Uso, montagem.pedido.Uso)  # como script, este módulo é `__main__` e o montagem importa outro `pedido`
-    leitor = argparse.ArgumentParser(prog="pedido.py montar")
+    import assemble
+    usos = (Uso, assemble.request.Uso)  # como script, este módulo é `__main__` e o montagem importa outro `pedido`
+    leitor = argparse.ArgumentParser(prog="request.py montar")
     leitor.add_argument("run_dir", type=Path)
     leitor.add_argument("papel")
     leitor.add_argument("--gate")
@@ -319,15 +319,15 @@ def _cli_montar(argv: list[str]) -> int:
     try:
         nota = None if args.nota is None else (sys.stdin.read() if args.nota == "-"
                                                else Path(args.nota).read_text(encoding="utf-8"))
-        arquivo = montagem.montar(args.run_dir, args.papel, args.variante, nota, args.gate)
+        arquivo = assemble.montar(args.run_dir, args.papel, args.variante, nota, args.gate)
         problemas = conferir(args.run_dir, arquivo.read_text(encoding="utf-8"), arquivo)
         envio = None if problemas else enviar(args.run_dir, arquivo)
         if envio:
-            registro.anotar(args.run_dir, f"pedido {arquivo.stem}: pedido.py 0", unica=True)
-    except montagem.Falta as falta:
+            record.anotar(args.run_dir, f"pedido {arquivo.stem}: request.py 0", unica=True)
+    except assemble.Falta as falta:
         print(falta)
         return 1
-    except (*usos, OSError, ValueError, perfil.PerfilInvalido) as erro:
+    except (*usos, OSError, ValueError, project.PerfilInvalido) as erro:
         print(erro, file=sys.stderr)
         return 2
     for problema in problemas:
@@ -357,8 +357,8 @@ def main(argv: list[str]) -> int:
             gravar_atomico(arquivo, novo.encode("utf-8"))
         envio = None if problemas else enviar(run_dir, arquivo)
         if envio:
-            registro.anotar(run_dir, f"pedido {arquivo.stem}: pedido.py 0", unica=True)
-    except (Uso, OSError, ValueError, perfil.PerfilInvalido) as erro:
+            record.anotar(run_dir, f"pedido {arquivo.stem}: request.py 0", unica=True)
+    except (Uso, OSError, ValueError, project.PerfilInvalido) as erro:
         print(erro, file=sys.stderr)
         return 2
     for problema in problemas:

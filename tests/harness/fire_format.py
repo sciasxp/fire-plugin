@@ -161,7 +161,7 @@ def qa_rows(text: str) -> dict[str, tuple[str, str]]:
 
 def gate_orquestrador(text: str, rodada: str) -> str | None:
     """Código de saída da última nota `gate rNN: <código>` do `run.md` (vale a antiga `gate reexecutado rNN:`);
-    `None` sem nota. É o gate que o Orquestrador roda na revisão (`etapa.py gate`)."""
+    `None` sem nota. É o gate que o Orquestrador roda na revisão (`step.py gate`)."""
     codigos = re.findall(rf"(?m)^- \S+ gate (?:reexecutado )?r{rodada}: (\S+)\s*$", text)
     return codigos[-1] if codigos else None
 

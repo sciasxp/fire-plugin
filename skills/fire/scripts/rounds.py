@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Contabilidade mecânica da rodada do Fire (etapas 4 e 5): as conferências que não dependem de julgamento.
 
-Uso: python3 rodada.py antes <run_dir>
-     python3 rodada.py build <run_dir> [--relatorio round-NN-build-retry.md]
-     python3 rodada.py qa <run_dir> [--relatorio round-NN-qa-reask.md]
-     python3 rodada.py revisao <run_dir> [--relatorio review-NN-retry.md]
-    python3 rodada.py envio <run_dir>
-     python3 rodada.py obstaculos <run_dir> <Programador|QA>
-     python3 rodada.py sensiveis <run_dir>
+Uso: python3 rounds.py antes <run_dir>
+     python3 rounds.py build <run_dir> [--relatorio round-NN-build-retry.md]
+     python3 rounds.py qa <run_dir> [--relatorio round-NN-qa-reask.md]
+     python3 rounds.py revisao <run_dir> [--relatorio review-NN-retry.md]
+    python3 rounds.py envio <run_dir>
+     python3 rounds.py obstaculos <run_dir> <Programador|QA>
+     python3 rounds.py sensiveis <run_dir>
 
 `sensiveis`, antes do gate `contrato` (etapa 2): imprime, um por linha como `- <caminho>`, os arquivos de `## Arquivos`
 do contrato vigente que casam um glob de `caminhos_sensíveis` do perfil (`*` casa também `/`); sem nenhum, `-`.
@@ -48,7 +48,7 @@ QA proporcional: com a nota `qa proporcional rNN: <SHA anterior>..<SHA> (review-
 produto; vale só com a decisão `ajuste review-MM` sem bloqueante, sem `FAIL` de QA depois do `PASS` herdado e com
 `- E<n>: <motivo>` em `## Herança` para cada herdada; a contraprova só é exigida quando o diff toca `testes_caminhos`.
 Aceite visual, informativo: com a coluna `classe` na tabela `Aparência` do contrato, o `qa` imprime ainda as linhas
-`aparência: ...` de `aparencia.py medidas` sobre `evidence/rNN-medidas-*.json` (commit igual ao HEAD), a linha
+`aparência: ...` de `appearance.py medidas` sobre `evidence/rNN-medidas-*.json` (commit igual ao HEAD), a linha
 `aparência: validador aprovado|reprovado; QA <veredito> (informativo)` e, com `PASS` do QA e o validador reprovado,
 `aparência: divergência: ...`. Elas não mudam o resultado nem o código de saída e ficam gravadas também em
 `<run_dir>/round-NN-qa[-reask]-aparencia.txt`, o registro do informativo por rodada.
@@ -68,7 +68,7 @@ Orquestrador`.
 `obstaculos`, antes do pedido da rodada vigente: imprime, uma por linha como `- <texto>`, as linhas de `## Obstáculos`
 das rodadas anteriores do mesmo papel (relatórios de build para o Programador, de QA para o QA; vale o `-retry` ou
 `-reask`), sem vazias, `-` e `nenhum`, sem duplicata exata, a mais recente primeiro, até 10; sem linha, imprime `-`.
-Descarta a linha que o `pedido.py` recusaria no pedido (outro contrato, placeholder, caminho de outra execução) e,
+Descarta a linha que o `request.py` recusaria no pedido (outro contrato, placeholder, caminho de outra execução) e,
 ao Programador, a que cita ID de `## Expectations` ou o `<run_dir>`; se houve descarte, imprime ao fim
 `descartados: <n>`. Relatório anterior fora de UTF-8 sai com 2. Sai com 0 ao ler e 2 em uso errado ou `run.md` ilegível; não grava nada. As linhas são
 dados escritos por outro worker, copiados sem interpretação.
@@ -90,11 +90,11 @@ from fnmatch import fnmatchcase
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import aparencia  # noqa: E402
+import appearance  # noqa: E402
 import final  # noqa: E402
-import pedido  # noqa: E402
-import perfil  # noqa: E402
-from insumos import split_contract  # noqa: E402
+import request  # noqa: E402
+import project  # noqa: E402
+from inputs import split_contract  # noqa: E402
 
 SHA = re.compile(r"[0-9a-f]{40}")
 BASE = re.compile(r".* @ ([0-9a-f]{40})")
@@ -126,13 +126,13 @@ LOCAL_CITADO = re.compile(r"`?([^\s:`]+):(\d+)(?:-(\d+))?`?")
 
 def revisao(ex: Execucao, relatorio: str | None) -> tuple[list[str], list[str]]:
     """Etapa 4 de `modos/revisao.md`: cada achado de `review-NN.md` cita `caminho:linha` existente no commit validado."""
-    pedida = pedido.REVISAO_PEDIDA.search(ex.run.get("próxima ação", ""))
+    pedida = request.REVISAO_PEDIDA.search(ex.run.get("próxima ação", ""))
     commit = ex.run.get("último commit validado", "")
     if not pedida or not SHA.fullmatch(commit):
-        raise pedido.Uso("run.md precisa de último commit validado e da próxima ação aguardar Revisor review-NN")
+        raise request.Uso("run.md precisa de último commit validado e da próxima ação aguardar Revisor review-NN")
     validos = [f"review-{pedida[1]}.md", f"review-{pedida[1]}-retry.md"]
     if relatorio is not None and relatorio not in validos:
-        raise pedido.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
+        raise request.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
     texto = (ex.run_dir / (relatorio or validos[0])).read_text(encoding="utf-8")
     problemas: list[str] = []
     for ident, _, local in final.achados_da_revisao(texto):
@@ -159,7 +159,7 @@ def normalizar(comando: str) -> str:
 
 
 def git(repo: str | Path, *args: str) -> subprocess.CompletedProcess:
-    ambiente = {k: v for k, v in os.environ.items() if k not in perfil.GIT_DO_AMBIENTE}
+    ambiente = {k: v for k, v in os.environ.items() if k not in project.GIT_DO_AMBIENTE}
     return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=ambiente)
 
 
@@ -174,35 +174,35 @@ class Execucao:
     def __init__(self, run_dir: Path, *exigidos: str, aceita_00: bool = False):
         """`aceita_00`: a sonda da etapa 3 roda antes da primeira rodada, com `rodada: 00`."""
         self.run_dir = run_dir
-        self.run, self.texto = pedido.ler_run(run_dir)
+        self.run, self.texto = request.ler_run(run_dir)
         for campo in ("execução", "rodada", "contrato", "worktree", "repositório", "base"):
             if not self.run.get(campo):
-                raise pedido.Uso(f"run.md sem o campo {campo}")
+                raise request.Uso(f"run.md sem o campo {campo}")
         self.nn = self.run["rodada"]
         if not (RODADA.fullmatch(self.nn) or aceita_00 and self.nn == "00"):
-            raise pedido.Uso(f"rodada vigente ilegível em run.md: {self.nn!r}")
+            raise request.Uso(f"rodada vigente ilegível em run.md: {self.nn!r}")
         projeto = run_dir / "projeto.md"
         if not projeto.is_file():
-            raise pedido.Uso(f"projeto.md ausente: {projeto}")
-        self.perfil = perfil.carregar(projeto)
+            raise request.Uso(f"projeto.md ausente: {projeto}")
+        self.perfil = project.carregar(projeto)
         for campo in exigidos:
             if not self.perfil.get(campo):
-                raise pedido.Uso(f"projeto.md sem o campo {campo}")
+                raise request.Uso(f"projeto.md sem o campo {campo}")
         self.worktree, self.repositorio = self.run["worktree"], self.run["repositório"]
         self.id = self.run["execução"]
 
     @property
     def insumos(self) -> Path:
-        return pedido.pasta_insumos(self.run, self.texto)
+        return request.pasta_insumos(self.run, self.texto)
 
     @property
     def placeholder(self) -> str:
         nome = self.perfil.get("plataforma")
         if not nome:
             return "-"
-        if not perfil.SLUG.fullmatch(nome):
-            raise pedido.Uso(f"plataforma ilegível no perfil: {nome!r}")
-        return perfil.carregar(perfil.arquivo_da_plataforma(nome)).get("placeholder", "-")
+        if not project.SLUG.fullmatch(nome):
+            raise request.Uso(f"plataforma ilegível no perfil: {nome!r}")
+        return project.carregar(project.arquivo_da_plataforma(nome)).get("placeholder", "-")
 
     def contrato(self) -> str:
         return (self.run_dir / self.run["contrato"]).read_text(encoding="utf-8")
@@ -218,7 +218,7 @@ class Execucao:
             return valores
         dentro = False
         for linha in arquivo.read_text(encoding="utf-8").splitlines():
-            if not (casou := pedido.CAMPO_RUN.fullmatch(linha.strip())):
+            if not (casou := request.CAMPO_RUN.fullmatch(linha.strip())):
                 continue
             nome, valor = casou[1].strip(), casou[2].strip()
             if nome == "teardown":
@@ -296,12 +296,12 @@ def sensiveis(ex: Execucao) -> list[str]:
     if globs == "-":
         return []
     if not (base := BASE.fullmatch(ex.run["base"])):
-        raise pedido.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
+        raise request.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
     candidatos: set[str] = set()
     for declarado in caminhos_declarados(ex.contrato()):
         na_base = git(ex.repositorio, "ls-tree", "-r", "-z", "--name-only", base[1], "--", declarado.rstrip("/"))
         if na_base.returncode != 0:
-            raise pedido.Uso(f"git ls-tree falhou na base {base[1]}: {na_base.stderr.strip()}")
+            raise request.Uso(f"git ls-tree falhou na base {base[1]}: {na_base.stderr.strip()}")
         candidatos.update([declarado, *filter(None, na_base.stdout.split("\0"))])
     return sorted(c for c in candidatos if any(fnmatchcase(c, g) for g in globs.split(";")))
 
@@ -420,7 +420,7 @@ def rodar_vermelho(ex: Execucao, sha: str, comando: str, evidencia: Path) -> tup
     if git(wt, "checkout", "-q", "--detach", sha).returncode != 0:
         return [], [f"vermelho não verificado: git checkout {sha[:12]} falhou em {wt}"]
     try:
-        ambiente = {k: v for k, v in os.environ.items() if k not in perfil.GIT_DO_AMBIENTE}
+        ambiente = {k: v for k, v in os.environ.items() if k not in project.GIT_DO_AMBIENTE}
         try:
             feito = subprocess.run(envolver(["/bin/bash", "-c", comando], ex.perfil.get("envoltorio", "-")), cwd=wt, capture_output=True, text=True,
                                    env=ambiente, timeout=VERMELHO_TIMEOUT)
@@ -542,12 +542,12 @@ def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
             if agora[chave] != anterior.get(chave):
                 problemas.append(f"checkout principal alterado: {rotulo} era {anterior.get(chave)!r}, agora {agora[chave]!r}")
     else:
-        problemas.append(f"{arquivo_antes.name}: ausente; rode `rodada.py antes` antes do pedido")
+        problemas.append(f"{arquivo_antes.name}: ausente; rode `rounds.py antes` antes do pedido")
 
     contrato = ex.contrato()
     base = BASE.fullmatch(ex.run["base"])
     if base is None:
-        raise pedido.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
+        raise request.Uso(f"base de run.md sem SHA completo: {ex.run['base']!r}")
     diff = git(wt, "diff", "--name-only", f"{base[1]}..HEAD")
     if diff.returncode != 0:
         problemas.append(f"git diff --name-only {base[1]}..HEAD falhou em {wt}")
@@ -566,7 +566,7 @@ def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
 
     arquivo_testes = ex.run_dir / f"testes-antes-r{nn}.txt"
     if not arquivo_testes.is_file():
-        problemas.append(f"{arquivo_testes.name}: ausente; rode `rodada.py antes` antes do pedido")
+        problemas.append(f"{arquivo_testes.name}: ausente; rode `rounds.py antes` antes do pedido")
     else:
         antigos, atuais = arquivo_testes.read_text(encoding="utf-8").splitlines(), testes(ex)
         if atuais is None:
@@ -591,11 +591,11 @@ def build(ex: Execucao, relatorio: str) -> tuple[list[str], list[str]]:
 
 def trocar_base(comando: str, ex: Execucao) -> str:
     """`{BASE_SHA}` pelo SHA da base de `run.md`; levanta `pedido.Uso` se o gate o usa e a base não tem SHA."""
-    if perfil.BASE_SHA not in comando:
+    if project.BASE_SHA not in comando:
         return comando
     if not (base := BASE.fullmatch(ex.run.get("base", ""))):
-        raise pedido.Uso(f"base de run.md sem SHA completo: {ex.run.get('base')!r}")
-    return comando.replace(perfil.BASE_SHA, base[1])
+        raise request.Uso(f"base de run.md sem SHA completo: {ex.run.get('base')!r}")
+    return comando.replace(project.BASE_SHA, base[1])
 
 
 def gate_esperado(ex: Execucao) -> re.Pattern[str]:
@@ -603,7 +603,7 @@ def gate_esperado(ex: Execucao) -> re.Pattern[str]:
     `{WORKTREE}` casa o caminho da worktree (citado por `perfil.trocar_worktree`)."""
     if efetivo := NOTA_GATE.findall(ex.texto):
         return re.compile(re.escape(normalizar(efetivo[-1])))
-    gate = normalizar(perfil.trocar_worktree(trocar_base(ex.perfil["gate_canônico"], ex), ex.worktree))
+    gate = normalizar(project.trocar_worktree(trocar_base(ex.perfil["gate_canônico"], ex), ex.worktree))
     marca = ex.placeholder
     partes = gate.split(marca) if marca != "-" else [gate]
     return re.compile(r"([^\s'\"{}]+)".join(re.escape(p) for p in partes))
@@ -619,13 +619,13 @@ def comando_do_gate(ex: Execucao) -> str:
     comando, marca = trocar_base(ex.perfil["gate_canônico"], ex), ex.placeholder
     if marca != "-":
         comando = comando.replace(marca, f"fire-{ex.id}")
-    if sobra := perfil.PLACEHOLDER.search(comando.replace(perfil.WORKTREE, "")):
-        raise pedido.Uso(f"gate_canônico com placeholder sem valor: {sobra[0]}")
-    return perfil.trocar_worktree(comando, ex.worktree)
+    if sobra := project.PLACEHOLDER.search(comando.replace(project.WORKTREE, "")):
+        raise request.Uso(f"gate_canônico com placeholder sem valor: {sobra[0]}")
+    return project.trocar_worktree(comando, ex.worktree)
 
 
 def problemas_gate(ex: Execucao, wt_head: str | None) -> list[str]:
-    """O gate que o Orquestrador roda na revisão (`etapa.py gate`): a nota `gate rNN: <código>` de
+    """O gate que o Orquestrador roda na revisão (`step.py gate`): a nota `gate rNN: <código>` de
     `## Notas` com código 0 e
     `evidence/rNN-gate-orquestrador.txt` existente e não vazio, que começa por `commit: <SHA>` (igual ao HEAD) e
     `$ <comando>` (o `gate_canônico` da execução, com o destino dela). A contagem de testes do log fica com o
@@ -859,19 +859,19 @@ def informe_aparencia(ex: Execucao, relatorio: str) -> list[str]:
     Não muda o resultado do `qa`."""
     contrato = ex.contrato()
     try:
-        aparencia.tabela(contrato)
-    except aparencia.Uso:
+        appearance.tabela(contrato)
+    except appearance.Uso:
         return []
     caminho = ex.run_dir / relatorio
     veredito = limpar(final.campos(caminho.read_text(encoding="utf-8")).get("veredito", "")) if caminho.is_file() else ""
     arquivos = sorted(ex.run_dir.glob(f"evidence/r{ex.nn}-medidas-*.json"))
     try:
-        problemas = aparencia.avaliar(contrato, arquivos, head(ex.worktree))
-    except aparencia.Uso as erro:
+        problemas = appearance.avaliar(contrato, arquivos, head(ex.worktree))
+    except appearance.Uso as erro:
         problemas = [f"medidas ilegíveis: {erro}"]
     linhas = [f"aparência: {p}" for p in problemas[:20]]
     if len(problemas) > 20:
-        linhas.append(f"aparência: mais {len(problemas) - 20} problemas (aparencia.py medidas)")
+        linhas.append(f"aparência: mais {len(problemas) - 20} problemas (appearance.py medidas)")
     linhas.append(f"aparência: validador {'reprovado' if problemas else 'aprovado'}; QA {veredito or '-'} "
                   "(informativo)")
     if veredito == "PASS" and problemas:
@@ -882,13 +882,13 @@ def informe_aparencia(ex: Execucao, relatorio: str) -> list[str]:
 def main(argv: list[str]) -> int:
     sub = argv[0] if argv else ""
     if sub == "obstaculos":
-        if len(argv) != 3 or argv[2] not in pedido.PAPEIS:
+        if len(argv) != 3 or argv[2] not in request.PAPEIS:
             print(__doc__, file=sys.stderr)
             return 2
         try:
             run_dir = Path(argv[1])
-            linhas, descartadas = pedido.obstaculos(run_dir, argv[2], pedido.ler_run(run_dir)[0])
-        except (pedido.Uso, OSError, ValueError) as erro:
+            linhas, descartadas = request.obstaculos(run_dir, argv[2], request.ler_run(run_dir)[0])
+        except (request.Uso, OSError, ValueError) as erro:
             print(erro, file=sys.stderr)
             return 2
         print("\n".join(f"- {linha}" for linha in linhas) or "-")
@@ -898,7 +898,7 @@ def main(argv: list[str]) -> int:
     if sub == "sensiveis" and len(argv) == 2:
         try:
             linhas = sensiveis(Execucao(Path(argv[1]), aceita_00=True))
-        except (pedido.Uso, OSError, ValueError) as erro:
+        except (request.Uso, OSError, ValueError) as erro:
             print(erro, file=sys.stderr)
             return 2
         print("\n".join(f"- {linha}" for linha in linhas) or "-")
@@ -918,12 +918,12 @@ def main(argv: list[str]) -> int:
             nome, sufixo = tipos[sub]
             validos = [f"round-{ex.nn}-{nome}.md", f"round-{ex.nn}-{nome}-{sufixo}.md"]
             if relatorio is not None and relatorio not in validos:
-                raise pedido.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
+                raise request.Uso(f"--relatorio {relatorio!r}, esperado {' ou '.join(validos)}")
             relatorio = relatorio or validos[0]
         linhas, pendentes = {"antes": lambda: antes(ex), "build": lambda: build(ex, relatorio),
                              "qa": lambda: qa(ex, relatorio), "revisao": lambda: revisao(ex, relatorio),
                              "envio": lambda: envio(ex)}[sub]()
-    except (pedido.Uso, OSError, ValueError) as erro:
+    except (request.Uso, OSError, ValueError) as erro:
         print(erro, file=sys.stderr)
         return 2
     aceito = not linhas if sub != "qa" else linhas == ["resultado: PASS formal"]

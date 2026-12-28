@@ -12,7 +12,7 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1] / "skills/fire"
 sys.path.insert(0, str(RAIZ / "scripts"))
-import perfil  # noqa: E402
+import project  # noqa: E402
 
 PROJETOS = Path(__file__).resolve().parent / "fixtures/projetos"
 
@@ -110,7 +110,7 @@ class PerfisEntreguesTests(unittest.TestCase):
         self.assertTrue(perfis, "sem perfil de exemplo")
         for caminho in perfis:
             with self.subTest(perfil=caminho.stem):
-                self.assertEqual(perfil.validar(perfil.carregar_perfil(caminho), caminho.stem), [])
+                self.assertEqual(project.validar(project.carregar_perfil(caminho), caminho.stem), [])
 
     def test_caminhos_sensiveis_cobrem_login_banco_e_ci_sem_pegar_teste_nem_tela(self):
         java = "app/src/main/java/com/example/demo"
@@ -127,13 +127,13 @@ class PerfisEntreguesTests(unittest.TestCase):
                               f"{java}/fragments/HomeFragment.kt")),
         }
         for nome, (dentro, fora) in casos.items():
-            globs = perfil.carregar(PROJETOS / f"{nome}.md")["caminhos_sensíveis"].split(";")
+            globs = project.carregar(PROJETOS / f"{nome}.md")["caminhos_sensíveis"].split(";")
             for caminho, esperado in [(c, True) for c in dentro] + [(c, False) for c in fora]:
                 with self.subTest(projeto=nome, caminho=caminho):
                     self.assertEqual(any(fnmatchcase(caminho, g) for g in globs), esperado)
 
     def test_demo_ios_preserva_valores_de_antes(self):
-        dados = perfil.carregar(PROJETOS / "demo-ios.md")
+        dados = project.carregar(PROJETOS / "demo-ios.md")
         pilha = dados.pop("pilha")
         self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
         self.assertEqual(dados, DEMO_IOS)
@@ -141,7 +141,7 @@ class PerfisEntreguesTests(unittest.TestCase):
 
     def test_demo_ios_simulador_vai_pelo_destino_documentado_do_makefile(self):
         """O Makefile trata SIMULATOR_DEVICE como modelo de aparelho: o simulador do Fire entra por SIM_DESTINATION."""
-        dados = perfil.carregar(PROJETOS / "demo-ios.md")
+        dados = project.carregar(PROJETOS / "demo-ios.md")
         for campo, seletor in (("teste_alvo", "id"), ("gate_canônico", "name")):
             destino = f"SIM_DESTINATION='platform=iOS Simulator,{seletor}={{SIMULADOR}}'"
             self.assertIn(destino, dados[campo])
@@ -149,7 +149,7 @@ class PerfisEntreguesTests(unittest.TestCase):
 
     def test_demo_ios_testes_padrao_conta_xctest_e_swift_testing(self):
         """A etapa 4 com o perfil: `func test…` (XCTest) e `@Test` (Swift Testing), sem helper nem comentário."""
-        dados = perfil.carregar(PROJETOS / "demo-ios.md")
+        dados = project.carregar(PROJETOS / "demo-ios.md")
         arquivos = {
             "DemoAppTests/ATests.swift": "final class ATests: XCTestCase {\n    func testSoma() {}\n"
                                                 "    func ajuda() {}\n}\n",
@@ -178,14 +178,14 @@ class PerfisEntreguesTests(unittest.TestCase):
                                dados["testes_caminhos"]], capture_output=True, text=True, env=ambiente)
 
     def test_demo_uikit_segue_a_spec(self):
-        dados = perfil.carregar(PROJETOS / "demo-uikit.md")
+        dados = project.carregar(PROJETOS / "demo-uikit.md")
         pilha = dados.pop("pilha")
         self.assertNotIn(dados.pop("caminhos_sensíveis"), ("", "-"))
         self.assertEqual(dados, DEMO_UIKIT)
         self.assertEqual(pilha, DEMO_UIKIT_PILHA)
 
     def test_simulador_do_fire_vai_pela_linha_de_comando(self):
-        dados = perfil.carregar(PROJETOS / "demo-uikit.md")
+        dados = project.carregar(PROJETOS / "demo-uikit.md")
         for campo in ("teste_alvo", "gate_canônico"):
             self.assertIn(" SIM_DESTINATION='platform=iOS Simulator,", dados[campo])
             self.assertIn("{SIMULADOR}", dados[campo])
@@ -193,10 +193,10 @@ class PerfisEntreguesTests(unittest.TestCase):
 
     def test_demo_android_valido(self):
         caminho = PROJETOS / "demo-android.md"
-        self.assertEqual(perfil.validar(perfil.carregar(caminho), "demo-android"), [])
+        self.assertEqual(project.validar(project.carregar(caminho), "demo-android"), [])
 
     def test_demo_android_campos(self):
-        dados = perfil.carregar(PROJETOS / "demo-android.md")
+        dados = project.carregar(PROJETOS / "demo-android.md")
         self.assertEqual(dados["base_padrão"], "master")
         self.assertEqual(dados["bases_proibidas"], "develop")
         self.assertEqual(dados["plataforma"], "jvm-gradle")
@@ -213,12 +213,12 @@ class PerfisEntreguesTests(unittest.TestCase):
     def test_demo_android_selecionado_pelo_nome(self):
         # com `nome`, o cwd não é consultado: o teste não depende de ~/Projetos/demo-android existir
         with tempfile.TemporaryDirectory() as cwd:
-            escolhido = perfil.selecionar(PROJETOS, cwd=Path(cwd), nome="demo-android")
+            escolhido = project.selecionar(PROJETOS, cwd=Path(cwd), nome="demo-android")
         self.assertEqual(escolhido, PROJETOS / "demo-android.md")
 
     def test_demo_android_testes_padrao_conta_um_por_teste(self):
         """O comando da etapa 4 com o perfil: um item por `@Test`, Kotlin e Java, sem helper nem comentário."""
-        dados = perfil.carregar(PROJETOS / "demo-android.md")
+        dados = project.carregar(PROJETOS / "demo-android.md")
         arquivos = {
             "app/src/test/java/a/ATest.kt": "class ATest {\n    @Test\n    fun `soma dois`() {}\n\n"
                                             "    @Test\n    @Config(qualifiers = \"land\")\n    fun girado() {}\n\n"

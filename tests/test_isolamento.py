@@ -16,12 +16,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 FIRE = ROOT / "skills/fire"
-SCRIPT = FIRE / "scripts/insumos.py"
+SCRIPT = FIRE / "scripts/inputs.py"
 SKILL = (FIRE / "SKILL.md").read_text()
 TEARDOWN = (FIRE / "modos/teardown.md").read_text()
 PEDIDOS = {path.stem: path.read_text() for path in (FIRE / "pedidos").glob("*.md")}
-PEDIDO_PY = (FIRE / "scripts/pedido.py").read_text()
-MONTAGEM_PY = (FIRE / "scripts/montagem.py").read_text()
+PEDIDO_PY = (FIRE / "scripts/request.py").read_text()
+MONTAGEM_PY = (FIRE / "scripts/assemble.py").read_text()
 
 CONTRACT = """# Contrato PROJ-1 r1
 ## Intent
@@ -146,7 +146,7 @@ class SondaScriptTest(unittest.TestCase):
         xcrun = self.bin / "xcrun"
         xcrun.write_text(f"#!/bin/sh\nexit {xcrun_exit}\n")
         xcrun.chmod(0o755)
-        return subprocess.run(["sh", str(FIRE / "scripts/sonda.sh"), str(self.worktree), str(self.insumos),
+        return subprocess.run(["sh", str(FIRE / "scripts/probe.sh"), str(self.worktree), str(self.insumos),
                                str(self.run_dir / "sonda.md"), *comando], capture_output=True, text=True,
                               env={"PATH": f"{self.bin}:/usr/bin:/bin"})
 
@@ -245,10 +245,10 @@ class EsperaScriptTest(unittest.TestCase):
         return {"type": role, "message": message}
 
     def _args(self, limit, name=None):
-        return [sys.executable, str(FIRE / "scripts/espera.py"), "--nome", name or self.name, self.output, limit]
+        return [sys.executable, str(FIRE / "scripts/wait.py"), "--nome", name or self.name, self.output, limit]
 
     def _env(self, intervalo=None):
-        """`intervalo` troca a pausa entre consultas do `espera.py` (padrão de 10 s); os testes que esperam a linha
+        """`intervalo` troca a pausa entre consultas do `wait.py` (padrão de 10 s); os testes que esperam a linha
         aparecer passam 0.2 para não pagar o intervalo inteiro."""
         extra = {} if intervalo is None else {"FIRE_ESPERA_INTERVALO": intervalo}
         return {**os.environ, "HOME": str(self.home), **extra}
@@ -307,7 +307,7 @@ class EsperaScriptTest(unittest.TestCase):
 
     def test_intervalo_padrao_e_de_10_segundos(self):
         # Produção não define a variável: o padrão tem de continuar sendo 10 s. Os testes acima aceleram por ambiente.
-        spec = importlib.util.spec_from_file_location("espera_padrao", FIRE / "scripts/espera.py")
+        spec = importlib.util.spec_from_file_location("espera_padrao", FIRE / "scripts/wait.py")
         espera = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(espera)
         self.assertEqual(espera.INTERVALO_PADRAO, 10)
@@ -383,7 +383,7 @@ class EsperaScriptTest(unittest.TestCase):
 
     def test_adapter_claude_code_usa_o_script(self):
         adapter = (FIRE / "adapters/claude-code.md").read_text()
-        self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/espera.py --nome <nome> <saída>`",
+        self.assertIn("execute sem alterar nem reescrever `python3 <skill>/scripts/wait.py --nome <nome> <saída>`",
                       adapter)
         self.assertNotIn("until <condição>", adapter)
 
@@ -410,7 +410,7 @@ class SkillIsolamentoTest(unittest.TestCase):
 
     def test_sonda_executa_o_script_da_skill(self):
         self.assertIn("- `<skill>` é o diretório deste `SKILL.md`", SKILL)
-        self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/sonda.sh' '{{worktree}}' '{{insumos}}' "
+        self.assertIn("Execute, sem alterar nem reescrever, `sh '{{skill}}/scripts/probe.sh' '{{worktree}}' '{{insumos}}' "
                       "'{{run_dir}}/sonda.md' {{sonda}}`", PEDIDOS["sonda"])
 
     def test_sem_gatilho_design_livre_e_conferencia_so_da_lista(self):
@@ -422,13 +422,13 @@ class SkillIsolamentoTest(unittest.TestCase):
         self.assertIn("`<insumos>` = `<FIRE_WORKTREE_ROOT>/.fire-insumos-<RUN_ID>`", SKILL)
         self.assertIn('ex.insumos / f"round-{ex.nn}-build{sufixo}.md"', MONTAGEM_PY)  # saída do Programador em <insumos>
         etapa4 = SKILL.split("### 4. Rodada: Programador")[1].split("### 5.")[0]
-        self.assertIn("python3 <skill>/scripts/insumos.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", etapa4)
+        self.assertIn("python3 <skill>/scripts/inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <insumos>", etapa4)
         self.assertIn("preserva códigos do produto", etapa4)
         self.assertIn("referência ambígua", etapa4)
         self.assertIn("nunca leva Expectations, `<run_dir>` nem caminho de contrato", etapa4)
         self.assertIn("Não procure nem leia contrato", PEDIDOS["programador"])
         self.assertIn("nem a skill Fire: este pedido já traz tudo", PEDIDOS["programador"])
-        self.assertIn("rodada.py build <run_dir>", etapa4)
+        self.assertIn("rounds.py build <run_dir>", etapa4)
         self.assertIn("move o relatório de `<insumos>` para `<run_dir>`", etapa4)
 
     def test_teardown_remove_insumos(self):

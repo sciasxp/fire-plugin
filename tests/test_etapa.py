@@ -1,4 +1,4 @@
-"""Wrapper por etapa do Fire (`scripts/etapa.py`): `abrir`, `worktree` e `build`."""
+"""Wrapper por etapa do Fire (`scripts/step.py`): `abrir`, `worktree` e `build`."""
 from __future__ import annotations
 import contextlib
 import io
@@ -16,13 +16,13 @@ from tests.test_rodada import BuildBase, NAO_CONFERIDO, RUN_ID as RUN_ID_BUILD
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/fire/scripts"))
 sys.path.insert(0, str(ROOT / "tests"))
-import artefatos  # noqa: E402
-import etapa  # noqa: E402
-import perfil  # noqa: E402
-import rodada  # noqa: E402
+import artifacts  # noqa: E402
+import step  # noqa: E402
+import project  # noqa: E402
+import rounds  # noqa: E402
 from harness import audit, fire_format as ff, projetos  # noqa: E402
 FIRE = ROOT / "skills/fire"
-ETAPA = ROOT / "skills/fire/scripts/etapa.py"
+ETAPA = ROOT / "skills/fire/scripts/step.py"
 PERFIL = ROOT / "tests/fixtures/projetos/demo-uikit.md"
 UUID = "A1B2C3D4-E5F6-47A8-9012-3456789ABCDE"
 RUN_ID = "20261124T120000Z"
@@ -51,7 +51,7 @@ class AbrirTest(unittest.TestCase):
     def test_abrir_imprime_identidade_perfil_e_raizes(self):
         feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
         self.assertEqual(feito.returncode, 0, feito.stderr)
-        maquina = f"macos:{UUID}" if sys.platform == "darwin" else f"linux:{etapa.MACHINE_ID.read_text().strip()}"
+        maquina = f"macos:{UUID}" if sys.platform == "darwin" else f"linux:{step.MACHINE_ID.read_text().strip()}"
         self.assertEqual(feito.stdout.splitlines()[:3], [
             f"identidade: {maquina}:qa-user",
             f"perfil: {self.perfis / 'demo-uikit.md'}",
@@ -71,7 +71,7 @@ class AbrirTest(unittest.TestCase):
             "confiança: dispensada (perfil fora do repositório)",
             "origin: https://exemplo/r.git"])
         (self.tmp / "copia.md").write_text(corpo)
-        self.assertEqual(perfil.carregar(self.tmp / "copia.md"), perfil.carregar_perfil(self.perfis / "demo-uikit.md"))
+        self.assertEqual(project.carregar(self.tmp / "copia.md"), project.carregar_perfil(self.perfis / "demo-uikit.md"))
 
     def test_abrir_sem_origin(self):
         feito = self.abrir("--cwd", str(self.repo), "--perfis", str(self.perfis))
@@ -84,9 +84,9 @@ class AbrirTest(unittest.TestCase):
         ps.write_text("#!/bin/sh\necho 'claude --permission-mode acceptEdits'\n")
         ps.chmod(0o755)
         saida = io.StringIO()
-        with mock.patch.object(etapa, "PS", str(ps)), mock.patch.object(etapa, "identidade", lambda: "macos:x:y"), \
+        with mock.patch.object(step, "PS", str(ps)), mock.patch.object(step, "identidade", lambda: "macos:x:y"), \
                 mock.patch.dict("os.environ", {"CLAUDE_PID": "123"}), contextlib.redirect_stdout(saida):
-            self.assertEqual(etapa._cli_abrir(self.repo, None, self.perfis), 0)
+            self.assertEqual(step._cli_abrir(self.repo, None, self.perfis), 0)
         self.assertIn("permissão: ok (acceptEdits por argumentos)", saida.getvalue().splitlines())
         self.assertLess(saida.getvalue().index("permissão:"), saida.getvalue().index("--- perfil ---"))
 
@@ -100,22 +100,22 @@ class AbrirTest(unittest.TestCase):
         pendente = next(l for l in linhas if l.startswith("confiança: pendente "))
         self.assertEqual([l for l in linhas if l.startswith("comando: ")],
                          ["comando: teste_alvo: t <a>", "comando: gate_canônico: make tudo"])
-        subprocess.run([sys.executable, str(ETAPA.parent / "perfil.py"), "aprovar", str(arquivo), "--hash",
+        subprocess.run([sys.executable, str(ETAPA.parent / "project.py"), "aprovar", str(arquivo), "--hash",
                         pendente.split()[-1]], env=env, check=True, capture_output=True)
         self.assertIn("confiança: aprovada", self.abrir("--cwd", str(self.repo), env=env).stdout.splitlines())
 
     def test_identidade_no_linux_vem_do_machine_id(self):
         arquivo = self.tmp / "machine-id"
         arquivo.write_text("0123456789abcdef0123456789abcdef\n")
-        with mock.patch.object(etapa, "_saida", lambda *c: "ana\n"):
-            self.assertEqual(etapa.identidade("linux", arquivo), "linux:0123456789abcdef0123456789abcdef:ana")
+        with mock.patch.object(step, "_saida", lambda *c: "ana\n"):
+            self.assertEqual(step.identidade("linux", arquivo), "linux:0123456789abcdef0123456789abcdef:ana")
             for ruim in ("uninitialized\n", ""):
                 arquivo.write_text(ruim)
-                with self.assertRaises(etapa.Indisponivel):
-                    etapa.identidade("linux", arquivo)
+                with self.assertRaises(step.Indisponivel):
+                    step.identidade("linux", arquivo)
             for sistema, caminho in (("linux", self.tmp / "sem"), ("win32", arquivo)):
-                with self.assertRaises(etapa.Indisponivel):
-                    etapa.identidade(sistema, caminho)
+                with self.assertRaises(step.Indisponivel):
+                    step.identidade(sistema, caminho)
 
     def test_abrir_com_nome(self):
         feito = self.abrir("--cwd", str(self.tmp), "--nome", "demo-uikit", "--perfis", str(self.perfis))
@@ -132,10 +132,10 @@ class AbrirTest(unittest.TestCase):
 
     def test_candidato_ilegivel_sai_com_hifens(self):
         saida = io.StringIO()
-        indefinida = perfil.SelecaoIndefinida("mais de um perfil", ["demo-uikit", "sumido"])
-        with mock.patch.object(etapa, "identidade", lambda: "macos:x:y"), \
-                mock.patch.object(etapa.perfil, "selecionar", side_effect=indefinida), contextlib.redirect_stdout(saida):
-            self.assertEqual(etapa._cli_abrir(self.repo, None, self.perfis), 2)
+        indefinida = project.SelecaoIndefinida("mais de um perfil", ["demo-uikit", "sumido"])
+        with mock.patch.object(step, "identidade", lambda: "macos:x:y"), \
+                mock.patch.object(step.project, "selecionar", side_effect=indefinida), contextlib.redirect_stdout(saida):
+            self.assertEqual(step._cli_abrir(self.repo, None, self.perfis), 2)
         linhas = saida.getvalue().splitlines()
         self.assertEqual(linhas[1], "candidatos: demo-uikit;sumido")
         self.assertEqual(linhas[2:], [f"candidato: demo-uikit | {self.repo}", "candidato: sumido | -"])
@@ -176,7 +176,7 @@ class PermissaoTest(unittest.TestCase):
         if settings is not None:
             self.settings.write_text(__import__("json").dumps(settings))
         ambiente = {} if pid is None else {"CLAUDE_PID": pid}
-        return etapa.permissao(ambiente, ps=self.ps(args, codigo), settings=self.settings)
+        return step.permissao(ambiente, ps=self.ps(args, codigo), settings=self.settings)
 
     def test_vereditos(self):
         casos = (
@@ -263,7 +263,7 @@ class WorktreeTest(unittest.TestCase):
     def chamar(self) -> tuple[int, list[str], str]:
         saida, erro = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
-            codigo = etapa.main(["worktree", str(self.run_dir)])
+            codigo = step.main(["worktree", str(self.run_dir)])
         return codigo, saida.getvalue().splitlines(), erro.getvalue()
 
     def test_run_md_fora_de_utf8_sai_com_2_e_motivo(self):
@@ -477,12 +477,12 @@ class EtapaBase(BuildBase):
     def etapa(self, sub: str, *extra: str) -> tuple[int, list[str]]:
         saida, erro = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(saida), contextlib.redirect_stderr(erro):
-            codigo = etapa.main([sub, str(self.run_dir), *extra])
+            codigo = step.main([sub, str(self.run_dir), *extra])
         self.erro = erro.getvalue()
         return codigo, saida.getvalue().splitlines()
 
     def sem_rodada_main(self):
-        return mock.patch.object(rodada, "main", side_effect=AssertionError("rodada.main de novo"))
+        return mock.patch.object(rounds, "main", side_effect=AssertionError("rodada.main de novo"))
 
     @property
     def run_md(self) -> str:
@@ -520,7 +520,7 @@ class BuildEtapaTest(EtapaBase):
         self.entrega()
         codigo, linhas = self.etapa("build")
         self.assertEqual((codigo, linhas), (0, ["ok", NAO_CONFERIDO]), self.erro)
-        self.assertRegex(self.run_md, r"(?m)^- \S+ build r01: rodada\.py 0$")
+        self.assertRegex(self.run_md, r"(?m)^- \S+ build r01: rounds\.py 0$")
         self.assertNotIn("gate r01:", self.run_md)
         self.assertFalse(self.evidencia.exists())
 
@@ -544,7 +544,7 @@ class BuildEtapaTest(EtapaBase):
         self.aceitar()
         with self.sem_rodada_main():
             codigo, linhas = self.etapa("build")
-        self.assertEqual((codigo, linhas), (0, ["build r01: rodada.py 0 (já registrado)"]))
+        self.assertEqual((codigo, linhas), (0, ["build r01: rounds.py 0 (já registrado)"]))
         self.assertEqual(self.notas("build r01"), 1)
 
     def test_head_diferente_do_commit_aceito_sai_2(self):
@@ -555,11 +555,11 @@ class BuildEtapaTest(EtapaBase):
         self.assertEqual(codigo, 2)  # nunca 1, que a etapa 4 leva ao retry
         self.assertTrue(self.erro.startswith("motivo: HEAD "), self.erro)
         self.assertIn("diferente do commit", self.erro)
-        self.assertEqual(linhas, ["build r01: rodada.py 0 (já registrado)"])
+        self.assertEqual(linhas, ["build r01: rounds.py 0 (já registrado)"])
 
     def test_reask_repete_o_relatorio_aceito_do_retry(self):
         head = self.entrega(commit="0" * 40)
-        self.assertEqual(self.etapa("build")[0], 1)  # o rodada.py build recusa: sem nota
+        self.assertEqual(self.etapa("build")[0], 1)  # o rounds.py build recusa: sem nota
         self.relatorio(head, nome="round-01-build-retry.md")
         codigo, linhas = self.etapa("build", "--relatorio", "round-01-build-retry.md")
         self.assertEqual(codigo, 0, self.erro)
@@ -575,7 +575,7 @@ class BuildEtapaTest(EtapaBase):
         for extra, esperado in (((), ["build", str(self.run_dir)]),
                                 (("--relatorio", "round-01-build-retry.md"),
                                  ["build", str(self.run_dir), "--relatorio", "round-01-build-retry.md"])):
-            with self.subTest(extra=extra), mock.patch.object(rodada, "main", return_value=2) as principal:
+            with self.subTest(extra=extra), mock.patch.object(rounds, "main", return_value=2) as principal:
                 codigo, _ = self.etapa("build", *extra)
                 self.assertEqual(codigo, 2)
                 principal.assert_called_once_with(esperado)
@@ -614,7 +614,7 @@ class GateEtapaTest(EtapaBase):
         log = self.evidencia.read_text().splitlines()
         self.assertEqual(log[:3], [f"commit: {head}", "$ printf 'Executed 3 tests\\n'", "Executed 3 tests"])
         self.assertRegex(self.run_md, r"(?m)^- \S+ gate r01: 0$")
-        self.assertEqual(rodada.problemas_gate(rodada.Execucao(self.run_dir, "gate_canônico"), head), [])
+        self.assertEqual(rounds.problemas_gate(rounds.Execucao(self.run_dir, "gate_canônico"), head), [])
 
     def recusado(self, motivo: str, *extra: str) -> None:
         notas = self.notas("gate r01")
@@ -702,7 +702,7 @@ class GateEtapaTest(EtapaBase):
     def test_correcao_retomada_completa_o_campo_sem_rodar_o_gate(self):
         self.em_revisao()
         novo = self.corrigir()
-        with mock.patch.object(etapa, "gravar_campos", side_effect=OSError("queda")):
+        with mock.patch.object(step, "gravar_campos", side_effect=OSError("queda")):
             self.assertEqual(self.etapa("gate", "--correcao")[0], 2)
         codigo, linhas = self.etapa("gate", "--correcao")
         self.assertEqual(codigo, 0, self.erro)
@@ -712,19 +712,19 @@ class GateEtapaTest(EtapaBase):
 
     def test_ciclo_gate_vermelho_correcao_rapida_revisao_e_envio(self):
         """Os scripts reais, do gate vermelho ao handoff, sem rodada nem QA a mais."""
-        import montagem
+        import assemble
         validado = self.em_revisao("grep -q 'a = 3' Sources/A.swift")
         run = self.run_dir / "run.md"
         run.write_text(self.run_md.replace("- fase: revisao\n", "- fase: revisao\n- host: claude-code\n"
                                            "- próxima ação: aguardar Revisor review-01 (completa)\n"))
         self.assertIn("gate r01: 1", self.etapa("gate")[1])
-        with self.assertRaisesRegex(montagem.Falta, "sem código 0"):
-            montagem.montar(self.run_dir, "Revisor")
-        self.assertEqual(montagem.montar(self.run_dir, "Programador", "gate").name, "programador-r01-gate-1.md")
+        with self.assertRaisesRegex(assemble.Falta, "sem código 0"):
+            assemble.montar(self.run_dir, "Revisor")
+        self.assertEqual(assemble.montar(self.run_dir, "Programador", "gate").name, "programador-r01-gate-1.md")
         novo = self.corrigir()
         (self.insumos / "gate-r01-correcao-1.md").write_text(f"- commit: {novo}\n- causa: lint\n")
         self.assertEqual(self.etapa("gate", "--correcao")[0], 0, self.erro)
-        revisor = montagem.montar(self.run_dir, "Revisor").read_text()
+        revisor = assemble.montar(self.run_dir, "Revisor").read_text()
         self.assertIn(f"commit: {novo}\n", revisor)
         self.assertIn(f"`{validado}..{novo}`", revisor)
         causa = self.run_dir / "gate-r01-correcao-1.md"  # sobrevive ao teardown de `<insumos>`
@@ -736,22 +736,22 @@ class GateEtapaTest(EtapaBase):
         self.assertEqual((self.campo("rodada"), self.notas("build r01")), ("01", 1))
 
     def test_duas_correcoes_vermelhas_nao_chegam_ao_revisor_nem_ao_envio(self):
-        import montagem
+        import assemble
         validado = self.em_revisao("false")
         run = self.run_dir / "run.md"
         run.write_text(self.run_md.replace("- fase: revisao\n", "- fase: revisao\n- host: claude-code\n"
                                            "- próxima ação: aguardar Revisor review-01 (completa)\n"))
         self.etapa("gate")
         for k in (1, 2):
-            self.assertEqual(montagem.montar(self.run_dir, "Programador", "gate").name, f"programador-r01-gate-{k}.md")
+            self.assertEqual(assemble.montar(self.run_dir, "Programador", "gate").name, f"programador-r01-gate-{k}.md")
             commit = self.commitar({"Sources/A.swift": f"let a = {k + 2}\n"})
             (self.insumos / f"gate-r01-correcao-{k}.md").write_text(f"- commit: {commit}\n- causa: tentativa {k}\n")
             self.assertEqual(self.etapa("gate", "--correcao")[1][0], "gate r01: 1", self.erro)
             self.assertIn(f"tentativa {k}", (self.run_dir / f"gate-r01-correcao-{k}.md").read_text())
-        with self.assertRaisesRegex(montagem.Falta, "duas correções rápidas já feitas"):
-            montagem.montar(self.run_dir, "Programador", "gate")
-        with self.assertRaisesRegex(montagem.Falta, "sem código 0"):
-            montagem.montar(self.run_dir, "Revisor")
+        with self.assertRaisesRegex(assemble.Falta, "duas correções rápidas já feitas"):
+            assemble.montar(self.run_dir, "Programador", "gate")
+        with self.assertRaisesRegex(assemble.Falta, "sem código 0"):
+            assemble.montar(self.run_dir, "Revisor")
         self.assertEqual(self.rodar("envio")[0], 1)
         self.assertEqual((self.campo("último commit validado"), self.notas("correção rápida r01")), (validado, 0))
 
@@ -775,7 +775,7 @@ class GateEtapaTest(EtapaBase):
         head = self.em_revisao("echo name={SIMULADOR}", plataforma="ios-simulator")
         self.assertEqual(self.etapa("gate")[0], 0, self.erro)
         self.assertEqual(self.evidencia.read_text().splitlines()[1], f"$ echo name=fire-{RUN_ID_BUILD}")
-        self.assertEqual(rodada.problemas_gate(rodada.Execucao(self.run_dir, "gate_canônico"), head), [])
+        self.assertEqual(rounds.problemas_gate(rounds.Execucao(self.run_dir, "gate_canônico"), head), [])
 
     def test_evidencia_de_outro_sha_roda_o_gate_de_novo(self):
         head = self.em_revisao()
@@ -799,14 +799,14 @@ class GateEtapaTest(EtapaBase):
         for arquivo in sorted((FIRE / "plataformas").glob("*.md")):
             if arquivo.name == "README.md":
                 continue
-            marca = perfil.carregar(arquivo).get("placeholder", "-")
+            marca = project.carregar(arquivo).get("placeholder", "-")
             if marca != "-":
                 with self.subTest(arquivo.name):
                     self.assertIn(f"`{marca}` vale `fire-<RUN_ID>`", arquivo.read_text(encoding="utf-8"))
 
     def test_nota_do_gate_e_gravada_antes_de_trocar_a_evidencia(self):
         visto = []
-        real = etapa.registro.anotar
+        real = step.record.anotar
 
         def anotar(run_dir, texto, **kw):
             if texto.startswith("gate r"):
@@ -814,7 +814,7 @@ class GateEtapaTest(EtapaBase):
             return real(run_dir, texto, **kw)
 
         self.em_revisao()
-        with mock.patch.object(etapa.registro, "anotar", side_effect=anotar):
+        with mock.patch.object(step.record, "anotar", side_effect=anotar):
             self.assertEqual(self.etapa("gate")[0], 0, self.erro)
         self.assertEqual(visto, [False])
         self.assertTrue(self.evidencia.is_file())
@@ -844,7 +844,7 @@ class GateEtapaTest(EtapaBase):
         teste = _derived(raiz, "dono", workspace) / "Logs" / "Test"
         xcrun = _xcrun_falso(raiz, 'printf \'{"result":"Passed"}\'')
         for alvo, valor in (("DERIVED_DATA", raiz), ("XCRUN", xcrun)):
-            patch = mock.patch.object(artefatos, alvo, valor)
+            patch = mock.patch.object(artifacts, alvo, valor)
             patch.start()
             self.addCleanup(patch.stop)
         return teste
@@ -868,7 +868,7 @@ class GateEtapaTest(EtapaBase):
     def test_xcrun_que_falha_nao_muda_a_saida(self):
         teste = self.com_derived_data()
         self.em_revisao(f"mkdir {teste}/novo.xcresult")
-        with mock.patch.object(artefatos, "XCRUN", _xcrun_falso(Path(tempfile.mkdtemp()), "exit 1")):
+        with mock.patch.object(artifacts, "XCRUN", _xcrun_falso(Path(tempfile.mkdtemp()), "exit 1")):
             codigo, linhas = self.etapa("gate")
         self.assertEqual(codigo, 0, self.erro)
         self.assertTrue(any(l.startswith("artefatos: falhou: ") for l in linhas), linhas)
@@ -930,8 +930,8 @@ class ArtefatosTest(unittest.TestCase):
         (self.run_dir / "ambiente.md").write_text(
             f"- worktree: {self.tmp / 'wt'}\n- deriveddata: WorkspacePath={self.workspace}\n- teardown: pendente\n")
         self.xcrun = _xcrun_falso(self.tmp, 'printf \'{"result":"Passed","path":"%s"}\' "$6"')
-        self.patches = [mock.patch.object(artefatos, "DERIVED_DATA", self.raiz),
-                        mock.patch.object(artefatos, "XCRUN", self.xcrun)]
+        self.patches = [mock.patch.object(artifacts, "DERIVED_DATA", self.raiz),
+                        mock.patch.object(artifacts, "XCRUN", self.xcrun)]
         for p in self.patches:
             p.start()
         self.addCleanup(lambda: [p.stop() for p in self.patches])
@@ -943,7 +943,7 @@ class ArtefatosTest(unittest.TestCase):
         return caminho
 
     def copiar(self):
-        return artefatos.copiar(self.run_dir, self.evidencia, "01", self.INICIO)
+        return artifacts.copiar(self.run_dir, self.evidencia, "01", self.INICIO)
 
     def test_copia_so_o_xcresult_novo_da_worktree(self):
         dono = _derived(self.raiz, "dono", self.workspace)
@@ -990,20 +990,20 @@ class ArtefatosTest(unittest.TestCase):
 
     def test_xcrun_com_saida_fora_de_utf8_avisa(self):
         self.xcresult(_derived(self.raiz, "dono", self.workspace), "b.xcresult", self.INICIO + 1)
-        with mock.patch.object(artefatos, "XCRUN", _xcrun_falso(self.tmp, "printf '\\377\\376'")):
+        with mock.patch.object(artifacts, "XCRUN", _xcrun_falso(self.tmp, "printf '\\377\\376'")):
             self.assertTrue(self.copiar().startswith("artefatos: falhou: "))
         self.assertEqual(list(self.evidencia.iterdir()), [])
 
     def test_xcrun_que_falha_avisa_sem_deixar_json(self):
         self.xcresult(_derived(self.raiz, "dono", self.workspace), "b.xcresult", self.INICIO + 1)
         for xcrun in (_xcrun_falso(self.tmp, "echo quebrou >&2; exit 1"), str(self.tmp / "nao-existe")):
-            with self.subTest(xcrun=xcrun), mock.patch.object(artefatos, "XCRUN", xcrun):
+            with self.subTest(xcrun=xcrun), mock.patch.object(artifacts, "XCRUN", xcrun):
                 self.assertTrue(self.copiar().startswith("artefatos: falhou: "))
                 self.assertEqual(list(self.evidencia.iterdir()), [])
 
     def test_falhou_numa_linha_so(self):
         self.xcresult(_derived(self.raiz, "dono", self.workspace), "b.xcresult", self.INICIO + 1)
-        with mock.patch.object(artefatos, "XCRUN", _xcrun_falso(self.tmp, "printf 'Error: x\\nUsage: y\\n' >&2; exit 64")):
+        with mock.patch.object(artifacts, "XCRUN", _xcrun_falso(self.tmp, "printf 'Error: x\\nUsage: y\\n' >&2; exit 64")):
             linha = self.copiar()
         self.assertTrue(linha.startswith("artefatos: falhou: "), linha)
         self.assertNotIn("\n", linha)
@@ -1026,7 +1026,7 @@ class ArtefatosTest(unittest.TestCase):
         for nome in ("r01-gate-orquestrador.txt", "r01-gate-orquestrador.txt.tmp", "r01-gate-xcresult-1.json",
                      "r02-gate-xcresult-1.json"):
             (self.evidencia / nome).write_text("x")
-        artefatos.limpar(self.evidencia, "01")
+        artifacts.limpar(self.evidencia, "01")
         self.assertEqual(sorted(p.name for p in self.evidencia.iterdir()),
                          ["r01-gate-orquestrador.txt", "r01-gate-orquestrador.txt.tmp", "r02-gate-xcresult-1.json"])
 
@@ -1044,7 +1044,7 @@ class GravarCamposTest(unittest.TestCase):
             travas.append(Path(arquivo.name).name)
             return real(arquivo, modo)
         with mock.patch("fcntl.flock", side_effect=espiar):
-            etapa.gravar_campos(run, {"fase": "c"})
+            step.gravar_campos(run, {"fase": "c"})
         self.assertIn(".registro.lock", travas)
         self.assertIn("- fase: c\n", run.read_text())
         self.assertEqual((run_dir / "run.md.tmp").read_text(), "NÃO TOCAR")
