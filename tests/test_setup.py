@@ -362,10 +362,10 @@ class CheckTest(Base):
 
 
 class PermissionsTest(Base):
-    def settings(self, **fields: str) -> dict:
+    def settings(self, xcode_logs: bool = False, **fields: str) -> dict:
         data = {"repository": str(self.tmp / "app"), "name": "my-app", "test": "npm test -- <file>",
                 "platform": "generic", "command_wrapper": "-", "knowledge_command": "-", **fields}
-        return setup.session_settings(data, self.env, setup.SKILL)
+        return setup.session_settings(data, self.env, setup.SKILL, Path("/c/projects/my-app.md"), xcode_logs)
 
     def rules(self, **fields: str) -> list[str]:
         return self.settings(**fields)["permissions"]["allow"]
@@ -421,6 +421,13 @@ class PermissionsTest(Base):
         self.assertIn("Bash(echo *)", settings["permissions"]["allow"])  # `; echo "exit=$?"` asks without it
         self.assertFalse([r for r in settings["permissions"]["allow"] if "push" in r])
 
+    def test_profile_is_readable_and_xcode_logs_only_when_asked(self):
+        logs = [f"Read(/{Path.home()}/Library/{folder}/**)"
+                for folder in ("Developer/Xcode/DerivedData", "Logs/DiagnosticReports")]
+        self.assertIn("Read(//c/projects/my-app.md)", self.rules())
+        self.assertFalse([rule for rule in self.rules(platform="ios-simulator") if rule in logs])
+        self.assertEqual([rule for rule in self.settings(xcode_logs=True)["permissions"]["allow"] if rule in logs], logs)
+
     def test_wrapper_and_knowledge_command(self):
         rules = self.rules(command_wrapper="~/bin/queue --wait", knowledge_command="kb search")
         self.assertIn(f"Bash({Path.home()}/bin/queue --wait *)", rules)
@@ -440,6 +447,7 @@ class PermissionsTest(Base):
         self.assertEqual(json.loads(session.read_text()), json.loads(printed.stdout))
         self.assertIn(f"claude --permission-mode acceptEdits --settings {session}", written.stdout)
         self.assertEqual(self.run_setup("permissions", file, "--write").returncode, 0)
+        self.assertIn("DerivedData", self.run_setup("permissions", file, "--xcode-logs").stdout)
         session.write_text('{"mine": 1}')
         self.assertEqual(self.run_setup("permissions", file, "--write").returncode, 2)
         self.assertEqual(session.read_text(), '{"mine": 1}')

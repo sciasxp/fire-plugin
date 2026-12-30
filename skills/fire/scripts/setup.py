@@ -4,7 +4,7 @@
 Usage:
   python3 setup.py detect --cwd <dir>
   python3 setup.py check <profile> [--target <text>]... [--resource <name>] [--timeout <seconds>]
-  python3 setup.py permissions <profile> [--write [--replace]]
+  python3 setup.py permissions <profile> [--xcode-logs] [--write [--replace]]
 
 `detect` only reads, and reads the base commit, not the working tree. Prints a JSON with `fields` (`field`, `value`,
 `source`), `options` (other values found, same format), `missing` (`field`, `reason`: a question for the human),
@@ -19,7 +19,8 @@ placeholder. It stops at the first command that fails. Prints `<field>: <code> |
 `reason:`: nothing was proved (invalid profile, commands not approved, missing value, wrapper without a slot).
 
 `permissions` prints the settings of a Fire session; `--write` saves them to `<config>/sessions/<name>.json` and prints
-the command that opens the session. Exit 2: a different file is already there and `--replace` was not given."""
+the command that opens the session. `--xcode-logs` adds reading DerivedData and the crash reports, of every project of
+this user. Exit 2: a different file is already there and `--replace` was not given."""
 from __future__ import annotations
 
 import argparse
@@ -494,6 +495,8 @@ def _remove(root: Path, worktree: Path, teardown: str, ready, timeout: int, logs
 WORKTREE_GIT = ("status", "diff", "log", "show", "grep", "ls-files", "rev-parse", "add", "mv", "rm", "commit")
 REPOSITORY_GIT = ("status", "diff", "log", "show", "grep", "ls-tree", "rev-parse", "fetch")
 WITHOUT_ARGUMENTS = ("status", "diff", "log", "show")
+# where Xcode leaves the build and test logs and macOS the crash reports, also those of the simulator
+XCODE_LOGS = ("~/Library/Developer/Xcode/DerivedData", "~/Library/Logs/DiagnosticReports")
 DENY = ("Bash(git push)", "Bash(git push *)", "Bash(git -C * push)", "Bash(git -C * push *)")
 
 
@@ -520,12 +523,13 @@ def _prefix_rules(command: str) -> list[str]:
     return rules
 
 
-def session_settings(data: dict[str, str], environment, skill: Path) -> dict:
+def session_settings(data: dict[str, str], environment, skill: Path, file: Path, xcode_logs: bool = False) -> dict:
     out, trees = _roots(environment)
     repository = os.path.abspath(os.path.expanduser(data["repository"]))
     tools = project.load(project.platform_file(data["platform"]))["tools"].split(";")
     tests = _prefix_rules(data["test"])
-    allow = [*plugin_rules(skill),
+    allow = [*plugin_rules(skill), f"Read(/{os.path.abspath(file)})",
+             *(f"Read(/{os.path.expanduser(folder)}/**)" for folder in XCODE_LOGS if xcode_logs),
              *(f"Bash(git -C {trees}/* {command} *)" for command in WORKTREE_GIT),
              # with a `*` in the middle of the rule, the final ` *` requires an argument
              *(f"Bash(git -C {trees}/* {command})" for command in WITHOUT_ARGUMENTS),
@@ -544,9 +548,9 @@ def session_settings(data: dict[str, str], environment, skill: Path) -> dict:
                             "additionalDirectories": [str(out), str(trees)]}}
 
 
-def permissions(file: Path, write: bool, replace: bool) -> int:
+def permissions(file: Path, xcode_logs: bool, write: bool, replace: bool) -> int:
     data = _valid(file)
-    text = json.dumps(session_settings(data, os.environ, SKILL), indent=2, ensure_ascii=False) + "\n"
+    text = json.dumps(session_settings(data, os.environ, SKILL, file, xcode_logs), indent=2, ensure_ascii=False) + "\n"
     if not write:
         print(text, end="")
         return 0
@@ -574,6 +578,7 @@ def main(argv: list[str]) -> int:
     check_parser.add_argument("--timeout", type=int, default=3600)
     permissions_parser = commands.add_parser("permissions", help="prints or writes the settings of the Fire session")
     permissions_parser.add_argument("profile", type=Path)
+    permissions_parser.add_argument("--xcode-logs", action="store_true")
     permissions_parser.add_argument("--write", action="store_true")
     permissions_parser.add_argument("--replace", action="store_true")
     args = parser.parse_args(argv)
@@ -583,7 +588,7 @@ def main(argv: list[str]) -> int:
             return 0
         if args.command == "check":
             return check(args.profile, args.target, args.resource, args.timeout)
-        return permissions(args.profile, args.write, args.replace)
+        return permissions(args.profile, args.xcode_logs, args.write, args.replace)
     except Refused as error:
         print(f"reason: {error}")
         return error.code

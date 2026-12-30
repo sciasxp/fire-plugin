@@ -40,6 +40,8 @@ Run `python3 <scripts>/setup.py check <profile> --target <value>`, in the backgr
 
 ## 5. Permissions
 
+When the tests run through Xcode, ask first whether the session may read `~/Library/Developer/Xcode/DerivedData` and `~/Library/Logs/DiagnosticReports`, where the test failures and the crash reports are. Recommend it: without it, each investigation of a failure opens a prompt. Say that it is read-only and that those folders also hold data of the person's other projects. With a yes, add `--xcode-logs` to every `permissions` command below.
+
 Run `python3 <scripts>/setup.py permissions <profile>` and show the rules: what they allow, that `git push` is denied, and that the file only holds for sessions opened with it. Say that the rules avoid prompts and an accidental push, and are not a sandbox: whoever edits code and runs tests can run anything. With the approval, repeat the command with `--write`. Exit 2 means the file is already there with other content: show the difference and ask before using `--replace`.
 
 ## 6. Finish
