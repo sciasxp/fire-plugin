@@ -199,6 +199,31 @@ class RecordTest(unittest.TestCase):
         self.assertEqual(absent.returncode, 2)
         self.assertIn("record:", absent.stderr)
 
+    def test_state_changes_only_the_header(self):
+        (self.run_dir / "run.md").write_text(RUN.replace("- old note", "- phase: quoted in a note"), encoding="utf-8")
+        before = self.ler("run.md")
+        result = subprocess.run([sys.executable, str(SCRIPT), "state", str(self.run_dir), "phase=build",
+                                 r"next action=await a=b \1 | c"], capture_output=True, text=True)
+        self.assertEqual((result.returncode, result.stdout),
+                         (0, "- phase: build\n- next action: await a=b \\1 | c\n"), result.stderr)
+        self.assertEqual(self.ler("run.md"), before.replace("- phase: awaiting-contract", "- phase: build").replace(
+            "- next action: gate contract", r"- next action: await a=b \1 | c"))
+
+    def test_state_refuses_without_writing(self):
+        for changes in (["phase=building"], ["phase=build", "rouund=02"], ["run=20270101T000000Z"], ["phase"],
+                        ["next action=a\nb"], ["next action="]):
+            with self.subTest(changes=changes):
+                with self.assertRaises(ValueError):
+                    record.set_state(self.run_dir, changes)
+                self.assertEqual(self.ler("run.md"), RUN)
+
+    def test_state_knows_every_phase_the_skill_writes(self):
+        skill = SCRIPTS.parent
+        texts = [file.read_text(encoding="utf-8") for file in (skill / "SKILL.md", *(skill / "modes").glob("*.md"))]
+        used = {phase for text in texts for phase in record.re.findall(r"`phase: ([a-z-]+[a-z])`", text)}
+        self.assertTrue(used)
+        self.assertLessEqual(used, set(record.PHASES))
+
     def test_fire_adjustment_request_writes_the_adjustment_mark(self):
         self.assertIn("adjustment", record.GATES)
         self.write_decision("adjustment-01", ["--decision", "adjustment", "contract-r1", "Button vanishes.", "--gate", "adjustment"])

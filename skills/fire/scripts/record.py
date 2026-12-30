@@ -3,7 +3,11 @@
 
 `note <run_dir> <text> [--once]` appends `- <ISO> <text>` to `## Notes` of run.md (with `--once`, a text already
 present prints `already recorded`). Accepts `--gate G` among the values of `--decision`: `--decision KIND REF --gate G
-ANSWER` is the same as `--decision KIND REF ANSWER --gate G`."""
+ANSWER` is the same as `--decision KIND REF ANSWER --gate G`.
+
+`state <run_dir> <field>=<value>...` changes fields of the header of run.md, all in one write, such as
+`state <run_dir> phase=build "next action=await Developer r01"`. The field must already be there; the ones that identify
+the run do not change."""
 from __future__ import annotations
 
 import argparse
@@ -24,6 +28,9 @@ KINDS = {"approval", "rejection", "adjustment", "limit"}
 GATES = ("contract", "limit", "decision", "planner", "collision", "adjustment")
 STAGES = {"collect", "contract", "worktree", "build", "qa", "review", "final"}
 EVENTS = {"stage-start", "gate", "report", "failure", "pause", "end"}
+PHASES = ("collect", "contract", "critique", "awaiting-contract", "awaiting-decision", "worktree", "build", "qa", "delivery",
+          "review", "paused", "completed", "closed")
+FIXED = {"protocol", "host", "environment", "ticket", "run", "repository"}
 ISO = re.compile(rb"(?:^- |^\| )(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z) ", re.M)
 TABLE = "| ISO | stage | event | decision | detail | ref |\n|---|---|---|---|---|---|\n".encode()
 
@@ -71,13 +78,39 @@ def add_note(run_dir: Path, text: str, *, once: bool = False) -> str | None:
                 new = run[:decisions.start()] + f"## Notes\n{new_item}\n\n" + run[decisions.start():]
             else:
                 new = run.rstrip("\n") + f"\n\n## Notes\n{new_item}\n"
-        temp = run_dir / "run.md.tmp"
-        with temp.open("w", encoding="utf-8") as file:
-            file.write(new)
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temp, path)
+        replace_run(run_dir, new)
     return new_item
+
+
+def set_state(run_dir: Path, changes: list[str]) -> list[str]:
+    values = {}
+    for change in changes:
+        field, separator, value = change.partition("=")
+        if not separator:
+            raise ValueError(f"expected <field>=<value>: {change!r}")
+        values[line(field)] = line(value)
+    if fixed := FIXED & values.keys():
+        raise ValueError(f"these fields identify the run and do not change: {', '.join(sorted(fixed))}")
+    if values.get("phase", "build") not in PHASES:
+        raise ValueError(f"unknown phase {values['phase']!r}: {', '.join(PHASES)}")
+    with (run_dir / ".record.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        header, mark, rest = (run_dir / "run.md").read_bytes().decode().partition("\n## ")
+        for field, value in values.items():
+            header, count = re.subn(rf"^- {re.escape(field)}:[^\r\n]*", lambda _: f"- {field}: {value}", header, flags=re.M)
+            if count != 1:
+                raise ValueError(f"run.md has {count} lines of the field {field!r}")
+        replace_run(run_dir, header + mark + rest)
+    return [f"- {field}: {value}" for field, value in values.items()]
+
+
+def replace_run(run_dir: Path, text: str) -> None:
+    temp = run_dir / "run.md.tmp"
+    with temp.open("w", encoding="utf-8", newline="") as file:
+        file.write(text)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(temp, run_dir / "run.md")
 
 
 def template(run_dir: Path, decision: list[str] | None, gate: str | None,
@@ -245,8 +278,10 @@ def main(argv: list[str]) -> int:
     write_decision = commands.add_parser("write")
     resume_run = commands.add_parser("resume")
     note = commands.add_parser("note", help="appends a dated line to `## Notes` of run.md")
-    for command in (write_decision, resume_run, note):
+    state = commands.add_parser("state", help="changes fields of the header of run.md")
+    for command in (write_decision, resume_run, note, state):
         command.add_argument("run_dir", type=Path)
+    state.add_argument("changes", nargs="+", metavar="FIELD=VALUE")
     note.add_argument("text")
     note.add_argument("--once", action="store_true", help="does not repeat a note with the same text")
     write_decision.add_argument("key", help="stable identifier of the occurrence")
@@ -258,6 +293,9 @@ def main(argv: list[str]) -> int:
         if args.command == "note":
             recorded = add_note(args.run_dir, args.text, once=args.once)
             print(recorded if recorded is not None else "already recorded")
+            return 0
+        if args.command == "state":
+            print("\n".join(set_state(args.run_dir, args.changes)))
             return 0
         if args.command == "resume":
             outcome = register(args.run_dir)
