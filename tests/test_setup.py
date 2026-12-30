@@ -87,6 +87,23 @@ class DetectTest(Base):
                            values["test_paths"])
         self.assertTrue(matches)
 
+    def test_integration_branch_ahead_makes_the_base_a_question(self):
+        repo = self.repo(NODE)
+        self.git(repo, "branch", "develop")
+        found = json.loads(self.run_setup("detect", "--cwd", repo).stdout)
+        self.assertEqual(self.values(found)["base"], "main")  # same commit: nothing to ask
+        self.git(repo, "checkout", "-q", "develop")
+        (repo / "test/b.test.js").write_text(NODE["test/a.test.js"])
+        self.git(repo, "add", "-A")
+        self.git(repo, "commit", "-q", "-m", "b")
+        found = json.loads(self.run_setup("detect", "--cwd", repo).stdout)
+        self.assertNotIn("base", self.values(found))
+        self.assertIn("develop has 1 commits", [m["reason"] for m in found["missing"] if m["field"] == "base"][0])
+        self.assertEqual([o["value"] for o in found["options"] if o["field"] == "base"], ["develop", "main"])
+        found = json.loads(self.run_setup("detect", "--cwd", repo, "--base", "develop").stdout)
+        self.assertEqual((self.values(found)["base"], len(found["tests"]), found["missing"]), ("develop", 2, []))
+        self.assertEqual(self.run_setup("detect", "--cwd", repo, "--base", "nope").returncode, 2)
+
     def test_node(self):
         self.assert_profile(NODE, {
             "name": "my-app", "base": "main", "test": "npm test -- <file>", "gate": "npm run lint && npm test",
@@ -286,6 +303,25 @@ class CheckTest(Base):
         result = self.check(self.profile(gate="touch created"))
         self.assertEqual(result.returncode, 1)
         self.assertRegex(result.stdout, r"(?m)^problem: .*created")
+        self.assert_clean()
+
+    def test_warns_of_tests_left_out_and_of_ignored_files_the_tests_cite(self):
+        file = self.profile(setup='touch "{WORKTREE}/linked"')
+        for path, text in ((".gitignore", "ignored\ndata/models\nbuild\nlinked\n"),
+                           ("e2e/test_b.py", "import unittest\n# the build of linked\n"), ("data/kept", ""),
+                           ("t/test_c.py", "import unittest\nDIR = 'data/models/x'\nOTHER = 'linked/y'\n")):
+            (self.app / path).parent.mkdir(exist_ok=True)
+            (self.app / path).write_text(text)
+        self.git(self.app, "add", "-A")
+        self.git(self.app, "commit", "-q", "-m", "tests")
+        for folder in ("data/models", "build", "linked"):
+            (self.app / folder).mkdir(parents=True)
+            (self.app / folder / "x").write_text("x")
+        result = self.check(file)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual([line for line in result.stdout.splitlines() if line.startswith("warning: ")], [
+            "warning: 1 of 2 test files are outside test_paths (t/*), such as e2e/test_b.py",
+            "warning: t/test_c.py cites data/models, which git ignores and a new worktree does not have"])
         self.assert_clean()
 
     def test_pattern_that_finds_no_test_is_a_problem(self):

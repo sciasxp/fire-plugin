@@ -2,19 +2,21 @@
 """Mechanical part of `/fire:setup`: proposes the profile, proves the baseline and writes the session permissions.
 
 Usage:
-  python3 setup.py detect --cwd <dir>
+  python3 setup.py detect --cwd <dir> [--base <branch>]
   python3 setup.py check <profile> [--target <text>]... [--resource <name>] [--timeout <seconds>]
   python3 setup.py permissions <profile> [--xcode-logs] [--write [--replace]]
 
 `detect` only reads, and reads the base commit, not the working tree. Prints a JSON with `fields` (`field`, `value`,
 `source`), `options` (other values found, same format), `missing` (`field`, `reason`: a question for the human),
 `read` (files that may contradict the proposal), `tests` (some test files) and `existing` (a profile already there).
+`base` is a question when an integration branch such as develop is ahead of the default one; `--base` gives the answer.
 Exit 1 with `reason: no tests found ...`: Fire needs a test suite. Exit 2 with `reason:`: no repository or no commit.
 
 `check` creates a throwaway worktree at the profile's base, runs `setup`, `test` and `gate` there, and removes it, also
 on failure. Each `<...>` of `test` takes one `--target`, quoted, in order; `--resource` replaces the platform's
 placeholder. It stops at the first command that fails. Prints `<field>: <code> | <command>`, the end of the output,
-`log:`, `problem:` lines and `verified: <SHA> <date>`, or `verified: -`. Exit 0: baseline green, recorded in
+`log:`, `problem:` lines, `warning:` lines (test files outside `test_paths`; files ignored by git that the tests cite and
+a new worktree lacks), which do not change the result, and `verified: <SHA> <date>`, or `verified: -`. Exit 0: baseline green, recorded in
 `<config>/verified.json` with the hash of the commands. Exit 1: baseline red, any earlier record dropped. Exit 2 with
 `reason:`: nothing was proved (invalid profile, commands not approved, missing value, wrapper without a slot).
 
@@ -293,6 +295,19 @@ GATE_TARGETS = ("ci", "check", "verify", "test")
 TO_CONFER = re.compile(r"\.github/workflows/[^/]+\.ya?ml|\.gitlab-ci\.yml|(AGENTS|CLAUDE|CONTRIBUTING)\.md|Makefile")
 
 
+INTEGRATION = ("develop", "development", "dev")
+
+
+def _ahead(root: Path, base: str) -> tuple[str, int] | None:
+    """(branch, commits) of the integration branch that has commits the default branch lacks."""
+    for name in INTEGRATION:
+        if name != base and (commit := base_commit(root, name)):
+            count = int(rounds.git(root, "rev-list", "--count", f"{base_commit(root, base)}..{commit}").stdout or 0)
+            if count:
+                return name, count
+    return None
+
+
 def _base(root: Path) -> tuple[str | None, str]:
     """(branch, source) of the default branch; without a single answer, (None, reason)."""
     remote = rounds.git(root, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD").stdout.strip()
@@ -327,20 +342,27 @@ def _existing(root: Path) -> str | None:
     return None
 
 
-def detect(cwd: Path) -> dict:
+def _stacks(repo: Repository) -> tuple[list[Stack], list[Stack], list[Stack]]:
+    """(found, with tests, left aside: tests without a manifest beside a stack that has one)."""
+    found = [stack for build in STACKS if (stack := build(repo))]
+    tested = [stack for stack in found if stack.tests]
+    loose = [stack for stack in tested if stack.weak] if any(not stack.weak for stack in tested) else []
+    return found, [stack for stack in tested if stack not in loose], loose
+
+
+def detect(cwd: Path, chosen: str | None = None) -> dict:
     try:
         root = project._checkout_root(cwd, [])
     except project.UndefinedSelection as error:
         raise Refused(error.reason) from error
-    base, base_source = _base(root)
+    base, base_source = (chosen, "chosen by the human") if chosen else _base(root)
+    if chosen and not base_commit(root, chosen):
+        raise Refused(f"base {chosen} not found in {root}")
     commit = (base_commit(root, base) if base else None) or _commit(root, "HEAD")
     if commit is None:
         raise Refused(f"{root} has no commit")
     repo = Repository(root, commit)
-    found = [stack for build in STACKS if (stack := build(repo))]
-    tested = [stack for stack in found if stack.tests]
-    loose = [stack for stack in tested if stack.weak] if any(not stack.weak for stack in tested) else []
-    tested = [stack for stack in tested if stack not in loose]
+    found, tested, loose = _stacks(repo)
     other = repo.matching(r"(?i)(^|/)(tests?|specs?|__tests__)/|[._-](test|spec)\.[a-z]+$")
     if not tested and (found or not other):
         raise Refused(f"no tests found at the base of {root}: Fire proves each delivery with the project's tests, so the "
@@ -350,7 +372,10 @@ def detect(cwd: Path) -> dict:
     fields = [("name", name, "repository folder")] if name else []
     missing: list[tuple[str, str]] = [] if name else [("name", "the folder name has no letter or digit")]
     options: list[tuple[str, str, str]] = []
-    if base:
+    if base and not chosen and base_commit(root, base) and (ahead := _ahead(root, base)):
+        missing.append(("base", f"{base_source} is {base}, but {ahead[0]} has {ahead[1]} commits that {base} lacks"))
+        options += [("base", ahead[0], "integration branch"), ("base", base, base_source)]
+    elif base:
         fields.append(("base", base, base_source))
     else:
         missing.append(("base", base_source))
@@ -469,14 +494,39 @@ def check(file: Path, targets: list[str], resource: str | None, timeout: int) ->
             if changed := rounds.git(worktree, "status", "--porcelain").stdout.split("\n")[:-1]:
                 problems.append(f"{field} leaves changed files in the worktree: {', '.join(l[3:] for l in changed[:5])}")
                 break
+        warnings = _warnings(root, sha, worktree, data["test_paths"])
     finally:
         _remove(root, worktree, data["teardown"], ready, timeout, logs)
 
     for problem in problems:
         print(f"problem: {problem}")
+    for warning in warnings:
+        print(f"warning: {warning}")
     project.record_verified(data, None if problems else sha, datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
     print(f"verified: {project.verified(data)}")
     return 1 if problems else 0
+
+
+def _warnings(root: Path, sha: str, worktree: Path, test_paths: str) -> list[str]:
+    """What the green commands do not show: tests the profile leaves out and local files the tests need."""
+    warnings = []
+    covered = {name for name in rounds.git(worktree, "ls-files", "-z", "--", test_paths).stdout.split("\0") if name}
+    tests = {test for stack in _stacks(Repository(root, sha))[1] for test in stack.tests}
+    if outside := sorted(tests - covered):
+        warnings.append(f"{len(outside)} of {len(tests)} test files are outside test_paths ({test_paths}), such as "
+                        f"{', '.join(outside[:3])}")
+    listed = rounds.git(root, "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory").stdout
+    local = [name.rstrip("/") for name in listed.split("\0") if name and not (worktree / name).exists()]
+    texts = {name: (worktree / name).read_text(encoding="utf-8", errors="replace")
+             for name in sorted(tests | covered) if (worktree / name).is_file()}
+    # git may list a folder and, again, an ignored one inside it
+    for path in (path for path in local if not any(path.startswith(f"{other}/") for other in local)):
+        # a single word such as `build` only counts as a path between quotes or slashes
+        cited = re.compile(rf"(?<![\w.-]){re.escape(path)}(?![\w-])" if "/" in path else
+                           rf"[\"'`/]{re.escape(path)}[\"'`/]")
+        if by := next((name for name, text in texts.items() if cited.search(text)), None):
+            warnings.append(f"{by} cites {path}, which git ignores and a new worktree does not have")
+    return warnings
 
 
 def _remove(root: Path, worktree: Path, teardown: str, ready, timeout: int, logs: Path) -> None:
@@ -571,6 +621,7 @@ def main(argv: list[str]) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     detect_parser = commands.add_parser("detect", help="proposes the profile of the repository of --cwd")
     detect_parser.add_argument("--cwd", type=Path, required=True)
+    detect_parser.add_argument("--base")
     check_parser = commands.add_parser("check", help="runs setup, test and gate in a throwaway worktree of the base")
     check_parser.add_argument("profile", type=Path)
     check_parser.add_argument("--target", action="append", default=[])
@@ -584,7 +635,7 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv)
     try:
         if args.command == "detect":
-            print(json.dumps(detect(args.cwd), indent=2, ensure_ascii=False))
+            print(json.dumps(detect(args.cwd, args.base), indent=2, ensure_ascii=False))
             return 0
         if args.command == "check":
             return check(args.profile, args.target, args.resource, args.timeout)
