@@ -219,7 +219,8 @@ class RecordTest(unittest.TestCase):
 
     def test_state_knows_every_phase_the_skill_writes(self):
         skill = SCRIPTS.parent
-        texts = [file.read_text(encoding="utf-8") for file in (skill / "SKILL.md", *(skill / "modes").glob("*.md"))]
+        texts = [file.read_text(encoding="utf-8") for file in (skill / "SKILL.md", *(skill / "stages").glob("*.md"),
+                                                              *(skill / "modes").glob("*.md"))]
         used = {phase for text in texts for phase in record.re.findall(r"`phase: ([a-z-]+[a-z])`", text)}
         self.assertTrue(used)
         self.assertLessEqual(used, set(record.PHASES))

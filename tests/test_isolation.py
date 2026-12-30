@@ -15,9 +15,11 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from tests.harness import skill  # noqa: E402
+
 FIRE = ROOT / "skills/fire"
 SCRIPT = FIRE / "scripts/inputs.py"
-SKILL = (FIRE / "SKILL.md").read_text()
+SKILL = skill.whole()
 TEARDOWN = (FIRE / "modes/teardown.md").read_text()
 REQUESTS = {path.stem: path.read_text() for path in (FIRE / "requests").glob("*.md")}
 REQUEST_PY = (FIRE / "scripts/request.py").read_text()

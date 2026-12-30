@@ -511,7 +511,8 @@ class SetupSkillTest(unittest.TestCase):
 
     def test_orchestrator_avoids_the_forms_that_open_a_prompt(self):
         # measured: a shell variable, `$( )` and a pipe into a script always ask; a heredoc, `&&` and `;` do not
-        skill = (ROOT / "skills/fire/SKILL.md").read_text(encoding="utf-8")
+        skill = "\n".join(file.read_text(encoding="utf-8") for file in (
+            ROOT / "skills/fire/SKILL.md", *sorted((ROOT / "skills/fire/stages").glob("*.md"))))
         conventions = skill.split("## Conventions", 1)[1].split("\n## ", 1)[0]
         [rule] = [line for line in conventions.splitlines() if "permission prompt" in line and "`$(...)`" in line]
         for form in ("shell variable", "pipe into a script", "<<'EOF'"):

@@ -11,7 +11,9 @@ from pathlib import Path
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "skills/fire" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import retro  # noqa: E402
+from harness import skill  # noqa: E402
 
 SCRIPT = SCRIPTS / "retro.py"
 RUN_ID = "20261016T120000Z"
@@ -152,7 +154,7 @@ class RetroTest(unittest.TestCase):
 
 class RetroProtocolTest(unittest.TestCase):
     """Points of `SKILL.md` that link the retro to the end of the run."""
-    SKILL = (SCRIPTS.parent / "SKILL.md").read_text(encoding="utf-8")
+    SKILL = skill.whole()
 
     def test_activation_and_terminal_trigger(self):
         self.assertIn('"Fire retro <RUN_ID>"', self.SKILL)

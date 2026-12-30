@@ -16,7 +16,7 @@ Shows the human what the workers stumbled on and worked around without saying so
 3. With findings, present in the text before the question the path of `retro.md`, the header counts and the lines of `## Declared obstacles` and `## Tool errors` (up to 10 in all, the highest counts first). Ask through the `retro` gate: Propose fix; Ignore. Recommend Propose fix when an error repeats in more than one worker or an obstacle cites `source:` inside `<skill>/`; otherwise, Ignore.
    - Ignore: add to `retro.md` the section `## Fix` with `- <ISO> ignored` and stop.
 4. Propose fix. For each cause, read the finding and, when needed, the transcript excerpt around the error (the path is in `## Transcripts`). One proposal per cause, not per finding; at most 5. The target is:
-   - `skill`: the instruction the worker followed, or that was missing from the request, is in a file of `<skill>/` outside `scripts/` and `tests/` (adapter, platform, mode or `SKILL.md`);
+   - `skill`: the instruction the worker followed, or that was missing from the request, is in a file of `<skill>/` outside `scripts/` and `tests/` (adapter, platform, mode, stage or `SKILL.md`);
    - `outside`: the cause is in the product repository (`AGENTS.md`, `Makefile`), in the environment, in the host or in the harness, or requires changing code in `scripts/` or `tests/`. Recommendation only, without editing.
 
    A finding without a clear cause does not become a proposal: list it in `## No proposal` with the reason. Write `<run_dir>/retro-proposal.md`:

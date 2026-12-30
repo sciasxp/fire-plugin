@@ -13,10 +13,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from harness import audit  # noqa: E402
 from harness import fire_format as ff  # noqa: E402
 from harness import env_fake  # noqa: E402
+from harness import skill  # noqa: E402
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = (ROOT / "skills/fire/SKILL.md").read_text()
+CORE = (ROOT / "skills/fire/SKILL.md").read_text()
+SKILL = skill.whole()
 MODES = {path.stem: path.read_text() for path in (ROOT / "skills/fire/modes").glob("*.md")}
 REQUEST_PY = (ROOT / "skills/fire/scripts/request.py").read_text()
 ASSEMBLE_PY = (ROOT / "skills/fire/scripts/assemble.py").read_text()
@@ -179,6 +181,25 @@ class FireModesContractTest(unittest.TestCase):
                  for name in re.findall(r'"([^"\n]+)" (?:of the skill|in `SKILL\.md`)', path.read_text(encoding="utf-8"))]
         self.assertTrue(cited)
         self.assertEqual([c for c in cited if c[1] not in SKILL], [])
+
+    def test_each_stage_is_in_the_file_the_table_names(self):
+        table = CORE.split("## Stages", 1)[1].split("\n## ", 1)[0]
+        listed = re.findall(r"^\| (.+?) \| .+ \| `stages/([a-z]+)\.md` \|$", table, re.M)
+        self.assertEqual([name for _, name in listed], list(skill.STAGES))
+        self.assertEqual({path.stem for path in (ROOT / "skills/fire/stages").iterdir()}, set(skill.STAGES))
+        for titles, name in listed:
+            with self.subTest(stage=name):
+                text = (ROOT / f"skills/fire/stages/{name}.md").read_text()
+                self.assertEqual(re.findall(r"^# Stage (.+)$", text, re.M), titles.split("; "))
+        self.assertNotRegex(CORE, r"(?m)^#+ (Stage )?\d\. ")
+
+    def test_stage_is_read_before_its_first_step_and_after_a_summary(self):
+        rules = CORE.split("## Stages", 1)[1].split("\n## ", 1)[0]
+        for excerpt in ("before the first step of its stage, also when a mode changes the stage",
+                        "Never carry out a stage from memory", "when the conversation was summarized",
+                        "A change of behavior or scope requires a new revision"):
+            with self.subTest(excerpt=excerpt):
+                self.assertIn(excerpt, rules)
 
     def test_skill_activates_the_modes_by_explicit_request(self):
         self.assertIn("Fire review <RUN_ID>", SKILL)
@@ -2339,5 +2360,6 @@ class FireOpenSheetTest(unittest.TestCase):
         self.assertIn("by the `repository:` and `origin:` lines of `open`, without another command", SKILL)
 
     def test_size(self):
-        self.assertLessEqual(len(SKILL.encode()), 73600)  # +100: pointer of the proportional QA to modes/review.md; +100: pointers of the visual acceptance to modes/visual-ticket.md; +600: Record erratum at the `decision` gate (R6 of PROJ-202)
+        self.assertLessEqual(len(CORE.encode()), 43600)
+        self.assertLessEqual(len(SKILL.encode()), 74600)  # with the stages; +1000: the stage table and its reading rules
         self.assertLessEqual(len(ADAPTER_FILES["claude-code"].encode()), 10248)

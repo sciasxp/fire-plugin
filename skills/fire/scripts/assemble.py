@@ -44,6 +44,7 @@ CRITERIA_REASK = ("report with - run, - round, - contract, - commit, - verdict: 
 
 
 SKILL = TEMPLATES.parent / "SKILL.md"
+CONTRACT_STAGE = TEMPLATES.parent / "stages" / "contract.md"
 AUTODRIVE = TEMPLATES.parent / "modes" / "autodrive.md"
 REVISION = TEMPLATES.parent / "modes" / "review.md"
 REVIEW = final.REVIEW
@@ -374,12 +375,12 @@ def _critic(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], se
     if not (number := CONTRACT_N.fullmatch(run.get("contract", ""))):
         raise Missing("run.md needs contract: contract-rN.md")
     n, sha, suffix = number[1], _base(run)[2], "-retry" if variant else ""
-    template = excerpt(SKILL, r"^`contract-rN-critique\.md`:\s*\n+```markdown\n(.*?)```").strip()
+    template = excerpt(CONTRACT_STAGE, r"^`contract-rN-critique\.md`:\s*\n+```markdown\n(.*?)```").strip()
     fields = {**_header(run, str(run_dir), run_dir / f"contract-r{n}-critique{suffix}.md"),
               "ticket": str(run_dir / "ticket.md"), "contract_path": str(run_dir / run["contract"]),
               "repository": run.get("repository", ""), "sha": sha,
               "template": template.replace("contract-rN", f"contract-r{n}").replace("<RUN_ID>", run.get("run", "")),
-              "rules": excerpt(SKILL, r"^(`verdict` is `READY`[^\n]*)$")}
+              "rules": excerpt(CONTRACT_STAGE, r"^(`verdict` is `READY`[^\n]*)$")}
     enabled: set[str] = set()
     _ontology(_profile(run_dir), run, sha, fields, enabled)
     _design(run_dir, fields, enabled)
