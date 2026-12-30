@@ -22,6 +22,7 @@ export type Run = {
   contract: string
   repository: string
   autodrive: boolean
+  light: boolean
   lastCommit: string
   nextAction: string
 }
@@ -52,6 +53,7 @@ export type Finding = {
 }
 
 const DEFAULT_LIMIT = 5
+const LIGHT_LIMIT = 2
 const CAP = 3
 
 /** Removes the Markdown wrappers that enclose the whole value (`**x**`, `` `x` ``). */
@@ -103,6 +105,7 @@ export function parseRun(text: string): Run {
     contract: get('contract'),
     repository: get('repository'),
     autodrive: get('autodrive').toLowerCase() === 'yes',
+    light: get('light').toLowerCase() === 'yes',
     lastCommit: get('last validated commit'),
     nextAction: get('next action'),
   }
@@ -383,7 +386,7 @@ export type Counters = Record<'contract' | 'round' | 'review', [number, number]>
  * Contract and review only count what comes after the last `adjustment final`: the distinct `contract-rN` and
  * `review-NN`, in decisions and in the `ref` of events, with a number greater than the greatest seen until then. Reusing
  * an old number, such as `adjustment contract-r2`, is not a new revision. The round is absolute, like that of `run.md`,
- * and the limit is the total of the last `limit` decision, or 5.
+ * and the limit is the total of the last `limit` decision, or 5 (2 in a light run).
  *
  * With `wholeRun`, the `adjustment final` resets nothing.
  */
@@ -404,11 +407,12 @@ export function counters(
     const before = Math.max(0, ...numbers(t => t <= reset))
     return new Set(numbers(t => t > reset).filter(n => n > before)).size
   }
+  const run = parseRun(runText)
   const limit = Number(all.filter(d => d.kind === 'limit').pop()?.text.match(/\d+/)?.[0] ?? 0)
 
   return {
     contract: [fresh(/contract-r(\d+)/), CAP],
-    round: [Number(parseRun(runText).round) || 0, Math.max(limit, DEFAULT_LIMIT)],
+    round: [Number(run.round) || 0, Math.max(limit, run.light ? LIGHT_LIMIT : DEFAULT_LIMIT)],
     review: [fresh(/review-(\d+)/), CAP],
   }
 }

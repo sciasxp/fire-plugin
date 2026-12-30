@@ -217,6 +217,49 @@ class SensitiveTest(Base):
         self.assertEqual(self.run_script("sensitive"), (2, []))
 
 
+class LightTest(Base):
+    def light(self, contract):
+        self.write_run_md(round_nn="00", phase="contract")
+        (self.run_dir / "contract-r1.md").write_text(contract)
+        return self.run_script("light")
+
+    def contract(self, files=("Sources/A.swift",), expectations=1, trigger="- design trigger: none\n", context="x"):
+        return (f"# Contract\n## Intent\nx\n## Context\n{context}\n## Expectations\n"
+                + "".join(f"- E{n}: x\n" for n in range(1, expectations + 1))
+                + "## Files\n" + "".join(f"- {file}\n" for file in files) + f"## Decisions and gaps\n{trigger}")
+
+    def test_small_contract_fits_up_to_the_ceilings(self):
+        self.assertEqual(self.light(self.contract()), (0, ["ok"]))
+        files = ("Sources/A.swift", *(f"Sources/New{n}.swift" for n in range(4)))
+        self.assertEqual(self.light(self.contract(files, 3)), (0, ["ok"]))
+
+    def test_each_reason_leaves_light(self):
+        table = "| mode | element | property | class | value | source |"
+        for reason, contract in {
+            "design trigger: security": self.contract(trigger="- design trigger: security\n"),
+            "design trigger: missing": self.contract(trigger=""),
+            "Appearance table: visual ticket": self.contract(context=table),
+            "expectations: 4, from 1 to 3": self.contract(expectations=4),
+            "expectations: 0, from 1 to 3": self.contract(expectations=0),
+            "files: 6, from 1 to 5": self.contract([f"Sources/New{n}.swift" for n in range(6)]),
+            "files: 0, from 1 to 5": self.contract(()),
+            "directory in Files: Sources": self.contract(("Sources",)),
+            "directory in Files: New/": self.contract(("New/",)),
+        }.items():
+            with self.subTest(reason=reason):
+                self.assertEqual(self.light(contract), (1, [reason]))
+
+    def test_sensitive_path_leaves_light(self):
+        project_name = self.run_dir / "project.md"
+        project_name.write_text(re.sub(r"^- sensitive_paths: .*\n", "", project_name.read_text(), flags=re.M).replace(
+            "- test_paths:", "- sensitive_paths: Sources/*\n- test_paths:", 1))
+        self.assertEqual(self.light(self.contract()), (1, ["sensitive path: Sources/A.swift"]))
+
+    def test_unreadable_run_exits_2(self):
+        (self.run_dir / "run.md").unlink()
+        self.assertEqual(self.run_script("light")[0], 2)
+
+
 class BuildBase(Base):
     red_test: str | None = None  # SHA of the test-only commit that `delivery` makes before the code
 

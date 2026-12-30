@@ -820,6 +820,11 @@ class AssembleTest(unittest.TestCase):
         self.assertEqual(assemble.round_limit(um), 10)
         without_number = cab + '- 2026-10-16T12:30:00Z limit contract-r1 [limit] (pilot): "Raise"\n'
         self.assertEqual(assemble.round_limit(without_number), 10)
+        light = "# Fire\n- light: yes\n\n"
+        self.assertEqual(assemble.round_limit(light + cab), 2)
+        self.assertEqual(assemble.round_limit(light + without_number), 7)
+        self.assertEqual(assemble.round_limit(light.replace("yes", "no") + cab), 5)
+        self.assertEqual(assemble.round_limit("# Fire\n\n## Notes\n- light: yes\n" + cab), 5)
         two = um + '- 2026-10-16T13:30:00Z limit contract-r1 [limit]: "limit of 12"\n'
         self.assertEqual(assemble.round_limit(two), 12)
 

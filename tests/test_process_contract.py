@@ -198,7 +198,19 @@ class FireModesContractTest(unittest.TestCase):
         self.assertIn("`modes/adjust.md`", SKILL)
         self.assertEqual(set(MODES), {"review", "correction", "autodrive", "retro",
                                       "qualification", "alternate-base", "teardown",
-                                      "visual-ticket", "adjust", "ontology"})
+                                      "visual-ticket", "adjust", "ontology", "light"})
+
+    def test_light_only_by_request_and_keeps_the_qa(self):
+        text = MODES["light"]
+        self.assertIn('Explicit request "Fire light for <task>"', SKILL)
+        self.assertIn("5 rounds (2 with `light: yes`)", SKILL)
+        for excerpt in ("Never propose or choose light on your own", "do not recruit the Planner",
+                        "The isolated Developer and QA, the approval of the contract", "rounds.py light <run_dir>",
+                        "`- <ISO> critique contract-rN: waived (no trigger)`, also in auto drive",
+                        "record.py state <run_dir> light=no", "never goes back to light"):
+            with self.subTest(excerpt=excerpt):
+                self.assertIn(excerpt, text)
+        self.assertEqual(ff.fields("- light: yes\n", ff.RUN_OPTIONAL_FIELDS).get("light"), "yes")
 
     def test_review_phase_in_the_vocabulary(self):
         self.assertPattern(SKILL, r"`phase` only uses:[^\n]*`review`")
@@ -1293,7 +1305,7 @@ class FireAutodriveDecisionsTest(unittest.TestCase):
         self.assertIn('<ref> [<gate>] (pilot): "<answer>"', convention)
 
     def test_autodrive_is_an_optional_run_field(self):
-        self.assertEqual(ff.RUN_OPTIONAL_FIELDS, ("autodrive",))
+        self.assertEqual(ff.RUN_OPTIONAL_FIELDS, ("autodrive", "light"))
         self.assertNotIn("autodrive", ff.RUN_FIELDS)
         self.assertEqual(ff.fields("- autodrive: yes\n", ff.RUN_OPTIONAL_FIELDS), {"autodrive": "yes"})
 

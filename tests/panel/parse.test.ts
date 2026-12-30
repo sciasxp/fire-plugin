@@ -75,6 +75,7 @@ test('parseRun reads the fields', () => {
     contract: 'contract-r2.md',
     repository: '/absolute/path/of/the/repo',
     autodrive: true,
+    light: false,
     lastCommit: '9f3c2e1a0b4d5e6f708192a3b4c5d6e7f8091a2b',
     nextAction: 'fix the findings of review-01',
   })
@@ -415,6 +416,13 @@ const events = parseJournal(f.journal)
 
 test('counters: contract 2/3, round 3/5, review 1/3', () => {
   expect(counters(events, f.run)).toEqual({ contract: [2, 3], round: [3, 5], review: [1, 3] })
+})
+
+test('counters: a light run has 2 rounds until a limit decision', () => {
+  const light = f.run.replace('- autodrive: yes', '- autodrive: yes\n- light: yes')
+  expect(counters([], light).round).toEqual([3, 2])
+  expect(counters([], light.replace('light: yes', 'light: no')).round).toEqual([3, 5])
+  expect(counters([], light + '- 2026-11-13T15:00:00Z limit contract-r1 [limit]: "7"\n').round).toEqual([3, 7])
 })
 
 const FINAL = '- 2026-11-13T16:00:00Z adjustment final: "fix the counter"\n'

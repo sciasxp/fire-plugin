@@ -15,8 +15,8 @@ TERMINAL = {"completed", "closed"}
 RUN_FIELDS = ("protocol", "host", "environment", "ticket", "run", "repository", "remote", "base", "branch",
               "worktree", "proposed branch", "proposed worktree", "contract", "phase", "round", "agents",
               "last validated commit", "next action", "plugin")
-# missing = normal Fire, does not enter M03: `autodrive` is `yes`
-RUN_OPTIONAL_FIELDS = ("autodrive",)
+# missing = normal Fire, does not enter M03: `autodrive` is `yes`, `light` is `yes` or `no`
+RUN_OPTIONAL_FIELDS = ("autodrive", "light")
 STAGES = ("collect", "contract", "worktree", "build", "qa", "review", "final")
 EVENTS = ("stage-start", "gate", "report", "failure", "pause", "end")
 PILOT_ANSWER_FIELDS = ("run", "gate", "option", "answer", "rationale")  # fields of `pilot-NN.md`

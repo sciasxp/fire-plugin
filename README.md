@@ -21,6 +21,10 @@ A pane opens when a Fire run starts in the session, with the stage, the round, t
 - `/fire-panel <RUN_ID>` binds it to a run, for example one of another session.
 - `/fire-panel off` unbinds it.
 
+## Light
+
+`Fire light for <task>` is for a small change: the orchestrator writes a short contract itself, no critic runs and the run asks you after 2 rounds. You still approve the contract and a separate agent still tests the result. A contract with a design decision, a sensitive path, a visual requirement, more than 3 expectations or more than 5 files goes on as a normal run. `Fire light autodrive for <task>` combines the two.
+
 ## Auto drive
 
 In auto drive nobody is there to answer a permission prompt. While the run does not wait for you, the plugin refuses a shell command that would open one and tells the agent how to rewrite it. It never allows a command that your permissions do not. The same command run a second time opens the prompt as usual.

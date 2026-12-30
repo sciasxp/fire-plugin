@@ -113,13 +113,15 @@ def _header(run: dict[str, str], directory: str, output: Path) -> dict[str, str]
 
 
 DEFAULT_LIMIT = 5
+LIGHT_LIMIT = 2  # `light: yes` (`modes/light.md`)
+LIGHT = re.compile(r"^- light: yes\s*$", re.M)
 LIMIT_DECISION = re.compile(r'^- \S+ limit \S+(?: \[limit\])?(?: \(pilot\))?: "(.*)"$', re.M)
 
 
 def round_limit(run_text: str) -> int:
-    """Round limit in force: the default of 5, or the total in the last `limit` decision of `## Decisions` (the last
+    """Round limit in force: the default of 5 (2 with `light: yes`), or the total in the last `limit` decision of `## Decisions` (the last
     number in the answer, greater than the previous one); without a readable number, adds 5 per `limit` decision."""
-    limit = DEFAULT_LIMIT
+    limit = LIGHT_LIMIT if LIGHT.search(run_text.partition("\n## ")[0]) else DEFAULT_LIMIT
     for answer in LIMIT_DECISION.findall(final.section(run_text, "Decisions")):
         numbers = [int(n) for n in re.findall(r"\d+", answer)]
         limit = numbers[-1] if numbers and numbers[-1] > limit else limit + 5

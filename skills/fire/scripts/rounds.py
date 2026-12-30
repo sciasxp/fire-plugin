@@ -9,11 +9,16 @@ Usage: python3 rounds.py before <run_dir>
        python3 rounds.py merged <run_dir>
        python3 rounds.py obstacles <run_dir> <Developer|QA>
        python3 rounds.py sensitive <run_dir>
+       python3 rounds.py light <run_dir>
 
 `sensitive`, before the `contract` gate (stage 2): prints, one per line as `- <path>`, the `## Files` entries of the
 contract in force that match a glob in the profile's `sensitive_paths` (`*` also matches `/`); with none, `-`. A declared
 directory counts through the files it has at the base and through itself. Exits with 0, or 2 on wrong usage, unreadable
 `run.md` or inaccessible base; writes nothing.
+
+`light`, in a light run (`modes/light.md`), before the `contract` gate: exits with 0 and prints `ok` when the contract in
+force is small: no design trigger, sensitive path or `Appearance` table, at most 3 expectations and at most 5 files, each
+one named. Otherwise exits with 1 and prints one reason per line; 2 as in `sensitive`. Writes nothing.
 
 `before`, before the request to the Developer of the current round (`round:` in `run.md`): writes to `<run_dir>`
 `tests-before-rNN.txt` (tests at the worktree HEAD, by the profile's `test_pattern` and `test_paths`) and
@@ -107,6 +112,7 @@ SHA = re.compile(r"[0-9a-f]{40}")
 BASE = re.compile(r".* @ ([0-9a-f]{40})")
 ROUND = re.compile(r"(?!00)[0-9]{2}")
 RED = re.compile(r"(?P<command>.+?) → (?P<code>\d+); commit: (?P<sha>[0-9a-f]{40}); (?P<teste>\S.*)")
+LIGHT_EXPECTATIONS, LIGHT_FILES = 3, 5  # ceilings of a light contract
 WAIVER = re.compile(r"red: waived — (?P<reason>\S.*)")
 RED_TIMEOUT = 1200  # seconds; wait in the wrapper, incremental build and the targeted test
 NO_SLOT = 75
@@ -311,6 +317,30 @@ def sensitive(ex: Run) -> list[str]:
             raise request.Usage(f"git ls-tree failed at base {base[1]}: {at_base.stderr.strip()}")
         candidates.update([declared_one, *filter(None, at_base.stdout.split("\0"))])
     return sorted(c for c in candidates if any(fnmatchcase(c, g) for g in globs.split(";")))
+
+
+def light(ex: Run) -> list[str]:
+    """Why the contract in force does not fit a light run (`modes/light.md`); empty when it fits."""
+    contract, reasons = ex.contract(), []
+    files = declared_paths(contract)
+    expectations = re.findall(r"^- E\d+:", final.section(contract, "Expectations"), re.M)
+    trigger = re.search(r"^- design trigger:\s*(.*)$", final.section(contract, "Decisions and gaps"), re.M)
+    if not trigger or clean(trigger[1]) != "none":
+        reasons.append(f"design trigger: {clean(trigger[1]) if trigger else 'missing'}")
+    reasons += [f"sensitive path: {path}" for path in sensitive(ex)]
+    if re.search(r"^\|[^\n]*\belement\b[^\n]*\bproperty\b", contract, re.M):
+        reasons.append("Appearance table: visual ticket")
+    if not 1 <= len(expectations) <= LIGHT_EXPECTATIONS:
+        reasons.append(f"expectations: {len(expectations)}, from 1 to {LIGHT_EXPECTATIONS}")
+    if not 1 <= len(files) <= LIGHT_FILES:
+        reasons.append(f"files: {len(files)}, from 1 to {LIGHT_FILES}")
+    if not (base := BASE.fullmatch(ex.run["base"])):
+        raise request.Usage(f"base in run.md without a full SHA: {ex.run['base']!r}")
+    for path in files:
+        at_base = git(ex.repository, "cat-file", "-t", f"{base[1]}:{path.rstrip('/')}")
+        if path.endswith("/") or at_base.stdout.strip() == "tree":
+            reasons.append(f"directory in Files: {path}")
+    return reasons
 
 
 def fix_files(ex: Run) -> set[str]:
@@ -935,6 +965,14 @@ def main(argv: list[str]) -> int:
             return 2
         print("\n".join(f"- {line}" for line in lines) or "-")
         return 0
+    if sub == "light" and len(argv) == 2:
+        try:
+            reasons = light(Run(Path(argv[1]), accepts_00=True))
+        except (request.Usage, OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 2
+        print("\n".join(reasons) or "ok")
+        return 1 if reasons else 0
     if sub == "merged" and len(argv) == 2:
         try:
             commit, how = merged(Run(Path(argv[1])))
