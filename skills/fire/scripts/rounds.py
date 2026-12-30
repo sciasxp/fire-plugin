@@ -36,8 +36,8 @@ It also checks `## Red` (`red` function): a round that changes code outside `tes
 the first code commit, with the command that failed (`<command> → <code ≠ 0>; commit: <sha>; <test>`);
 `red: waived — <reason>` goes to `not checked:`. With `red: verify` in the profile, the command must be the `test` one
 (with the run's destination, if there is a placeholder) and the script runs it with the worktree on the test-only commit,
-going back to the previous ref at the end: exit 0 fails, a timeout goes to `not checked:`; the evidence is in
-`<report>-red.txt`. A test file of the red commit changed or deleted after it goes to `not checked:`: the test that
+going back to the previous ref at the end: exit 0 and a run that finds no test fail, a timeout goes to `not checked:`;
+the evidence is in `<report>-red.txt`. A test file of the red commit changed or deleted after it goes to `not checked:`: the test that
 failed may have been loosened to pass.
 These go to `not checked:`: `make ontology-diff` (with `ontology: yes` in the profile and without the note
 `ontology: unavailable at base`), the tests of the before list with no counterpart (with the counts) and the other
@@ -125,6 +125,10 @@ LIGHT_EXPECTATIONS, LIGHT_FILES = 3, 5  # ceilings of a light contract
 WAIVER = re.compile(r"red: waived — (?P<reason>\S.*)")
 RED_TIMEOUT = 1200  # seconds; wait in the wrapper, incremental build and the targeted test
 NO_SLOT = 75
+# What the runners print when they find no test. A test that does not load also ends without one (`Tests  no tests` in
+# vitest) and is a valid red: only a line that starts with these texts counts.
+NO_TEST_RAN = re.compile(r"^\W*(?:(?:error: )?no tests? (?:files? )?(?:were )?found\b|no tests ran\b|ran 0 tests\b|"
+                         r"could not find '[^']+'$)", re.I)
 TABLE_ROW = re.compile(r"E\d+")
 ONTOLOGY_NOTE = re.compile(r"^- \S+ ontology: unavailable at base\s*$", re.M)
 KNOWLEDGE = re.compile(r"-\s*(?:adr|ddd-decision|document):\s*(\S+)")
@@ -463,6 +467,14 @@ def no_slot(code: int | None, output: str) -> bool:
     return code == NO_SLOT and re.search(r"(?m)^\S+: (?:sem vaga .*nada rodou|no slot .*nothing ran)$", output) is not None
 
 
+def no_test_ran(code: int, output: str) -> str | None:
+    """The line that shows the command failed without running a test, or `None`."""
+    if code in (126, 127):  # the shell did not start the command
+        return f"exit {code}"
+    lines = (re.sub(r"\x1b\[[0-9;]*m", "", line).strip() for line in output.splitlines())
+    return next((line for line in lines if NO_TEST_RAN.match(line)), None)
+
+
 def run_test(ex: Run, command: str) -> tuple[int | None, str]:
     """Exit code (`None` on timeout) and output of a test command in the worktree, through the profile's wrapper."""
     environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
@@ -579,8 +591,8 @@ def break_results(ex: Run, commit: str | None) -> list[tuple[str, str]]:
 
 def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str], list[str]]:
     """Profile with `red: verify`: puts the worktree on the test-only commit, runs `command` and returns it to the
-    previous ref. Exit 0 is a test that does not fail without the code (problem); a timeout or failed checkout goes to
-    `not checked:`. Writes command, commit, code and the end of the output to `evidence`."""
+    previous ref. Exit 0 is a test that does not fail without the code (problem); a failure in which no test ran
+    (`no_test_ran`) is a problem too; a timeout or failed checkout goes to `not checked:`. Writes command, commit, code and the end of the output to `evidence`."""
     wt = ex.worktree
     if not target_test_command(ex, command):
         return [f"Red: {command!r} is not the profile's test ({ex.profile['test']}); "
@@ -608,6 +620,9 @@ def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str],
     elif code == 0:
         problems.append(f"Red: {command!r} exits with 0 at commit {sha[:12]}, without the code: the test does not fail without the "
                          f"change (see {evidence.name})")
+    elif reason := no_test_ran(code, output):
+        problems.append(f"Red: {command!r} ran no test at commit {sha[:12]}: {reason!r}; give the command that runs the new "
+                         f"test (see {evidence.name})")
     return problems, pending_items
 
 

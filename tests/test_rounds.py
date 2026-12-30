@@ -703,7 +703,9 @@ class RedVerifyTest(BuildBase):
 
     MAKEFILE = ("test:\n\tgrep -q 'let a = 2' ../Sources/A.swift\n"
                 "verde:\n\ttrue\n"
-                "slow:\n\tsleep 5\n")
+                "slow:\n\tsleep 5\n"
+                "none:\n\t@echo 'No test files found, exiting with code 1'; exit 1\n"
+                "unloaded:\n\t@echo 'Error: Cannot find module'; echo '      Tests  no tests'; exit 1\n")
     DESTINATION = f"SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}'"
 
     def setUp(self):
@@ -743,6 +745,30 @@ class RedVerifyTest(BuildBase):
         self.assertEqual(len(lines), 1)
         self.assertTrue(lines[0].startswith("Red: ") and f"exits with 0 at commit {test_target[:12]}" in lines[0])
         self.assert_worktree_de_volta(code)
+
+    def test_command_that_finds_no_test_fails(self):
+        test_target, code = self.deliver(f"make -C DemoAppTests none {self.DESTINATION}")
+        outcome, lines = self.build()
+        self.assertEqual((outcome, len(lines)), (1, 1), lines)
+        self.assertIn(f"ran no test at commit {test_target[:12]}: 'No test files found", lines[0])
+        self.assert_worktree_de_volta(code)
+
+    def test_test_that_does_not_load_without_the_code_is_accepted(self):
+        self.deliver(f"make -C DemoAppTests unloaded {self.DESTINATION}")
+        self.assertEqual(self.build(), (0, ["ok"]))
+
+    def test_outputs_of_the_runners_without_a_test(self):
+        for code, output in ((1, "\nNo test files found, exiting with code 1\n"), (1, "Error: No tests found.\nMake sure"),
+                             (1, "\x1b[31mNo tests found, exiting with code 1\x1b[39m"), (5, "Ran 0 tests in 0.000s\n"),
+                             (4, "==== no tests ran in 0.01s ====\n"), (1, "Could not find 't/none.test.mjs'\n"),
+                             (1, "> No tests found for given includes: [A]\n"), (127, "sh: x: command not found\n")):
+            with self.subTest(output=output):
+                self.assertTrue(rounds.no_test_ran(code, output))
+        for output in ("❯ a.test.ts (0 test)\nTest Files  1 failed (1)\n     Tests  no tests\n", "",
+                       "Executed 3 tests, with 1 failure\nTest run with 0 tests in 0 suites passed\n",
+                       "✖ says no tests found in an empty folder\n", "A.swift:1: error: cannot find 'b' in scope\n"):
+            with self.subTest(output=output):
+                self.assertIsNone(rounds.no_test_ran(1, output))
 
     def test_command_other_than_the_target_test_fails_without_running(self):
         _, code = self.deliver("false")
