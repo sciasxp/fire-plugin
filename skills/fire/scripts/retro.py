@@ -122,6 +122,7 @@ def request_doc(text: str, run_id: str) -> tuple[str, str] | None:
 def read_claude(path: Path, run_id: str) -> Worker | None:
     worker: Worker | None = None
     pending_items: dict[str, str] = {}
+    failed: set[str] = set()  # the transcript may repeat a message, with the same ids, in another line
     with path.open(encoding="utf-8", errors="replace") as fh:
         for line in fh:
             try:
@@ -142,12 +143,15 @@ def read_claude(path: Path, run_id: str) -> Worker | None:
             for block in content:
                 if not isinstance(block, dict):
                     continue
-                if block.get("type") == "tool_use":
+                if block.get("type") == "tool_use" and block.get("id", "") not in pending_items:
                     description = short(call(block.get("name", "?"), block.get("input")))
                     pending_items[block.get("id", "")] = description
                     worker.calls[description] += 1
                 elif block.get("type") == "tool_result" and block.get("is_error"):
-                    worker.fail(pending_items.get(block.get("tool_use_id", ""), "?"), text_of(block.get("content")))
+                    id_ = block.get("tool_use_id", "")
+                    if id_ not in failed:
+                        failed.add(id_)
+                        worker.fail(pending_items.get(id_, "?"), text_of(block.get("content")))
     return worker
 
 

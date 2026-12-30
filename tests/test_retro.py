@@ -90,6 +90,17 @@ class RetroTest(unittest.TestCase):
         self.assertIn("- tool calls: 6", output)
         self.assertIn("- findings: 2", output)
 
+    def test_call_and_error_repeated_in_the_transcript_count_once(self):
+        # the host writes the message again in an `api-request-blob` line, with the same ids
+        call, error = usage("1", "ls x"), outcome("1", "Permission to use Bash denied")
+        claude(self.claude_dir / "p/a.jsonl", REQUEST.format(role="QA"), [
+            call, error, *({**event, "type": "api-request-blob"} for event in (call, error)),
+            usage("2", "ls x"), outcome("2", "Permission to use Bash denied")])
+        output = self.assemble_request()
+        self.assertIn("- ×2 (QA r01): Permission to use Bash denied", output)
+        self.assertIn("- tool errors: 2", output)
+        self.assertIn("- tool calls: 2", output)
+
     def test_ignores_session_without_request_from_another_run_or_old(self):
         error = [usage("1", "x"), outcome("1", "zsh: command not found: x")]
         claude(self.claude_dir / "orq.jsonl", f"Fire for PROJ-1\nrun: {RUN_ID}", error)
