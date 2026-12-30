@@ -1,10 +1,23 @@
 // The live panel of a Fire run: a pane, a band above the prompt and toasts. It only reads the run files, and Fire does
-// not depend on it.
+// not depend on it. In auto drive, it also refuses the commands that would stop the run at a permission prompt.
 
 import { atom, read, update } from 'claude-code'
 import type { Elements, EngineInterface, Register, RenderElement } from 'claude-code'
 
-import { counters, decisions, GUIDE_FINAL, isTerminal, localTime, parseRun, PROTOCOL, rationale, STAGES } from './parse'
+import { refusal } from './guard'
+import {
+  counters,
+  decisions,
+  GUIDE_FINAL,
+  isPiloted,
+  isTerminal,
+  localTime,
+  parseRun,
+  progress,
+  PROTOCOL,
+  rationale,
+  STAGES,
+} from './parse'
 import type { Decision, Finding, JournalEvent, Stage } from './parse'
 import { read as readRun } from './reading'
 import type { Reading } from './reading'
@@ -33,6 +46,8 @@ let lastScan = 0
 const cited = new Set<string>()
 /** Runs the person unbound with `/fire-panel off`: only the command binds them again. */
 const ignored = new Set<string>()
+/** Commands already refused in auto drive, by agent: the same one again goes to the human. */
+const refused = new Set<string>()
 /** The row (decision or finding) with the detail open in the pane. */
 let openRow: string | null = null
 /** What the toasts already saw of the run: the rows of the journal and what the run was waiting for. */
@@ -174,6 +189,15 @@ async function bind($: EngineInterface, dir: string | undefined) {
   } catch (error) {
     warn($, error)
   }
+}
+
+/** The bound run is in auto drive and does not wait for the human: a permission prompt would stop it. */
+async function isUnattended($: EngineInterface): Promise<boolean> {
+  const dir = await read($, runDir)
+  const text = dir ? await $.fs.read(`${dir}/run.md`).catch(() => '') : ''
+  if (!text || !isPiloted(text) || isTerminal(parseRun(text))) return false
+  const { yourTurn, paused } = progress([], text)
+  return !yourTurn && !paused
 }
 
 /** The tool ran: it was neither denied nor ended in an error. */
@@ -701,6 +725,20 @@ export const register: Register = on => {
       await bind($, runWrittenBy(e.command))
     }
     return ran
+  }).catch(($, e, next) => next(e))
+
+  // Only the engine's own ask is refused: one that comes from a rule, a hook or an option of the person stays theirs.
+  // Any failure leaves the verdict as it came.
+  on('tool.check', { tool: 'Bash' }, async ($, e, next) => {
+    const verdict = await next(e)
+    if (verdict.decision !== 'ask' || !e.tool_use_id) return verdict
+    if (verdict.rule || verdict.hook || verdict.plugin || verdict.setting) return verdict
+    const { command } = e.input as { command?: unknown }
+    if (typeof command !== 'string' || !(await isUnattended($))) return verdict
+    const key = `${e.agentId ?? ''}\n${command}`
+    if (refused.has(key)) return verdict
+    refused.add(key)
+    return { decision: 'deny', reason: refusal(command, verdict.reason) }
   }).catch(($, e, next) => next(e))
 
   on('command.run', { command: COMMAND }, async ($, e) => {

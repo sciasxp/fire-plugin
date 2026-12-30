@@ -12,6 +12,7 @@ A Pilot answers the gates in the human's place, except `trust`, `collision`, `pr
 - With `execution_authorization: contract` in the profile, the auto drive request is the `approval execution`: write right at creation `- <ISO> approval execution: "<the human's request on one line>"`, without an author mark, and the `contract` gate does not repeat the authorization.
 - Create `<run_dir>/pilot.md` at creation, with the title and the header of "Journal".
 - The live panel ("Conventions" of the skill) also shows the journal, the caps and the `final` gate of an auto drive run.
+- In claude-code, while the run does not wait for the human, the plugin refuses a command that would open a permission prompt, in the Orchestrator and in the workers, and the error says how to rewrite it. Rewrite it; the same command run again, unchanged, opens the prompt and stops the run until the human answers, so repeat it only when the stage cannot go on without it.
 
 ## Pilot
 

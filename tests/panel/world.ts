@@ -1,6 +1,6 @@
 // Helpers of the tests that assemble a run in memory: the file system and the interface beneath the panel.
 import { mock } from 'claude-code/testing'
-import type { FsEntry, On, ToolCallResult } from 'claude-code'
+import type { FsEntry, On, ToolCallResult, ToolCheckResult } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
 import type { Reader } from '../../hooks/reading'
@@ -44,6 +44,8 @@ export type Options = {
   beforeList?: (dir: string) => Promise<void> | void
   /** What the tool returns; by default, an execution without error. */
   call?: ToolCallResult
+  /** The engine's verdict on a Bash command: the calls then go through the permission check, as in a session. */
+  verdict?: ToolCheckResult
 }
 
 /** The file system and the interface beneath the panel; returns what it read, opened and announced by toast. */
@@ -74,7 +76,13 @@ export function worldUnder(on: On, world: World, options: Options = {}) {
     toasts.push(e.text)
     return { value: undefined }
   })
-  on('tool.call', () => options.call ?? { result: {} })
+  const { verdict } = options
+  if (verdict) {
+    on('tool.check', (_, e) => (e.tool === 'Bash' ? verdict : { decision: 'allow' }))
+    on('tool.run', () => ({ result: {} }))
+  } else {
+    on('tool.call', () => options.call ?? { result: {} })
+  }
   return { readPaths, opened, toasts }
 }
 

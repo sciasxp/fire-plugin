@@ -2157,6 +2157,17 @@ class AutodriveFindingsProj305Test(unittest.TestCase):
         self.assertIn("literal absolute path", conventions)
         self.assertIn('never through `cat > "$RD/run.md"`', conventions)
 
+    def test_forms_the_guard_refuses_are_the_ones_the_skill_warns_about(self):
+        conventions = SKILL.split("## Conventions", 1)[1].split("\n## ", 1)[0]
+        warning = next(line for line in conventions.splitlines() if "always open a permission prompt" in line)
+        guard = (ROOT / "hooks/guard.ts").read_text(encoding="utf-8")
+        for warned, refused in (("a shell variable", "without a shell variable"), ("`$(...)`", "write its value literally"),
+                                ("a loop", "without a loop"), ("`sed -i`", "not with `sed -i`"),
+                                ("`cd` followed by git", "`git -C <directory>`"), ("`-exec`", "without `-exec`")):
+            with self.subTest(form=warned):
+                self.assertIn(warned, warning)
+                self.assertIn(refused, guard)
+
     def test_panel_reads_the_vocabulary_that_the_skill_writes(self):
         sys.path.insert(0, str(ROOT / "skills/fire/scripts"))
         import record

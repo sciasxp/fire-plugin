@@ -21,6 +21,10 @@ A pane opens when a Fire run starts in the session, with the stage, the round, t
 - `/fire-panel <RUN_ID>` binds it to a run, for example one of another session.
 - `/fire-panel off` unbinds it.
 
+## Auto drive
+
+In auto drive nobody is there to answer a permission prompt. While the run does not wait for you, the plugin refuses a shell command that would open one and tells the agent how to rewrite it. It never allows a command that your permissions do not. The same command run a second time opens the prompt as usual.
+
 ## Tests
 
 ```bash
@@ -28,7 +32,7 @@ python3 tests/parallel.py
 claude plugin test .
 ```
 
-The second command runs the tests of the panel.
+The second command runs the tests of the panel and of the auto drive guard.
 
 `tests/test_internal_terms.py` is skipped unless you keep a private list of forbidden terms (see the file's docstring).
 
