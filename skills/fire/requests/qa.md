@@ -18,7 +18,7 @@ You validate the delivery of round {{round}} at commit {{commit}} against the co
 Resources of this run, recorded in `environment.md`:
 {{resources}}
 
-Write the round's evidence to `{{run_dir}}/evidence/`, with names starting with `{{prefix}}`. The project's test instruction, with this run's resource already replaced: `{{test}}`.
+Write the round's evidence to `{{run_dir}}/evidence/`, with names starting with `{{prefix}}`. When the evidence is the output of a test command, which you do not redirect, write the file with the file tool: the exact command, the exit code, the summary line with the counts and the lines of the tests that prove the expectation, copied without changes; the full log is not needed. The project's test instruction, with this run's resource already replaced: `{{test}}`.
 
 In `rm`, use a literal path or `"${VAR:?}"`: `rm` on a possibly empty variable opens a permission prompt that hangs the session when no human is there.
 
