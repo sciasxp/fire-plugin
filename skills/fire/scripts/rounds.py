@@ -6,6 +6,7 @@ Usage: python3 rounds.py before <run_dir>
        python3 rounds.py qa <run_dir> [--report round-NN-qa-reask.md]
        python3 rounds.py review <run_dir> [--report review-NN-retry.md]
        python3 rounds.py submit <run_dir>
+       python3 rounds.py merged <run_dir>
        python3 rounds.py obstacles <run_dir> <Developer|QA>
        python3 rounds.py sensitive <run_dir>
 
@@ -65,6 +66,10 @@ judge the content of the finding.
 `evidence/rNN-gate-orchestrator.txt` starting with `commit: <HEAD>` and `$ <the run's gate, with its destination>` (the
 test count in the log is up to the Reviewer), the `last validated commit` and the `commit` of the last `review-NN.md`
 (the `-retry` wins) equal to `HEAD`, and a clean worktree. A gate problem comes out with the prefix `Orchestrator gate`.
+
+`merged`, in the teardown, when the run's branch is no longer on `origin`: fetches the run's `<base>` and proves that it
+contains the `last validated commit`, by ancestry or, after a squash, by one commit since the base SHA with the same
+patch-id as the whole delivery. Prints `ok` and `merged: <SHA> (<how>)`; without proof, the reason, with exit 1.
 
 `obstacles`, before the request of the current round: prints, one per line as `- <text>`, the `## Obstacles` lines of the
 previous rounds of the same role (build reports for the Developer, QA reports for QA; the `-retry` or `-reask` wins),
@@ -682,6 +687,32 @@ def submission(ex: Run) -> tuple[list[str], list[str]]:
     return problems, []
 
 
+def merged(ex: Run) -> tuple[str | None, str]:
+    """(commit of `origin/<base>` that contains the delivery, how) or (None, reason)."""
+    base, _, start = ex.run["base"].partition(" @ ")
+    validated, remote = ex.run.get("last validated commit", ""), f"refs/remotes/origin/{base}"
+    if not re.fullmatch(r"[0-9a-f]{40}", validated) or not start or validated == start:
+        return None, f"no delivery to look for: base {start!r}, last validated commit {validated!r}"
+    fetched = git(ex.repository, "fetch", "-q", "origin", f"+refs/heads/{base}:{remote}")
+    if fetched.returncode != 0:
+        return None, f"git fetch of {base} failed: {' '.join(fetched.stderr.split())}"
+    if git(ex.repository, "merge-base", "--is-ancestor", validated, remote).returncode == 0:
+        return git(ex.repository, "rev-parse", remote).stdout.strip(), f"origin/{base} contains {validated}"
+
+    def patch_ids(*command: str) -> list[list[str]]:
+        environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
+        shown = subprocess.run(["git", "-C", ex.repository, *command], capture_output=True, env=environment)
+        ids = subprocess.run(["git", "patch-id", "--stable"], input=shown.stdout, capture_output=True, env=environment)
+        return [line.split() for line in ids.stdout.decode().splitlines()] if shown.returncode == 0 else []
+
+    delivery = patch_ids("diff", start, validated)
+    if delivery:
+        for patch, commit in patch_ids("log", "-p", "-m", "--first-parent", f"{start}..{remote}"):
+            if patch == delivery[0][0]:
+                return commit, f"same patch-id as {start}..{validated}"
+    return None, f"origin/{base} has neither {validated} nor one commit with the same patch-id"
+
+
 def prints(text: str) -> list[str]:
     """The `## Symptom` line up to the second `: `."""
     return [": ".join(line.split(": ", 2)[:2]) for line in section_list(text, "Symptom")]
@@ -904,6 +935,14 @@ def main(argv: list[str]) -> int:
             return 2
         print("\n".join(f"- {line}" for line in lines) or "-")
         return 0
+    if sub == "merged" and len(argv) == 2:
+        try:
+            commit, how = merged(Run(Path(argv[1])))
+        except (request.Usage, OSError, ValueError) as error:
+            print(error, file=sys.stderr)
+            return 2
+        print(f"ok\nmerged: {commit} ({how})" if commit else how)
+        return 0 if commit else 1
     report = None
     if sub in ("build", "qa", "review") and len(argv) == 4 and argv[2] == "--report":
         report, argv = argv[3], argv[:2]

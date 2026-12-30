@@ -994,6 +994,76 @@ class QaTest(QaBase):
         self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
 
 
+class MergedTest(Base):
+    """`rounds.py merged`: the branch was deleted by the merge and the base proves the publication."""
+
+    def setUp(self):
+        super().setUp()
+        self.origin = self.repo.parent / "origin.git"
+        self.git(self.repo, "clone", "-q", "--bare", str(self.repo), str(self.origin))
+        self.git(self.repo, "remote", "add", "origin", str(self.origin))
+        self.make_commit()
+        self.commit = self.make_commit({"Sources/B.swift": "let b = 1\n"})
+        self.validated(self.commit)
+        # another delivery reaches the base first
+        self.other = self.repo.parent / "other"
+        self.git(self.repo, "clone", "-q", str(self.origin), str(self.other))
+        self.publish("Sources/C.swift")
+
+    def validated(self, commit: str):
+        self.write_run_md()
+        run = self.run_dir / "run.md"
+        run.write_text(run.read_text().replace("\n## Notes", f"- last validated commit: {commit}\n\n## Notes", 1))
+
+    def publish(self, path: str | None = None):
+        if path:
+            self.write_file(self.other, path, "x\n")
+            self.git(self.other, "add", "-A")
+            self.git(self.other, "commit", "-q", "-m", path)
+        self.git(self.other, "push", "-q", "origin", "main")
+        return self.git(self.other, "rev-parse", "HEAD")
+
+    def merge(self, *options: str) -> str:
+        self.git(self.other, "fetch", "-q", str(self.repo), "feat/x")
+        self.git(self.other, "merge", "-q", *options, "FETCH_HEAD")
+        if "--squash" in options:
+            self.git(self.other, "commit", "-q", "-m", "squash")
+        return self.publish()
+
+    def test_not_merged(self):
+        code, lines = self.run_script("merged")
+        self.assertEqual((code, len(lines)), (1, 1))
+        self.assertIn("neither", lines[0])
+
+    def test_merge_commit(self):
+        sha = self.merge("--no-ff", "-m", "merge")
+        self.assertEqual(self.run_script("merged"), (0, ["ok", f"merged: {sha} (origin/main contains {self.commit})"]))
+
+    def test_squash_followed_by_another_commit(self):
+        sha = self.merge("--squash")
+        self.publish("Sources/D.swift")
+        self.assertEqual(self.run_script("merged"),
+                         (0, ["ok", f"merged: {sha} (same patch-id as {self.base}..{self.commit})"]))
+
+    def test_partial_squash_is_not_proof(self):
+        self.validated(self.make_commit({"Sources/E.swift": "let e = 1\n"}))
+        self.git(self.other, "fetch", "-q", str(self.repo), "feat/x")
+        self.git(self.other, "cherry-pick", self.commit)
+        self.publish()
+        self.assertEqual(self.run_script("merged")[0], 1)
+
+    def test_run_without_a_delivery_is_not_proof(self):
+        self.validated(self.base)
+        self.assertEqual(self.run_script("merged")[0], 1)
+
+    def test_unreachable_remote_is_not_proof(self):
+        self.merge("--no-ff", "-m", "merge")
+        self.git(self.repo, "remote", "set-url", "origin", str(self.origin) + "-gone")
+        code, lines = self.run_script("merged")
+        self.assertEqual(code, 1)
+        self.assertIn("fetch", lines[0])
+
+
 class SubmitTest(Base):
     """`rounds.py submit`: the handoff only appears with the gate at 0 and a review, both at the validated `HEAD`."""
 
