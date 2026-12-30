@@ -505,6 +505,22 @@ class AssembleTest(unittest.TestCase):
             args += ["--note", "-"]
         return subprocess.run(args, capture_output=True, text=True, input=note, env={**os.environ, "SHELL": shell})
 
+    def real_use(self) -> str:
+        platform = Path(request.__file__).parents[1] / "platforms" / "generic.md"
+        return platform.read_text().split("## Real use\n", 1)[1].split("\n## ", 1)[0]
+
+    def test_real_use_text_fits_the_planner_note(self):
+        self.prepare_planner()
+        result = self.assemble_request("Planner", note=self.real_use())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("by real use: <entry point>", self.request_doc("planner-r1.md"))
+
+    def test_real_use_text_fits_the_qa_note(self):
+        self.prepare_qa()
+        result = self.assemble_request("QA", note=self.real_use())
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("by real use: <entry point>", self.request_doc("qa-r01.md"))
+
     def test_zsh_notice_only_on_zsh(self):
         for shell, warns in (("/bin/zsh", True), ("/bin/bash", False), ("", False)):
             with self.subTest(shell):

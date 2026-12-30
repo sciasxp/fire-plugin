@@ -4,7 +4,7 @@ A platform is the file `platforms/<id>.md` that tells Fire how to build and test
 
 ## Format
 
-The `- field: value` fields (`platform`, `id`, `tools`, `probe`, `placeholder`, `profile_fields`) and the sections `## Preflight`, `## Resources` and `## Teardown`, plus the optional `## Hosts`, `## Visual validation` and `## New tests`. The format rules are in `scripts/project.py`, which is the authority: this README does not repeat them.
+The `- field: value` fields (`platform`, `id`, `tools`, `probe`, `placeholder`, `profile_fields`) and the sections `## Preflight`, `## Resources` and `## Teardown`, plus the optional `## Hosts`, `## Visual validation`, `## New tests` and `## Real use`. The format rules are in `scripts/project.py`, which is the authority: this README does not repeat them.
 
 Each part tells the Orchestrator:
 
@@ -16,6 +16,7 @@ Each part tells the Orchestrator:
 - `## Teardown`: how to return each resource, preserving what ownership does not prove to belong to the run.
 - `## Visual validation`: how to prove a screen or appearance expectation (viable method, where the measurement holds and what to copy to `evidence/`).
 - `## New tests`: what makes a new permanent test run in the canonical gate (plan file or list the gate reads) and how the contract declares it. QA checks the selection; the Reviewer, the run in the gate.
+- `## Real use`: how QA proves an expectation through the entry point the user has (command line, HTTP), instead of only through internal calls.
 - `## Hosts`: adjustments for a specific host.
 
 ## Platforms of the skill

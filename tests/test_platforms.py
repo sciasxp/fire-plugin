@@ -78,6 +78,20 @@ class PlatformsTest(unittest.TestCase):
                 data = _valid_platform(**{"## New tests": content})
                 self.assertEqual(project.validate_platform(data, "nova"), [])
 
+    def test_real_use_is_a_known_optional_section(self):
+        for content in (None, "Start the product as the user does."):
+            with self.subTest(content=content):
+                data = _valid_platform(**{"## Real use": content})
+                self.assertEqual(project.validate_platform(data, "nova"), [])
+
+    def test_generic_declares_real_use(self):
+        data = project.load(PLATFORMS / "generic.md")
+        for excerpt in ("`by real use: <entry point>`", "run through `test`", "ends every process it started",
+                        "never reaches a production service", "<run_dir>/evidence/rNN-", "`BLOCKED`"):
+            with self.subTest(excerpt=excerpt):
+                self.assertIn(excerpt, data["## Real use"])
+        self.assertEqual(project.validate_platform(data, "generic"), [])
+
     def test_ios_simulator_declares_new_tests(self):
         data = project.load(PLATFORMS / "ios-simulator.md")
         self.assertIn("DemoAppFastTests.xctestplan", data["## New tests"])

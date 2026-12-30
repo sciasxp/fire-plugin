@@ -2151,6 +2151,11 @@ class AutodriveFindingsProj305Test(unittest.TestCase):
             with self.subTest(excerpt=excerpt):
                 self.assertIn(excerpt, section)
 
+    def test_real_use_reaches_the_planner_and_qa(self):
+        self.assertRegex(SKILL, r"platform's optional `## Real use`[^\n]*to the Planner, in every contract, and to "
+                                r"QA, when some expectation of the contract carries `by real use:`")
+        self.assertIn("uses the product through its real entry point", REQUESTS["qa"])
+
     def test_expectations_does_not_prescribe_the_test_method(self):
         self.assertIn("Expectations describes observable behavior and does not prescribe the method of the "
                       "permanent test", REQUESTS["planner"])

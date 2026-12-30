@@ -72,6 +72,7 @@ PLATFORM_SECTIONS = ("## Preflight", "## Resources", "## Teardown")
 OPTIONAL_PLATFORM_SECTION = "## Hosts"
 VALIDATION_PLATFORM_SECTION = "## Visual validation"
 NEW_TESTS_PLATFORM_SECTION = "## New tests"
+REAL_USE_PLATFORM_SECTION = "## Real use"
 FIXED_TRIGGERS = ("sync", "security", "cross-module", "ontology", "human")
 WORKTREE = "{WORKTREE}"
 # SHA of the run's base (`run.md`, `base: <ref> @ <sha>`); only in `gate`, which compares against the base
@@ -270,7 +271,7 @@ def validate_platform(data: dict[str, str], file_name: str) -> list[str]:
     """Platform errors (`platforms/<id>.md`, already through `load`); an empty list when valid."""
     errors: list[str] = []
     known = (*PLATFORM_FIELDS, *PLATFORM_SECTIONS, OPTIONAL_PLATFORM_SECTION, VALIDATION_PLATFORM_SECTION,
-                  NEW_TESTS_PLATFORM_SECTION)
+                  NEW_TESTS_PLATFORM_SECTION, REAL_USE_PLATFORM_SECTION)
     errors.extend(f"{key}: unknown field or section" for key in data if key not in known)
 
     def require(field: str, is_valid, rule: str) -> None:
