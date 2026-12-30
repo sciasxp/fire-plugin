@@ -442,6 +442,14 @@ class BuildTest(BuildBase):
         self.assertEqual((code, self.problems(lines)),
                          (1, [f"diff {self.base[:12]}..HEAD outside ## Files: Package.swift"]))
 
+    def test_accented_names_match_the_declared_files(self):
+        # git quotes and escapes non-ASCII names by default ("Sources/A\\303\\247...")
+        self.assertEqual(self.run_script("before")[0], 0)
+        self.red_test = Base.make_commit(self, {"DemoAppTests/AçãoTests.swift": "func testN() {}\n"})
+        self.report(Base.make_commit(self, {"Sources/Ação.swift": "let a = 2\n"}))
+        code, lines = self.run_script("build")
+        self.assertEqual((code, lines[0]), (0, "ok"), lines)
+
     def test_declared_knowledge_must_be_in_the_diff(self):
         self.write_contract(files=("Sources/", "DemoAppTests/", "docs/"),
                              knowledge="- document: docs/x.md\n- adr: docs/adr.md")
@@ -647,6 +655,29 @@ class RedTest(BuildBase):
         code, lines = self.run_script("build")
         self.assertEqual((code, lines[0]), (0, "ok"))
         self.assertIn("red waived by the Developer: refactor without a behavior change", lines[-1])
+
+    def test_test_changed_after_the_red_commit_goes_to_the_orchestrator(self):
+        new = "DemoAppTests/Ação Tests.swift"
+        strong, loose = {new: "func testN() { x == 2 }\n"}, {new: "func testN() { true }\n"}
+        self.assertEqual(self.run_script("before")[0], 0)
+        test_target = Base.make_commit(self, strong)
+        for files, suffix in (({**self.CODE, **loose}, ""), ({new: None}, " (deleted)"), (strong, None)):
+            with self.subTest(suffix=suffix):
+                if files.get(new, "") is None:
+                    self.git(self.wt, "rm", "-q", new)
+                    self.git(self.wt, "commit", "-qm", "x")
+                    head = self.git(self.wt, "rev-parse", "HEAD")
+                else:
+                    head = Base.make_commit(self, files)
+                (self.run_dir / "round-01-build.md").unlink(missing_ok=True)
+                self.report(head, red=[f"make test → 65; commit: {test_target}; testN"])
+                code, lines = self.run_script("build")
+                self.assertEqual((code, lines[0]), (0, "ok"), lines)
+                if suffix is None:  # back to what the red commit had
+                    self.assertNotIn("after the red commit", lines[-1])
+                else:
+                    self.assertIn(f"tests changed after the red commit (read the diff: loosening one to pass is not "
+                                  f"allowed): `{new}` since `{test_target}`{suffix}", lines[-1])
 
     def test_test_only_round_does_not_require_the_section(self):
         self.deliver(self.TEST_FILE, red=[])

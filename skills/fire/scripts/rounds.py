@@ -37,7 +37,8 @@ the first code commit, with the command that failed (`<command> → <code ≠ 0>
 `red: waived — <reason>` goes to `not checked:`. With `red: verify` in the profile, the command must be the `test` one
 (with the run's destination, if there is a placeholder) and the script runs it with the worktree on the test-only commit,
 going back to the previous ref at the end: exit 0 fails, a timeout goes to `not checked:`; the evidence is in
-`<report>-red.txt`.
+`<report>-red.txt`. A test file of the red commit changed or deleted after it goes to `not checked:`: the test that
+failed may have been loosened to pass.
 These go to `not checked:`: `make ontology-diff` (with `ontology: yes` in the profile and without the note
 `ontology: unavailable at base`), the tests of the before list with no counterpart (with the counts) and the other
 `## Checks` lines.
@@ -128,6 +129,7 @@ TABLE_ROW = re.compile(r"E\d+")
 ONTOLOGY_NOTE = re.compile(r"^- \S+ ontology: unavailable at base\s*$", re.M)
 KNOWLEDGE = re.compile(r"-\s*(?:adr|ddd-decision|document):\s*(\S+)")
 ONTOLOGY = re.compile(r"-\s*(creates|changes|retires|terms):\s*(.+?)\s*$")
+BUILD_REPORT = re.compile(r"round-(\d+)-build(-retry)?\.md")
 QA_REPORT = re.compile(r"round-(\d+)-qa(-reask)?\.md")
 ZERO_TESTS = re.compile(r"(?<![\w.,])(?:0|zero)\s+(?:testes?|tests?)\b(?!\s+(?:que\s+)?(?:falh|quebr|fail|broken))",
                          re.I)
@@ -190,7 +192,9 @@ def normalize(command: str) -> str:
 
 def git(repo: str | Path, *args: str) -> subprocess.CompletedProcess:
     environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
-    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, env=environment)
+    # Without core.quotepath=false, git escapes non-ASCII names and they do not match the ones in the contract.
+    return subprocess.run(["git", "-c", "core.quotepath=false", "-C", str(repo), *args], capture_output=True, text=True,
+                          env=environment)
 
 
 def head(repo: str | Path) -> str | None:
@@ -607,12 +611,31 @@ def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str],
     return problems, pending_items
 
 
+def changed_since_red(ex: Run, reds: list[str], end: str) -> list[str]:
+    """Test files that a red commit of `reds` (oldest first) touched and that changed or vanished between it and `end`,
+    each with the oldest red commit that touched it. The diff from the base does not show this for a new test."""
+    items: dict[str, str] = {}
+    for sha in reds:
+        touched = git(ex.worktree, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-z", sha, "--",
+                      ex.profile["test_paths"])
+        changed = git(ex.worktree, "diff", "--name-status", "-z", "--no-renames", "--diff-filter=MD", sha, end, "--",
+                      ex.profile["test_paths"])
+        if touched.returncode or changed.returncode:
+            raise request.Usage(f"git diff failed for the range {sha}..{end} in {ex.worktree}")
+        parts, names = changed.stdout.split("\0"), touched.stdout.split("\0")
+        for state, name in zip(parts[::2], parts[1::2]):
+            if name in names:
+                items.setdefault(name, f"`{name}` since `{sha}`" + (" (deleted)" if state == "D" else ""))
+    return [items[name] for name in sorted(items)]
+
+
 def red(ex: Run, text: str, start: str, evidence: Path | None = None) -> tuple[list[str], list[str]]:
     """Red test before the code (stage 4 step 3): when the round (`start..HEAD`) changes code outside `test_paths`,
     `## Red` has `<command> → <code ≠ 0>; commit: <sha>; <failed test>` with a commit of the round that only touches
     `test_paths` and comes before any code commit; or `red: waived — <reason>`, which goes to `not checked:`. A round
     that only changes tests does not need the section. Checks the order and what the Developer declared; with
-    `red: verify` in the profile and `evidence`, also runs the command on the test-only commit (`run_red`)."""
+    `red: verify` in the profile and `evidence`, also runs the command on the test-only commit (`run_red`). A test of
+    the red commit changed after it goes to `not checked:` (`changed_since_red`)."""
     wt, tests_pathspec = ex.worktree, ex.profile["test_paths"]
     listed = git(wt, "rev-list", "--reverse", f"{start}..HEAD")
     if listed.returncode != 0:
@@ -649,6 +672,9 @@ def red(ex: Run, text: str, start: str, evidence: Path | None = None) -> tuple[l
                 is_ok = match
     if not is_ok and not pending_items and not problems:
         problems.append("Red: no valid line")
+    if is_ok and not problems and (changed := changed_since_red(ex, [is_ok["sha"]], "HEAD")):
+        pending_items.append("tests changed after the red commit (read the diff: loosening one to pass is not allowed): "
+                             + ", ".join(changed))
     if is_ok and not problems and evidence and ex.profile.get("red") == "verify":
         errors, loose = run_red(ex, is_ok["sha"], normalize(is_ok["command"]), evidence)
         problems += errors

@@ -1181,6 +1181,35 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertIn("changed in this range: `AppTests/Ação Tests.swift`, `AppTests/NovoTests.swift`.", text)
         self.assertNotIn("PrazoTests", text)
 
+    def test_assemble_reviewer_lists_the_tests_changed_after_the_red_commit(self):
+        base, new = self.head, "AppTests/Ação Tests.swift"
+        red1 = self.make_commit({new: "x == 2\n", "AppTests/FirmeTests.swift": "a\n"})
+        middle = self.make_commit({"A.swift": "b\n", new: "true\n"})
+        red2 = self.make_commit({"AppTests/OutroTests.swift": "a\n"})
+        self.head = self.make_commit({"A.swift": "c\n", "AppTests/OutroTests.swift": "b\n"})
+        self.prepare_reviewer()
+        run = self.run_dir / "run.md"
+        run.write_text(run.read_text().replace(f"- base: main @ {self.head}", f"- base: main @ {base}"))
+        for nn, sha in (("01", red1), ("02", red2)):
+            (self.run_dir / f"round-{nn}-build.md").write_text(
+                f"# Build round {nn}\n## Red\n- make test → 2; commit: {sha}; testN\n## Checks\n")
+        result = self.assemble_request("Reviewer")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        text = self.request_doc("reviewer-01.md")
+        self.assertIn(f"recorded them failing: `{new}` since `{red1}`, `AppTests/OutroTests.swift` since `{red2}`.", text)
+        self.assertNotIn("FirmeTests", text)
+        self.assertNotIn("already existed and changed", text)
+        # In the fix review, only the red commits of its range
+        (self.run_dir / "review-01.md").write_text(
+            f"# Review 01\n- commit: {middle}\n- verdict: REQUEST-CHANGES\n\n| Id | Severity | Location | Finding | Suggestion |\n"
+            "|---|---|---|---|---|\n| F1 | minor | A.swift:1 | error | swap |\n")
+        self.prepare_reviewer(nn="02", scope="fix review-01",
+                              decisions=f"- {T1} adjustment review-01 (pilot): \"fix F1\"\n")
+        result = self.assemble_request("Reviewer")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(f"recorded them failing: `AppTests/OutroTests.swift` since `{red2}`.",
+                      self.request_doc("reviewer-02.md"))
+
     def test_assemble_reviewer_without_changed_existing_test_omits_the_notice(self):
         base = self.head
         self.head = self.make_commit({"AppTests/NovoTests.swift": "a\n", "A.swift": "b\n"})
@@ -1189,6 +1218,7 @@ class AssembleReadersTest(unittest.TestCase):
         run.write_text(run.read_text().replace(f"- base: main @ {self.head}", f"- base: main @ {base}"))
         self.assertEqual(self.assemble_request("Reviewer").returncode, 0)
         self.assertNotIn("already existed and changed", self.request_doc("reviewer-01.md"))
+        self.assertNotIn("recorded them failing", self.request_doc("reviewer-01.md"))
 
     def test_assemble_reviewer_with_invalid_interval_exits_1(self):
         self.prepare_reviewer()

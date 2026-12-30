@@ -365,6 +365,14 @@ def _changed_tests(worktree: str, paths: str, interval: str) -> list[str]:
     return [f"`{name}`" + (" (deleted)" if state == "D" else "") for state, name in zip(parts[::2], parts[1::2])]
 
 
+def _reds(ex: rounds.Run, interval: str) -> list[str]:
+    """The commits of the range that the build reports in force cite in `## Red`, oldest first."""
+    cited = {match["sha"] for report in final.latest(ex.run_dir, "round", rounds.BUILD_REPORT).values()
+             for line in rounds.section_list(report.read_text(encoding="utf-8"), "Red")
+             if (match := rounds.RED.fullmatch(line))}
+    return [c for c in rounds.git(ex.worktree, "rev-list", "--reverse", interval).stdout.split() if c in cited]
+
+
 def _design(run_dir: Path, fields: dict[str, str], enabled: set[str]) -> None:
     if (run_dir / "design").is_dir():
         fields["design"] = str(run_dir / "design")
@@ -441,6 +449,9 @@ def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], 
     if changed := _changed_tests(run.get("worktree", ""), profile["test_paths"], fields["interval"]):
         fields["changed_tests"] = ", ".join(changed)
         enabled.add("changed_tests")
+    if loosened := rounds.changed_since_red(ex, _reds(ex, fields["interval"]), commit):
+        fields["since_red"] = ", ".join(loosened)
+        enabled.add("since_red")
     if profile.get("execution_authorization") == "contract":
         enabled.add("reviewer_authorization")
     _design(run_dir, fields, enabled)

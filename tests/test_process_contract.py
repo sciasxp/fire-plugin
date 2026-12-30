@@ -670,12 +670,18 @@ class FireCriticContractTest(unittest.TestCase):
                 self.assertIn(field, SKILL)
         self.assertIn("`READY` or `REVISE`", SKILL)
         for kind in ("`premise`", "`contradiction`", "`edge-case`", "`hidden-requirement`",
-                     "`ontology`", "`unverifiable`"):
+                     "`ontology`", "`unverifiable`", "`weak`"):
             with self.subTest(kind=kind):
                 self.assertIn(kind, SKILL)
         self.assertIn("`hidden-requirement` only appears as `blocking`", SKILL)
         self.assertIn("`REVISE` brings at least one finding", SKILL)
         self.assertIn("contract-rN-critique-retry.md", SKILL)
+
+    def test_critic_looks_for_a_wrong_implementation_that_passes(self):
+        self.assertPattern(SKILL, r"`weak` is an expectation a wrong implementation also satisfies[^\n]*without that "
+                                  r"support, it is not a finding")
+        self.assertPattern(REQUESTS["critic"], r"simplest wrong implementation[^\n]*precondition so strong[^\n]*`weak` "
+                                               r"finding[^\n]*in Intent or Context, which the Developer reads")
 
     def test_contract_without_expectation_id_outside_it_before_the_gate(self):
         # Regression: contract-r2 cited E<n> in Decisions and gaps; inputs.py only refused it
@@ -1713,12 +1719,12 @@ class AutodriveContractTest(unittest.TestCase):
         line = re.search(r"^\| `contract` \|[^\n]*", self.section("Policy per gate"), re.M).group(0)
         self.assertPattern(line, r"\*\*zero findings to adjust\*\*")
         self.assertPattern(line, r"Every `blocking` and every `minor` of type `premise`, `contradiction`, "
-                                 r"`edge-case` or `unverifiable` becomes Adjust")
+                                 r"`edge-case`, `unverifiable` or `weak` becomes Adjust")
         self.assertPattern(line, r"`minor` of type `ontology`[^|]*`deferred` with the reason "
                                  r"`docs-only`[^|]*without a new critique")
         self.assertNotRegex(line, r"(?:Any|Every) finding, `blocking` or `minor`, becomes Adjust")
         # 20261229T204225Z: r5 and r6 only corrected explanatory text, one Planner and one Critic each.
-        # `unverifiable` stays out: it is about what QA measures.
+        # `unverifiable` and `weak` stay out: they are about what QA measures.
         self.assertPattern(line, r"wording-only `minor` of type `premise`, `contradiction` or `edge-case`: [^|]*"
                                  r"`## Expectations`, `## Files`[^|]*stay the same[^|]*`docs-only: [^|]*In doubt[^|]*Adjust")
 

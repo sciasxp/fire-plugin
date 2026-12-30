@@ -22,6 +22,8 @@ The canonical gate passed at this commit: log in `{{gate_log}}`, artifacts: {{ar
 
 {{#changed_tests}}Test files that already existed and changed in this range: {{changed_tests}}. Read the diff of each one. A test deleted, skipped or with an assertion removed or loosened, without a behavior change the contract asks for, is a `blocking` finding; moving or renaming without losing an assertion is not. A deleted test has no line at this commit: in `Location`, cite the line of the code it covered.{{/changed_tests}}
 
+{{#since_red}}Tests changed after the commit in which the Developer recorded them failing: {{since_red}}. The range diff does not show this change when the test is new: read `git -C {{directory}} diff <that commit> {{commit}} -- <file>` for each one. An assertion removed or loosened, or a test skipped or deleted, without a behavior change the contract asks for, is a `blocking` finding; added cases, renames and fixes that keep what the test demands are not.{{/since_red}}
+
 {{#counterproof}}Counterproof: QA wrote patches that break the delivered behavior, and a script ran the test of each one with the patch applied:
 
 {{breaks}}

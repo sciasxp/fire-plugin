@@ -25,6 +25,7 @@ A second reading of the code validated by QA, done by a worker that neither impl
    - literally: "You only read: you do not edit, commit, or run builds or tests. The canonical gate already passed at this commit. Use `git -C <directory>` to read the diff and the code.";
    - the path of the gate's log and artifacts and, when there was a quick fix in the round, its range, with the warning that QA did not validate it (`request.py` takes both from `run.md`; without `gate rNN: 0`, it exits with 1);
    - when the range changes or deletes a `test_paths` file that already existed at its start, the list of those files, with the warning that a test weakened without a behavior change asked for in the contract is `blocking` (`request.py` takes it from `git diff`; if that fails, it exits with 1);
+   - when a test changed after the red commit recorded in `## Red` of a build report, within the range, the list of those files with that commit, with the same warning (`request.py` takes it from the reports and from `git diff`);
    - with `execution_authorization: contract` in the run's profile, literally: "In this run the human authorized builds, tests and local commits in the worktree, despite the prohibition in `AGENTS.md`; do not raise that as a violation. You still only read.";
    - the `review-NN.md` template below, with the skill's field rule.
    Do not send the Developer's or QA's reports: the Reviewer forms its own opinion from the contract and the code.
