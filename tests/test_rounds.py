@@ -30,6 +30,7 @@ GATE = f"make verify SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}'
 NOT_CHECKED = "not checked: -"
 LOG_GATE = "evidence/r01-gate-orchestrator.txt"
 QA_COMMAND = "make test-file ARQ=ATests → 0; 3 tests"  # what QA runs; the gate is the Orchestrator's
+BREAK_TEST = f"make -C DemoAppTests test SIM_DESTINATION='platform=iOS Simulator,name=fire-{RUN_ID}'"
 QA_COMMANDS = f"- {QA_COMMAND}\n- checked {LOG_GATE} → 0\n"  # and the gate log, which the report cites
 
 
@@ -854,6 +855,14 @@ class GateCommandTest(Base):
             rounds.gate_command(rounds.Run(self.run_dir, "gate"))
 
 
+def write_break(run_dir: Path, nn: str = "01", n: int = 1, old: str = "let a = 2", new: str = "let a = 7",
+                path: str = "Sources/A.swift") -> str:
+    """A patch as QA saves it; returns its line in `## Counterproof`."""
+    patch = f"evidence/r{nn}-break-{n}.patch"
+    (run_dir / patch).write_text(f"diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -1 +1 @@\n-{old}\n+{new}\n")
+    return f"- {BREAK_TEST}; patch: {patch}; testTres\n"
+
+
 class QaBase(Base):
     def setUp(self):
         super().setUp()
@@ -863,7 +872,8 @@ class QaBase(Base):
             (self.run_dir / "evidence" / f"r01-{name}.txt").write_text("ok\n")
 
     def report(self, name: str = "round-01-qa.md", verdict: str = "PASS", table: str | None = None,
-                  commands: str | None = None, symptom: str = "", extra: str = "", **changes_map) -> Path:
+                  commands: str | None = None, symptom: str = "", extra: str = "", counterproof: str | None = None,
+                  **changes_map) -> Path:
         fields = {"run": RUN_ID, "round": "01", "contract": "contract-r1.md", "commit": self.commit,
                   "verdict": verdict}
         fields.update(changes_map)
@@ -871,9 +881,11 @@ class QaBase(Base):
         table = table if table is not None else ("| E1 | PASS | evidence/r01-e1.txt |\n"
                                                     "| E2 | PASS | evidence/r01-e2.txt |\n")
         commands = commands if commands is not None else QA_COMMANDS
+        if counterproof is None:
+            counterproof = write_break(self.run_dir, name[6:8])
         target = self.run_dir / name
         target.write_text(f"# QA round 01\n{header}\n| Exp | Result | Evidence |\n|---|---|---|\n{table}\n"
-                        f"## Commands\n{commands}## Symptom\n{symptom}## Observations\n- -\n{extra}")
+                        f"## Commands\n{commands}## Symptom\n{symptom}## Counterproof\n{counterproof}## Observations\n- -\n{extra}")
         return target
 
     def outcome(self, *extra: str) -> tuple[int, list[str], list[str]]:
@@ -1037,6 +1049,111 @@ class QaTest(QaBase):
         self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
 
 
+class CounterproofTest(QaBase):
+    """`## Counterproof`: what `qa` requires of the breaks, what `run_breaks` finds and what `review` does with it."""
+
+    MAKEFILE = ("test:\n\t@grep -q 'let a = 2' ../Sources/A.swift || { echo 'testTres failed'; exit 1; }\n"
+                "test-weak:\n\t@echo testTres ok\n"
+                "test-broken:\n\t@echo 'does not compile'; exit 1\n"
+                "test-slow:\n\t@sleep 5\n"
+                "test-dirty:\n\t@touch ../junk\n")
+
+    def setUp(self):
+        super().setUp()
+        self.commit = self.make_commit({"DemoAppTests/Makefile": self.MAKEFILE})
+
+    def line(self, target: str = "test", **kw) -> str:
+        return write_break(self.run_dir, **kw).replace("DemoAppTests test ", f"DemoAppTests {target} ")
+
+    def defect(self, counterproof: str, *expected: str):
+        self.report(counterproof=counterproof)
+        self.assertEqual(self.outcome()[:2], (1, [*expected, "result: formal defect"]))
+
+    def test_section_is_required_when_code_and_tests_change(self):
+        self.defect("- -\n", "## Counterproof missing or empty: the delivery changes code and tests; give 1 to 3 breaks "
+                    "or `waived — <reason>`")
+
+    def test_not_required_without_a_change_in_tests(self):
+        self.git(self.wt, "checkout", "-q", self.base, "--", "DemoAppTests/ATests.swift")
+        self.git(self.wt, "rm", "-q", "DemoAppTests/Makefile")
+        self.git(self.wt, "commit", "-q", "-m", "only code")
+        self.commit = self.git(self.wt, "rev-parse", "HEAD")
+        self.report(counterproof="- -\n")
+        self.assertEqual(self.outcome()[:2], (0, ["ok", "result: formal PASS"]))
+
+    def test_waiver_goes_to_the_orchestrator(self):
+        self.report(counterproof="- waived — only documentation\n")
+        code, lines, pending = self.outcome()
+        self.assertEqual((code, lines), (0, ["ok", "result: formal PASS"]))
+        self.assertIn("counterproof waived by QA: only documentation", pending[0])
+
+    def test_break_that_does_not_serve_is_a_defect(self):
+        patch = "evidence/r01-break-1.patch"
+        self.defect(self.line(old="let a = 5"), f"Counterproof: {patch} does not apply at the HEAD")
+        self.defect(self.line(path="DemoAppTests/ATests.swift", old="import XCTest", new="import Other"),
+                    f"Counterproof: {patch} does not apply at the HEAD")
+        self.defect("- false; patch: evidence/r02-break-1.patch; testTres\n",
+                    "Counterproof: 'false' is not the profile's test (make <alvo> SIM_DESTINATION="
+                    "'platform=iOS Simulator,name={SIMULATOR}')",
+                    "Counterproof: evidence/r02-break-1.patch missing or from another round")
+        self.defect(self.line().replace(RUN_ID, "other"), "Counterproof: \"make -C DemoAppTests test SIM_DESTINATION="
+                    "'platform=iOS Simulator,name=fire-other'\" without this run's destination "
+                    f"({RUN_ID} or the UDID recorded in environment.md)")
+        self.defect("".join(self.line(n=n) for n in range(1, 5)), "Counterproof: 4 breaks, at most 3")
+        self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
+
+    def test_break_in_a_test_file_is_a_defect(self):
+        self.commit = self.make_commit({"DemoAppTests/One.swift": "one\n"})
+        self.defect(self.line(path="DemoAppTests/One.swift", old="one", new="two"),
+                    "Counterproof: evidence/r01-break-1.patch touches files that are not code of the delivery: "
+                    "DemoAppTests/One.swift")
+
+    def run_breaks(self, *lines: str) -> list[str]:
+        self.report(counterproof="".join(lines))
+        results = rounds.run_breaks(rounds.Run(self.run_dir))
+        self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
+        self.assertEqual(self.git(self.wt, "rev-parse", "HEAD"), self.commit)
+        self.assertEqual(rounds.break_results(rounds.Run(self.run_dir), self.commit), results)
+        return [f"{name}: {outcome.split(';')[0]}" for name, outcome in results]
+
+    def test_caught_survived_and_inconclusive(self):
+        self.assertEqual(self.run_breaks(self.line(), self.line("test-weak", n=2), self.line("test-broken", n=3)),
+                         ["break-1: caught", "break-2: survived",
+                          "break-3: inconclusive: the command failed without citing the test"])
+        self.assertIn("testTres failed", (self.run_dir / "evidence/r01-break-1.txt").read_text())
+        self.assertEqual(rounds.break_results(rounds.Run(self.run_dir), self.base), [])
+
+    def test_timeout_and_patch_that_no_longer_applies_are_inconclusive(self):
+        with mock.patch.object(rounds, "RED_TIMEOUT", 1):
+            self.assertEqual(self.run_breaks(self.line("test-slow"), self.line(n=2, old="let a = 5")),
+                             ["break-1: inconclusive: more than 1 s",
+                              "break-2: inconclusive: the patch does not apply at the HEAD"])
+
+    def test_no_slot_and_dirty_worktree_leave_no_result(self):
+        self.report(counterproof=self.line())
+        with self.in_profile("command_wrapper", self.full_queue()), self.assertRaisesRegex(request.Usage, "no slot"):
+            rounds.run_breaks(rounds.Run(self.run_dir))
+        self.assertEqual(self.git(self.wt, "status", "--porcelain"), "")
+        self.report(counterproof=self.line("test-dirty"))
+        with self.assertRaisesRegex(request.Usage, "worktree changed by the counterproof"):
+            rounds.run_breaks(rounds.Run(self.run_dir))
+        self.assertFalse((self.run_dir / "evidence/r01-counterproof.txt").exists())
+
+    def test_review_needs_a_blocking_finding_for_a_survivor(self):
+        self.run_breaks(self.line("test-weak"))
+        run = self.run_dir / "run.md"
+        run.write_text(run.read_text().replace("\n## Notes", f"- last validated commit: {self.commit}\n"
+                                               "- next action: await Reviewer review-01 (full)\n\n## Notes", 1))
+        row = "| F1 | {} | DemoAppTests/ATests.swift:1 | break-1: no assertion | assert the value |\n"
+        for severity, code in (("minor", 1), ("blocking", 0)):
+            (self.run_dir / "review-01.md").write_text(row.format(severity))
+            outcome, lines = self.run_script("review")
+            self.assertEqual(outcome, code, lines)
+        (self.run_dir / "review-01.md").write_text("no findings\n")
+        self.assertEqual(self.run_script("review")[1][0],
+                         "break-1 survived in the counterproof and no blocking finding cites it")
+
+
 class MergedTest(Base):
     """`rounds.py merged`: the branch was deleted by the merge and the base proves the publication."""
 
@@ -1115,6 +1232,51 @@ class SubmitTest(Base):
         self.commit = self.validated = self.make_commit()
         self.gate()
         self.review()
+        self.qa_report()
+
+    def qa_report(self, name: str = "round-01-qa.md", nn: str = "01", verdict: str = "PASS", commit: str | None = None,
+                  contract: str = "contract-r1.md"):
+        for e in ("e1", "e2"):
+            (self.run_dir / "evidence" / f"r{nn}-{e}.txt").write_text("ok\n")
+        (self.run_dir / name).write_text(
+            f"# QA\n- run: {RUN_ID}\n- round: {nn}\n- contract: {contract}\n- commit: {commit or self.commit}\n"
+            f"- verdict: {verdict}\n\n| E1 | {verdict} | evidence/r{nn}-e1.txt |\n| E2 | PASS | evidence/r{nn}-e2.txt |\n"
+            f"## Commands\n- {QA_COMMAND}\n## Symptom\n" + ("- E1: testUm: x\n" if verdict == "FAIL" else ""))
+
+    def test_without_the_qa_pass(self):
+        (self.run_dir / "round-01-qa.md").unlink()
+        self.defect(f"no QA report with the PASS of the worktree HEAD {self.commit}")
+        self.qa_report(commit=self.base)
+        self.defect(f"no QA report with the PASS of the worktree HEAD {self.commit}")
+        self.qa_report(verdict="FAIL")
+        self.defect("QA r01: result: FAIL", "QA r01: fingerprint: E1: testUm")
+        self.qa_report()
+        (self.run_dir / "evidence" / "r01-e2.txt").unlink()
+        self.defect(f"QA r01: E2: missing evidence: {self.run_dir / 'evidence/r01-e2.txt'}")
+
+    def test_qa_reask_wins(self):
+        self.qa_report(contract="other.md")
+        self.defect("QA r01: contract: 'other.md', run.md has 'contract-r1.md'")
+        self.qa_report("round-01-qa-reask.md")
+        self.assertEqual(self.run_script("submit"), (0, ["ok"]))
+
+    def test_quick_fix_rests_on_the_pass_before_it(self):
+        passed, self.commit = self.commit, self.make_commit({"Sources/A.swift": "let a = 9\n"})
+        self.validated = self.commit
+        self.gate()
+        self.review()
+        self.defect(f"no QA report with the PASS of the worktree HEAD {self.commit}")
+        with (self.run_dir / "run.md").open("a") as run:
+            run.write(f"- 2026-11-13T19:41:00Z quick fix r01: {passed}..{self.commit}\n")
+        self.assertEqual(self.run_script("submit"), (0, ["ok"]))
+
+    def test_abandoned_adjustment_rests_on_the_pass_of_the_earlier_round(self):
+        self.qa_report("round-02-qa.md", "02", "FAIL", commit=self.base, contract="contract-r2.md")
+        run = self.run_dir / "run.md"
+        run.write_text(run.read_text().replace("- round: 01", "- round: 02").replace("contract-r1.md", "contract-r2.md")
+                       .replace("gate r01", "gate r02"))
+        (self.run_dir / "evidence/r01-gate-orchestrator.txt").rename(self.run_dir / "evidence/r02-gate-orchestrator.txt")
+        self.assertEqual(self.run_script("submit"), (0, ["ok"]))
 
     def gate(self, code: str = "0", note: str | None = "gate r01", log: str | None = "ok\n",
              commit: str | None = "HEAD", command: str | None = GATE):
@@ -1164,7 +1326,8 @@ class SubmitTest(Base):
         old_file, new = self.commit, self.make_commit({"Sources/A.swift": "let a = 9\n"})
         self.defect(f"Orchestrator gate with commit {old_file!r}, worktree HEAD is {new}",
                      f"last validated commit {old_file!r}, worktree HEAD is {new}",
-                     f"review-01.md is from commit {old_file!r}, worktree HEAD is {new}")
+                     f"review-01.md is from commit {old_file!r}, worktree HEAD is {new}",
+                     f"no QA report with the PASS of the worktree HEAD {new}")
 
     def test_dirty_worktree(self):
         self.write_file(self.wt, "junk.txt", "x")

@@ -54,6 +54,10 @@ Proportional QA: with the note `proportional qa rNN: <previous SHA>..<SHA> (revi
 it only holds with the decision `adjustment review-MM` without blocking findings, without a QA `FAIL` after the inherited
 `PASS` and with `- E<n>: <reason>` in `## Inheritance` for each inherited one; the counterproof is only required when the
 diff touches `test_paths`.
+Counterproof: without an inherited expectation, when the delivery changes both `test_paths` and other files, a `PASS`
+needs `## Counterproof` (`counterproof` function): 1 to 3 breaks, each a patch that applies at `HEAD` to files the
+delivery changed outside `test_paths`, with the `test` command and the test expected to fail, or `waived — <reason>`,
+which goes to `not checked:`. `qa` does not run them: `step.py gate` does, in the review.
 Visual acceptance, informative: with the `class` column in the contract's `Appearance` table, `qa` also prints the
 `appearance: ...` lines of `appearance.py measurements` over `evidence/rNN-measurements-*.json` (commit equal to HEAD),
 the line `appearance: validator approved|failed; QA <verdict> (informative)` and, with a QA `PASS` and a failed validator,
@@ -63,7 +67,8 @@ the line `appearance: validator approved|failed; QA <verdict> (informative)` and
 `review`, after the Reviewer's report (`modes/review.md`, stage 4): reads `review-NN.md` (or the `-retry`), with `NN`
 from the `next action` in `run.md`, and checks that the `Location` of each finding cites `path:line` (or
 `path:line-line`, several separated by `,` or `;`), that the path exists in the `last validated commit` and that the line
-fits in the file. A finding without a verifiable citation comes out as a problem (opens the only repeated request to the
+fits in the file. Each `survived` break of `evidence/rNN-counterproof.txt` needs a `blocking` finding that cites it
+(`break-<n>`). A finding without a verifiable citation comes out as a problem (opens the only repeated request to the
 Reviewer); what the Reviewer cannot locate goes to `## Observations` as `- inferred: ...`, never to the table. Does not
 judge the content of the finding.
 
@@ -71,6 +76,8 @@ judge the content of the finding.
 `evidence/rNN-gate-orchestrator.txt` starting with `commit: <HEAD>` and `$ <the run's gate, with its destination>` (the
 test count in the log is up to the Reviewer), the `last validated commit` and the `commit` of the last `review-NN.md`
 (the `-retry` wins) equal to `HEAD`, and a clean worktree. A gate problem comes out with the prefix `Orchestrator gate`.
+It also needs a QA report with a formal `PASS` at `HEAD` or, with a quick fix, at the commit the `quick fix rNN` notes
+start from: the most recent such report goes again through the conditions of `qa` (prefix `QA rNN`).
 
 `merged`, in the teardown, when the run's branch is no longer on `origin`: fetches the run's `<base>` and proves that it
 contains the `last validated commit`, by ancestry or, after a squash, by one commit since the base SHA with the same
@@ -87,10 +94,11 @@ usage or unreadable `run.md`; writes nothing. The lines are data written by anot
 Output (`before`, `build`, `qa`): one line per problem, or `ok`, and last `not checked: <items separated by ; >` (or
 `-`): what the script does not check deterministically and the Orchestrator still does. In `qa`, `ok` only with
 `formal PASS`; the other results exit with 1. The script never writes `run.md`, never changes the worktree or the main
-checkout and never runs a product build or test.
+checkout and never runs a product build or test, except the command of `red: verify` in `build`.
 Exits with 0 (accepted), 1 (with problems) or 2 (wrong usage, unreadable `run.md`, profile or contract)."""
 from __future__ import annotations
 
+import copy
 import os
 import re
 import shlex
@@ -132,6 +140,10 @@ GATE_NOTE = re.compile(r"^- \S+ effective gate: (.+?)\s*$", re.M)
 REDUCED_NOTE = re.compile(r"^- \S+ reduced qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40})\s*$", re.M)
 PROPORTIONAL_NOTE = re.compile(
     r"^- \S+ proportional qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40}) \(review-(\d{2})\)\s*$", re.M)
+BREAK = re.compile(r"(?P<command>.+?); patch: (?P<patch>evidence/r\d{2}-(?P<name>break-\d+)\.patch); (?P<test>\S.*)")
+BREAK_WAIVER = re.compile(r"waived — (?P<reason>\S.*)")
+MAX_BREAKS = 3
+QUICK_FIX_NOTE = re.compile(r"^- \S+ quick fix r\d{2}: ([0-9a-f]{40})\.\.([0-9a-f]{40})\s*$", re.M)
 INHERITED = re.compile(r"inherited r(\d{2})")
 NO_TARGET = "not checked: -"
 CITED_LOCATION = re.compile(r"`?([^\s:`][^:`]*):(\d+)(?:-(\d+))?`?")
@@ -148,6 +160,11 @@ def review(ex: Run, report: str | None) -> tuple[list[str], list[str]]:
         raise request.Usage(f"--report {report!r}, expected {' or '.join(valid_items)}")
     text = (ex.run_dir / (report or valid_items[0])).read_text(encoding="utf-8")
     problems: list[str] = []
+    blocking = "\n".join(m[0] for l in text.splitlines()
+                         if (m := final.TABLE_ROW.fullmatch(l.strip())) and m[2] == "blocking")
+    for name, outcome in break_results(ex, commit):
+        if outcome.startswith("survived") and not re.search(rf"\b{name}\b", blocking):
+            problems.append(f"{name} survived in the counterproof and no blocking finding cites it")
     for ident, _, location in final.review_findings(text):
         for excerpt in (t.strip() for t in re.split(r"[;,]", location) if t.strip()):
             if not (match := CITED_LOCATION.fullmatch(excerpt)):
@@ -442,6 +459,120 @@ def no_slot(code: int | None, output: str) -> bool:
     return code == NO_SLOT and re.search(r"(?m)^\S+: (?:sem vaga .*nada rodou|no slot .*nothing ran)$", output) is not None
 
 
+def run_test(ex: Run, command: str) -> tuple[int | None, str]:
+    """Exit code (`None` on timeout) and output of a test command in the worktree, through the profile's wrapper."""
+    environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
+    try:
+        result = subprocess.run(wrap(["/bin/bash", "-c", command], ex.profile.get("command_wrapper", "-")),
+                                cwd=ex.worktree, capture_output=True, text=True, errors="replace", env=environment,
+                                timeout=RED_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return None, ""
+    return result.returncode, result.stdout + result.stderr
+
+
+def counterproof(ex: Run, text: str, wt_head: str | None) -> tuple[list[str], list[str]]:
+    """The `## Counterproof` section of the QA report (see `qa` in the usage)."""
+    base = BASE.fullmatch(ex.run["base"])
+    if base is None or not ex.profile.get("test_paths"):
+        raise request.Usage("the counterproof needs base in run.md with a full SHA and test_paths in project.md")
+    interval = f"{base[1]}..{wt_head}"
+    changed = git(ex.worktree, "diff", "--name-only", interval)
+    in_tests = git(ex.worktree, "diff", "--name-only", interval, "--", ex.profile["test_paths"])
+    if changed.returncode or in_tests.returncode:
+        return [f"Counterproof: git diff {interval} failed in {ex.worktree}"], []
+    code = set(changed.stdout.splitlines()) - set(in_tests.stdout.splitlines())
+    if not code or not in_tests.stdout.strip():
+        return [], []
+    lines = [l for l in section_list(text, "Counterproof") if l != "-"]
+    if not lines:
+        return ["## Counterproof missing or empty: the delivery changes code and tests; give 1 to "
+                f"{MAX_BREAKS} breaks or `waived — <reason>`"], []
+    if len(lines) == 1 and (waiver := BREAK_WAIVER.fullmatch(lines[0])):
+        return [], [f"counterproof waived by QA: {waiver['reason']} (check whether the reason holds)"]
+    problems = [f"Counterproof: {len(lines)} breaks, at most {MAX_BREAKS}"] if len(lines) > MAX_BREAKS else []
+    for line in lines:
+        if not (match := BREAK.fullmatch(line)):
+            problems.append("Counterproof: line outside the template `<command>; patch: evidence/rNN-break-<n>.patch; "
+                            f"<test>`: {line!r}")
+            continue
+        command, patch, file = normalize(match["command"]), match["patch"], ex.run_dir / match["patch"]
+        if not target_test_command(ex, command):
+            problems.append(f"Counterproof: {command!r} is not the profile's test ({ex.profile.get('test')})")
+        elif ex.placeholder != "-" and ex.id not in command and not any(d in command for d in ex.destinations):
+            problems.append(f"Counterproof: {command!r} without this run's destination "
+                            f"({ex.id} or the UDID recorded in environment.md)")
+        if not patch.startswith(f"evidence/r{ex.nn}-") or not file.is_file():
+            problems.append(f"Counterproof: {patch} missing or from another round")
+            continue
+        touched = patched_files(ex, file)
+        if not touched or git(ex.worktree, "apply", "--check", str(file.absolute())).returncode != 0:
+            problems.append(f"Counterproof: {patch} does not apply at the HEAD")
+        elif outside := sorted(touched - code):
+            problems.append(f"Counterproof: {patch} touches files that are not code of the delivery: {', '.join(outside)}")
+    return problems, []
+
+
+def patched_files(ex: Run, patch: Path) -> set[str]:
+    result = git(ex.worktree, "apply", "--numstat", "-z", str(patch.absolute()))
+    return {l.split("\t", 2)[2] for l in result.stdout.split("\0") if l.count("\t") >= 2} if result.returncode == 0 else set()
+
+
+def declared_breaks(ex: Run) -> list[re.Match[str]]:
+    """The breaks in the QA report in force of the current round."""
+    report = final.latest(ex.run_dir, "round", QA_REPORT).get(ex.nn)
+    return [match for l in section_list(report.read_text(encoding="utf-8"), "Counterproof")
+            if (match := BREAK.fullmatch(l))] if report else []
+
+
+def run_breaks(ex: Run) -> list[tuple[str, str]]:
+    """Applies each declared break, runs its test and undoes it, with the worktree clean and at `HEAD`. `caught`: exit
+    other than 0 with the test cited in the output; `survived`: exit 0; `inconclusive`: anything else, such as a break
+    that does not compile. Writes `evidence/rNN-counterproof.txt` and the output of each break. No slot in the wrapper
+    or a worktree that did not come back raises `request.Usage`, without the summary."""
+    results, wt_head = [], head(ex.worktree)
+    summary = ex.run_dir / "evidence" / f"r{ex.nn}-counterproof.txt"
+    summary.unlink(missing_ok=True)
+    for item in declared_breaks(ex):
+        patch, command = ex.run_dir / item["patch"], normalize(item["command"])
+        touched = patched_files(ex, patch)
+        if not touched or git(ex.worktree, "apply", str(patch.absolute())).returncode != 0:
+            results.append((item["name"], f"inconclusive: the patch does not apply at the HEAD; {item['test']}"))
+            continue
+        try:
+            code, output = run_test(ex, command)
+        finally:
+            git(ex.worktree, "checkout", "-q", "HEAD", "--", *sorted(touched))
+        if (now := head(ex.worktree)) != wt_head or git(ex.worktree, "status", "--porcelain").stdout.strip():
+            raise request.Usage(f"worktree changed by the counterproof: {item['name']}, HEAD {wt_head}→{now}")
+        if no_slot(code, output):
+            raise request.Usage("counterproof did not run: no slot in the wrapper; run the same command again")
+        log = patch.with_suffix(".txt")
+        log.write_text(f"- command: {command}\n- commit: {wt_head}\n- code: {code if code is not None else 'timeout'}\n"
+                       "## End of the output\n" + "".join(f"{l}\n" for l in output.splitlines()[-40:]), encoding="utf-8")
+        if code == 0:
+            outcome = "survived"
+        elif code is None:
+            outcome = f"inconclusive: more than {RED_TIMEOUT} s"
+        elif item["test"].strip("`*") in output:
+            outcome = "caught"
+        else:
+            outcome = "inconclusive: the command failed without citing the test"
+        results.append((item["name"], f"{outcome}; {item['test']}; see {log}"))
+    if results:
+        summary.write_text(f"commit: {wt_head}\n" + "".join(f"- {n}: {o}\n" for n, o in results), encoding="utf-8")
+    return results
+
+
+def break_results(ex: Run, commit: str | None) -> list[tuple[str, str]]:
+    """What `run_breaks` recorded in the current round for `commit`; empty without a record of it."""
+    summary = ex.run_dir / "evidence" / f"r{ex.nn}-counterproof.txt"
+    lines = summary.read_text(encoding="utf-8").splitlines() if summary.is_file() else []
+    if not lines or lines[0] != f"commit: {commit}":
+        return []
+    return [(name, outcome) for l in lines[1:] for name, _, outcome in [l.removeprefix("- ").partition(": ")]]
+
+
 def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str], list[str]]:
     """Profile with `red: verify`: puts the worktree on the test-only commit, runs `command` and returns it to the
     previous ref. Exit 0 is a test that does not fail without the code (problem); a timeout or failed checkout goes to
@@ -457,13 +588,7 @@ def run_red(ex: Run, sha: str, command: str, evidence: Path) -> tuple[list[str],
     if git(wt, "checkout", "-q", "--detach", sha).returncode != 0:
         return [], [f"red not verified: git checkout {sha[:12]} failed in {wt}"]
     try:
-        environment = {k: v for k, v in os.environ.items() if k not in project.GIT_ENVIRONMENT}
-        try:
-            result = subprocess.run(wrap(["/bin/bash", "-c", command], ex.profile.get("command_wrapper", "-")), cwd=wt, capture_output=True, text=True,
-                                   env=environment, timeout=RED_TIMEOUT)
-            code, output = result.returncode, (result.stdout + result.stderr)
-        except subprocess.TimeoutExpired:
-            code, output = None, ""
+        code, output = run_test(ex, command)
     finally:
         returned = git(wt, "checkout", "-q", go_back).returncode == 0
     lines = output.splitlines()[-40:]
@@ -698,6 +823,32 @@ def gate_problems(ex: Run, wt_head: str | None) -> list[str]:
     return problems
 
 
+def qa_problems(ex: Run, wt_head: str | None) -> list[str]:
+    """The formal `PASS` the submission rests on. The report may be from an earlier round (an abandoned adjustment goes
+    back to the validated commit), so it is judged with its own round and contract."""
+    before_fix = {end: start for start, end in QUICK_FIX_NOTE.findall(ex.text)}
+    commits = [wt_head]
+    while (previous := before_fix.get(commits[-1])) and previous not in commits:
+        commits.append(previous)
+    reports = final.latest(ex.run_dir, "round", QA_REPORT)
+    for number in sorted(reports, key=int, reverse=True):
+        fields = final.fields(reports[number].read_text(encoding="utf-8"))
+        if (commit := clean(fields.get("commit", ""))) not in commits:
+            continue
+        judged = copy.copy(ex)
+        judged.nn = number
+        if number != ex.nn:
+            judged.run = {**ex.run, "contract": clean(fields.get("contract", ""))}
+        lines = qa(judged, reports[number].name, commit)[0]
+        if lines == ["result: formal PASS"]:
+            return []
+        # a later adjustment does not undo the eligibility the round had
+        lines = [l for l in lines if l != "result: formal defect"
+                 and not l.startswith("proportional qa: the last adjustment decision")]
+        return [f"QA r{number}: {l}" for l in lines]
+    return [f"no QA report with the PASS of the worktree HEAD {wt_head}"]
+
+
 def submission(ex: Run) -> tuple[list[str], list[str]]:
     """Stage 6: the gate at 0 and the last review, both on the clean, validated `HEAD`, before showing the handoff."""
     current = head(ex.worktree)
@@ -712,6 +863,7 @@ def submission(ex: Run) -> tuple[list[str], list[str]]:
             problems.append(f"{last_one.name} is from commit {commit!r}, worktree HEAD is {current}")
     else:
         problems.append("no review-NN.md: submission requires a review")
+    problems += qa_problems(ex, current)
     if dirty := git(ex.worktree, "status", "--porcelain").stdout.splitlines():
         problems.append(f"git status --porcelain of the worktree is not empty: {'; '.join(dirty)}")
     return problems, []
@@ -846,7 +998,9 @@ def eligible_proportional(ex: Run, review: str, inherited: str, reports: list[tu
     return problems
 
 
-def qa(ex: Run, report: str) -> tuple[list[str], list[str]]:
+def qa(ex: Run, report: str, validated: str | None = None) -> tuple[list[str], list[str]]:
+    """`validated`: the submission judges the report again at that commit, which a quick fix may have left behind the
+    `HEAD`; the state of the worktree is checked there."""
     path = ex.run_dir / report
     if not path.is_file():
         return [f"missing report: {path}", "result: formal defect"], []
@@ -859,12 +1013,12 @@ def qa(ex: Run, report: str) -> tuple[list[str], list[str]]:
     for field, expected in (("run", ex.id), ("round", nn), ("contract", ex.run["contract"])):
         if clean(fields.get(field, "")) != expected:
             shared.append(f"{field}: {clean(fields.get(field, ''))!r}, run.md has {expected!r}")
-    wt_head, commit = head(wt), clean(fields.get("commit", ""))
+    wt_head, commit = validated or head(wt), clean(fields.get("commit", ""))
     if wt_head is None:
         shared.append(f"unreadable HEAD in {wt}")
     elif commit != wt_head:
         shared.append(f"commit: {commit!r}, worktree HEAD is {wt_head}")
-    if dirty := git(wt, "status", "--porcelain").stdout.splitlines():
+    if not validated and (dirty := git(wt, "status", "--porcelain").stdout.splitlines()):
         shared.append(f"git status --porcelain of the worktree is not empty: {'; '.join(dirty[:5])}")
 
     if verdict in ("FAIL", "BLOCKED"):
@@ -877,7 +1031,7 @@ def qa(ex: Run, report: str) -> tuple[list[str], list[str]]:
             lines = ["fingerprint: -"]
         return [*shared, f"result: {verdict}", *lines], pending_items
 
-    problems = list(shared)
+    problems, pending_items = list(shared), []
     if verdict != "PASS":
         problems.append(f"verdict: {verdict!r}, expected PASS, FAIL or BLOCKED in capitals")
     else:
@@ -906,13 +1060,16 @@ def qa(ex: Run, report: str) -> tuple[list[str], list[str]]:
         if inherited_row and not own_items:
             label = "proportional qa" if any(n[0] == nn for n in PROPORTIONAL_NOTE.findall(ex.text)) else "reduced qa"
             problems.append(f"{label}: no expectation with evidence from the round itself")
+        if not validated and not inherited_row:
+            break_errors, pending_items = counterproof(ex, text, wt_head)
+            problems.extend(break_errors)
         count = POSITIVE_TESTS.search(final.section(text, "Commands")) is not None
         for line in text.splitlines():
             if ZERO_TESTS.search(line) and not (count and SWIFT_TESTING.search(line)):
                 problems.append(f"mention of zero tests: {line.strip()!r}")
     if problems:
         return [*problems, "result: formal defect"], []
-    return ["result: formal PASS"], []
+    return ["result: formal PASS"], pending_items
 
 
 def appearance_notice(ex: Run, report: str) -> list[str]:

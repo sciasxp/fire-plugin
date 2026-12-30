@@ -24,7 +24,8 @@ Run `python3 <scripts>/setup.py detect --cwd <repository>`. It only reads, at th
 3. When `base` was a question and the answer is not the default branch, run `detect` again with `--base <branch>`: the first proposal was read from the default one.
 4. `test_paths` has to cover every test a delivery may touch, end-to-end ones included, even those the `gate` does not run: Fire asks for a first commit with only files of `test_paths`, and refuses a test outside it. Between options, recommend the one that covers the most test files, never a narrower folder.
 5. The `gate` needs to be the full check the team trusts. When `options` or the CI has a wider one, ask which holds.
-6. Ask where the profile goes: `.fire/project.md` in the repository, shared with the team, or `~/.config/fire/projects/<name>.md`, only for this person. The second one needs the `repository` field and has the file name equal to `name`.
+6. Ask whether to turn on `red: verify`, and recommend it: in each round that changes code, Fire runs the new test without the code and refuses it if it passes, at the cost of one more run of the focused test. Without it, Fire trusts the exit code the Developer wrote. An existing profile without the field gets the same question, even when it is only checked.
+7. Ask where the profile goes: `.fire/project.md` in the repository, shared with the team, or `~/.config/fire/projects/<name>.md`, only for this person. The second one needs the `repository` field and has the file name equal to `name`.
 
 ## 3. Show and approve
 

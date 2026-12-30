@@ -34,6 +34,9 @@ command, plus the note, it does not repeat the gate (`gate rNN: <code> (already 
 descends from `last validated commit`; with the gate at 0, writes the note `quick fix rNN: <previous>..<HEAD>` and
 replaces `last validated commit`. Exit 2, `reason: <text>` on stderr: unmet precondition (no gate) or worktree changed
 by the gate (note written); never exit 1.
+With the gate at 0, it also runs the breaks QA declared in `## Counterproof` (`rounds.run_breaks`), prints one
+`counterproof: break-<n>: caught|survived|inconclusive ...` line each and writes `evidence/rNN-counterproof.txt`; already
+recorded for the same `HEAD`, it does not repeat them, except with `--rerun`. They do not change the exit code.
 Output: one `key: value` line per result, on stdout. Usage (argparse) and I/O errors go to stderr, without a `reason:`
 line on stdout: that `reason:` line is what separates, on exit 2, an undefined identity or profile from a usage error.
 Exits with 0 (ok), 1 (problem) or 2 (wrong usage, identity or profile unavailable, I/O error)."""
@@ -474,11 +477,15 @@ def _cli_gate(run_dir: Path, rerun: bool, fix: bool) -> int:
         raise request.Usage(f"HEAD {current or 'unreadable'} {relation} last validated commit {validated}")
     if dirty := rounds.git(ex.worktree, "status", "--porcelain").stdout.splitlines():
         raise request.Usage(f"dirty worktree before the gate: {dirty[0]}")
-    if _gate(run_dir, ex, rerun) == 0 and fix:
+    if _gate(run_dir, ex, rerun) != 0:
+        return 0
+    if fix:
         note = f"quick fix r{ex.nn}: {validated}..{current}"
         record.add_note(run_dir, note, once=True)
         write_fields(run_dir / "run.md", {"last validated commit": current})
         print(note)
+    for name, outcome in (not rerun and rounds.break_results(ex, current)) or rounds.run_breaks(ex):
+        print(f"counterproof: {name}: {outcome}")
     return 0
 
 

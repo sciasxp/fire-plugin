@@ -22,6 +22,12 @@ The canonical gate passed at this commit: log in `{{gate_log}}`, artifacts: {{ar
 
 {{#changed_tests}}Test files that already existed and changed in this range: {{changed_tests}}. Read the diff of each one. A test deleted, skipped or with an assertion removed or loosened, without a behavior change the contract asks for, is a `blocking` finding; moving or renaming without losing an assertion is not. A deleted test has no line at this commit: in `Location`, cite the line of the code it covered.{{/changed_tests}}
 
+{{#counterproof}}Counterproof: QA wrote patches that break the delivered behavior, and a script ran the test of each one with the patch applied:
+
+{{breaks}}
+
+`survived`: the tests pass with the behavior broken. Read the patch (`break-<n>.patch`, next to the log) and raise a `blocking` finding that starts with `break-<n>:`, located at the test that should have failed or at the code it leaves uncovered; if the patch does not really change behavior, say so in the finding. This also holds in a fix review. `inconclusive` proves nothing: judge that test by reading it.{{/counterproof}}
+
 Lenses: adherence to the contract; regression and risk; project rules in the worktree's `AGENTS.md` and the files it points to (questions: did behavior change without an axiom created or changed? an axiom changed without a criterion that justifies it? a decision in `## Design` without a destination in `## Knowledge`?); test quality (question: does the new test run in the `gate`, or does the plan or list the gate reads leave it out?); proportion.
 
 Point out code the change did not need: what nothing uses (delete), what Swift/Foundation already does (stdlib), what the platform already does (native), what the project already has (reuse), what serves a need nobody asked for (yagni), the same behavior in fewer lines (shrink). Start the Finding with the tag (e.g.: `reuse: ...`) and end the Suggestion with the balance (`balance: -K lines`). State the finding and the replacement, without questions. Never suggest removing input validation, error handling that prevents data loss, security, accessibility or tests. At most 3 proportion findings, the largest cuts first, with severity `minor`, unless a project rule is violated.

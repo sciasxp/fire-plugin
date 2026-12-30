@@ -12,7 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 from tests.harness import env_fake
-from tests.test_rounds import BuildBase, NOT_CHECKED, RUN_ID as RUN_ID_BUILD
+from tests.test_rounds import BREAK_TEST, BuildBase, NOT_CHECKED, RUN_ID as RUN_ID_BUILD, write_break
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "skills/fire/scripts"))
@@ -748,8 +748,45 @@ class GateStepTest(StepBase):
         self.assertIn(f"`{cause}`", revisor)
         self.assertEqual(self.run_script("submit")[0], 1)
         (self.run_dir / "review-01.md").write_text(f"# Review 01\n- commit: {new}\n- verdict: APPROVE\n")
+        self.assertEqual(self.run_script("submit")[1], [f"no QA report with the PASS of the worktree HEAD {new}"])
+        self.qa_pass(validated)
         self.assertEqual(self.run_script("submit"), (0, ["ok"]))
         self.assertEqual((self.field("round"), self.notes("build r01")), ("01", 1))
+
+    def qa_pass(self, commit: str, counterproof: str = "- -\n"):
+        (self.run_dir / "evidence").mkdir(exist_ok=True)
+        (self.run_dir / "evidence/r01-e.txt").write_text("ok\n")
+        (self.run_dir / "round-01-qa.md").write_text(
+            f"# QA\n- run: {RUN_ID_BUILD}\n- round: 01\n- contract: contract-r1.md\n- commit: {commit}\n- verdict: PASS\n\n"
+            "| E1 | PASS | evidence/r01-e.txt |\n| E2 | PASS | evidence/r01-e.txt |\n"
+            f"## Commands\n- make test → 0; 3 tests\n## Counterproof\n{counterproof}")
+
+    def test_green_gate_runs_the_breaks_once_and_the_reviewer_gets_them(self):
+        import assemble
+        head = self.in_review()
+        self.qa_pass(head, write_break(self.run_dir))
+        run = self.run_dir / "run.md"
+        run.write_text(self.run_md.replace("- phase: review\n", "- phase: review\n- host: claude-code\n"
+                                           "- next action: await Reviewer review-01 (full)\n"))
+        with mock.patch.object(rounds, "run_breaks", return_value=[]):
+            self.assertEqual(self.stage("gate")[0], 0, self.error)
+        with self.assertRaisesRegex(assemble.Missing, "counterproof of r01 not run"):
+            assemble.assemble_request(self.run_dir, "Reviewer")
+        with mock.patch.object(rounds, "run_test", return_value=(0, "")) as ran:
+            first, again = self.stage("gate")[1], self.stage("gate")[1]
+            self.assertEqual(ran.call_args_list, [mock.call(mock.ANY, BREAK_TEST)])
+            self.assertTrue(first[-1].startswith("counterproof: break-1: survived; testTres; see "), first)
+            self.assertEqual(first, again)
+            self.stage("gate", "--rerun")
+            self.assertEqual(ran.call_count, 2)
+        text = assemble.assemble_request(self.run_dir, "Reviewer").read_text()
+        self.assertIn("- break-1: survived; testTres; see ", text)
+        self.assertIn("raise a `blocking` finding that starts with `break-<n>:`", text)
+
+    def test_red_gate_does_not_run_the_breaks(self):
+        self.qa_pass(self.in_review("exit 4"), write_break(self.run_dir))
+        with mock.patch.object(rounds, "run_breaks", side_effect=AssertionError("ran")):
+            self.assertEqual(self.stage("gate")[0], 0, self.error)
 
     def test_two_red_fixes_do_not_reach_the_reviewer_or_the_submission(self):
         import assemble

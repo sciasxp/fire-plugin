@@ -39,7 +39,8 @@ TICKET_TITLE = re.compile(r"^# (\S+) (.+?)\s*$", re.M)
 CONTRACT_N = re.compile(r"contract-r(\d+)\.md")
 BASE = re.compile(r"(\S+) @ ([0-9a-f]{7,40})")
 CRITERIA_REASK = ("report with - run, - round, - contract, - commit, - verdict: PASS|FAIL|BLOCKED and one "
-                  "line | En | result | evidence/r{nn}-<file> | per expectation; then answer "
+                  "line | En | result | evidence/r{nn}-<file> | per expectation, and ## Counterproof as in the "
+                  "first request; then answer "
                   "FIRE-DONE {output} or FIRE-BLOCKED {output}")
 
 
@@ -409,6 +410,12 @@ def _reviewer(run_dir: Path, variant: str | None) -> tuple[str, dict[str, str], 
               "contract_path": str(run_dir / run.get("contract", "")), "ticket": str(run_dir / "ticket.md"),
               "gate_log": str(log), "artifact_paths": ", ".join(f"`{p}`" for p in artifact_paths) or "-"}
     enabled = {"commit"}
+    ex = rounds.Run(run_dir)
+    if rounds.declared_breaks(ex):
+        if not (results := rounds.break_results(ex, commit)):
+            raise Missing(f"counterproof of r{round_id} not run at the last validated commit: run step.py gate")
+        fields["breaks"] = "\n".join(f"- {name}: {outcome}" for name, outcome in results)
+        enabled.add("counterproof")
     if fixes := re.findall(rf"^- \S+ quick fix r{round_id}: (\S+)\s*$", text, re.M):
         fields["fixes"] = ", ".join(f"`{c}`" for c in fixes)
         causes = sorted(run_dir.glob(f"gate-r{round_id}-fix-*.md"))

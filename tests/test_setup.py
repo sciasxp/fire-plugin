@@ -526,6 +526,11 @@ class SetupSkillTest(unittest.TestCase):
         approval = text.split("## 3. ", 1)[1].split("\n## ", 1)[0]
         self.assertIn("in the question itself", approval)
 
+    def test_red_verify_is_offered_and_recommended(self):
+        text = (ROOT / "skills/setup/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Ask whether to turn on `red: verify`, and recommend it", text)
+        self.assertIn("Do not run the tests with the break", (setup.SKILL / "requests/qa.md").read_text(encoding="utf-8"))
+
 
 if __name__ == "__main__":
     unittest.main()
