@@ -1505,6 +1505,21 @@ class ReviewTest(Base):
         code, output = self.run_script("review")
         self.assertEqual((code, output[0]), (0, "ok"), output)
 
+    def test_path_with_spaces_passes(self):
+        self.write_file(self.wt, "Demo App/My File.swift", "let a = 1\nlet b = 2\n")
+        self.prepare(["Demo App/My File.swift:1", "`Demo App/My File.swift:1-2`; Demo App/My File.swift:2"])
+        code, output = self.run_script("review")
+        self.assertEqual((code, output[0]), (0, "ok"), output)
+
+    def test_path_with_spaces_still_needs_an_existing_file_and_line(self):
+        self.write_file(self.wt, "Demo App/My File.swift", "let a = 1\n")
+        self.prepare(["Demo App/My File.swift:9", "see Demo App/My File.swift:1", "Demo App/My File.swift"])
+        code, output = self.run_script("review")
+        self.assertEqual(code, 1)
+        self.assertTrue(any(l.startswith("F1: Demo App/My File.swift:9 is outside the file") for l in output), output)
+        self.assertTrue(any(l.startswith("F2: see Demo App/My File.swift does not exist") for l in output), output)
+        self.assertTrue(any(l.startswith("F3: Location without path:line") for l in output), output)
+
     def test_location_without_line_missing_file_and_line_outside_fail(self):
         self.prepare(["Sources/A.swift", "Sources/Missing.swift:1", "Sources/A.swift:99"])
         code, output = self.run_script("review")

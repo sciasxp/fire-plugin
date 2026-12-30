@@ -123,7 +123,7 @@ PROPORTIONAL_NOTE = re.compile(
     r"^- \S+ proportional qa r(\d{2}): ([0-9a-f]{40})\.\.([0-9a-f]{40}) \(review-(\d{2})\)\s*$", re.M)
 INHERITED = re.compile(r"inherited r(\d{2})")
 NO_TARGET = "not checked: -"
-CITED_LOCATION = re.compile(r"`?([^\s:`]+):(\d+)(?:-(\d+))?`?")
+CITED_LOCATION = re.compile(r"`?([^\s:`][^:`]*):(\d+)(?:-(\d+))?`?")
 
 
 def review(ex: Run, report: str | None) -> tuple[list[str], list[str]]:
