@@ -113,6 +113,8 @@ class FireProcessContractTest(unittest.TestCase):
         self.assertIn("`git diff <base SHA> <V> | git patch-id --stable` equals that of `git diff <P> <S> | git "
                       "patch-id --stable`", TEARDOWN)
         self.assertIn("A different or empty patch-id refuses the teardown", TEARDOWN)
+        # The merge deleted the branch on origin: the proof comes from the base.
+        self.assertPattern(TEARDOWN, r"branch no longer on `origin`[^\n]*rounds\.py merged <run_dir>")
         self.assertIn("dismissed=<name>", SKILL)
         self.assertIn("compare the `identity:` line with the manifest", TEARDOWN)
         self.assertIn("dismissed=<name>", TEARDOWN)
@@ -1682,6 +1684,10 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(line, r"`minor` of type `ontology`[^|]*`deferred` with the reason "
                                  r"`docs-only`[^|]*without a new critique")
         self.assertNotRegex(line, r"(?:Any|Every) finding, `blocking` or `minor`, becomes Adjust")
+        # 20261229T204225Z: r5 and r6 only corrected explanatory text, one Planner and one Critic each.
+        # `unverifiable` stays out: it is about what QA measures.
+        self.assertPattern(line, r"wording-only `minor` of type `premise`, `contradiction` or `edge-case`: [^|]*"
+                                 r"`## Expectations`, `## Files`[^|]*stay the same[^|]*`docs-only: [^|]*In doubt[^|]*Adjust")
 
     def test_wording_only_premise_with_pass_becomes_errata_without_a_round(self):
         # R6 (PROJ-202): QA r02 gave PASS 19/19 with the premise "nil or .clear background" refuted (alpha 0); the
@@ -1843,8 +1849,8 @@ class AutodriveContractTest(unittest.TestCase):
         self.assertPattern(validation, r"`Approve without fixes` comes without a `fix` finding")
         self.assertPattern(validation, r"`deferred` only carries the reason `rewrites-history` or `docs-only`, at "
                                        r"`review-NN`; `docs-only`, at `contract`, only on a `minor` finding of "
-                                       r"type `ontology` \(check the Type in the critique\); `cap`, at the "
-                                       r"contract cap")
+                                       r"type `ontology`, `premise`, `contradiction` or `edge-case` \(check the Type "
+                                       r"in the critique\)[^;]*; `cap`, at the contract cap")
 
     def test_resume_does_not_reapply_a_pilot_already_in_the_journal(self):
         # I6: `gate:` does not carry the ref; the pilot-01.md of contract-r1 would pass for the `contract` gate of r2.
