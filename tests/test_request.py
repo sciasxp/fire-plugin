@@ -528,6 +528,8 @@ class AssembleTest(unittest.TestCase):
         self.assertRegex(text, r"Do not run the canonical gate \(`[^`]+`\), not even to diagnose: the "
                                r"Orchestrator runs it in the review")
         self.assertIn("do not cite the gate in `## Checks`", text)
+        self.assertRegex(text, r"Before removing existing code[^\n]*git -C /[^\n]* log -S [^\n]*"
+                               r"`- removed: [^\n]*keep the code\.")
         self.assertNotIn("diagnostic reason", text)
         self.assertNotRegex(text, r"\n- `make verify[^`]*`\n")
         self.assertNotIn("{{", text)

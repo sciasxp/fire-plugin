@@ -29,6 +29,8 @@ Files you may change:
 
 Change only these paths. Order of the round: write the focused test first, run `test` and see it fail, and only then, with that command already finished, write the code (a file written during the build may enter it and mask the red). The first commit of the round touches only `test_paths`; no code commit comes before it. In `## Red`, record the command that failed (the `test` one, with this run's resource: the script may run it again at that commit), the non-zero exit code, the full SHA of that commit and the test that failed (a compile error for a symbol that does not exist yet counts, say that is what it was). When no test is feasible before the code (refactor without behavior change, configuration, documentation, interface without a test), write `- red: waived — <reason>`; the waiver goes to the Orchestrator. A round that only changes tests does not need the section. An existing test only changes when the contract changes the behavior it covers; never delete or weaken a test to pass.
 
+Before removing existing code (a function, a type, a condition, a workaround), search for who uses it with `git -C {{directory}} grep -n <name>` and for why it exists with `git -C {{directory}} log -S '<excerpt>' --oneline -- <path>`, and write in `## Changes` the line `- removed: <what> — <uses found>; <why it existed, or reason not found>`. If a use or the reason still holds and `implementation.md` does not ask for the removal, keep the code.
+
 ```text
 Write the least code that fully meets the contract: fewer lines, never less care.
 Before writing, go down this list and stop at the first step that solves it:
