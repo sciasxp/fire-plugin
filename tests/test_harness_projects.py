@@ -28,7 +28,7 @@ def root_with_scenario(testcase: unittest.TestCase, scenario: dict | None) -> Pa
 
 def scenario(**overrides) -> dict:
     result = {"id": "projetos", "seed": 7, "invoke": "fire", "run_id": "20261021T120000Z", "host": "claude-code",
-              "ticket": {"key": "PROJ-92001", "source": "jira", "profile": "clear"},
+              "ticket": {"key": "PROJ-92001", "source": "github", "profile": "clear"},
               "repo": {"profile": "clean"}, "human": {"contract": ["aprovo"], "decision": [], "resume": []},
               "workers": {}, "capabilities": {}}
     result.update(overrides)

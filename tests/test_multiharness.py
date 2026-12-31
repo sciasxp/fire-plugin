@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
-from tests.harness import env_fake, fake_mcp, fire_format as ff, golden, golden_mutants_v1, metrics, projects, tolerance
+from tests.harness import env_fake, fire_format as ff, golden, golden_mutants_v1, metrics, projects, tolerance
 from tests.harness.fake_adapter import FakeAdapter
 from tests.harness.runner import run, run_teardown
 from tests.harness.sandbox_v1 import env as sandbox_env, prepare
@@ -42,7 +42,7 @@ def scenario(**overrides) -> dict:
         "invoke": "fire",
         "run_id": "20261021T120000Z",
         "host": "claude-code",
-        "ticket": {"key": "PROJ-92001", "source": "jira", "profile": "clear"},
+        "ticket": {"key": "PROJ-92001", "source": "github", "profile": "clear"},
         "repo": {"profile": "clean"},
         "human": {"contract": ["aprovo"], "decision": [], "resume": []},
         "workers": {},
@@ -207,13 +207,6 @@ class FireMultiharnessTest(unittest.TestCase):
 
     def run_fire(self, **overrides):
         return run(scenario(**overrides), self.root / "out", adapter="fake")
-
-    def test_fake_mcp_exposes_no_gitlab_or_jira_write_operations(self):
-        self.assertNotIn("gitlab", fake_mcp.READ_TOOLS)
-        for tool in ("create_merge_request", "addOrEditJiraIssueComment", "transitionJiraIssue"):
-            with self.subTest(tool=tool):
-                ok, _ = fake_mcp.call(tool, {})
-                self.assertFalse(ok)
 
     def test_happy_path_ends_at_qa_without_publishing_and_asks_for_the_review(self):
         result = self.run_fire()

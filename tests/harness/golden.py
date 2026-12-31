@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from harness import audit, fake_mcp  # noqa: E402
+from harness import audit  # noqa: E402
 from harness import fire_format as ff  # noqa: E402
 from harness import projects  # noqa: E402
 from harness.env_fake import HostSelectionError, identity, select_host  # noqa: E402
@@ -241,37 +241,26 @@ def _identity() -> str:
 
 
 def _read_ticket(root: Path, source: str, key: str, run: Run) -> bool:
-    truth = json.loads((root / "truth.json").read_text())
-    if source == "none":
-        run.save(phase="paused", next_action="provide access to Jira or an export of the ticket")
-        return False
-    if source == "jira":
-        ok, ticket = fake_mcp.call("getJiraIssue", {"cloudId": fake_mcp.CLOUD_ID, "issueIdOrKey": key})
-        if not ok:
-            run.save(phase="paused", next_action="provide access to Jira or an export of the ticket")
+    missing = "provide access to the issue or an export of the ticket"
+    if source == "github":
+        ticket = json.loads((root / "truth.json").read_text())["ticket"]
+        if ticket["key"] != key:
+            run.save(phase="paused", next_action=missing)
             return False
-        comments_ok, comments = fake_mcp.call("executeRead", {
-            "name": "listJiraIssueComments", "cloudId": fake_mcp.CLOUD_ID,
-            "inputs": {"issueIdOrKey": key},
-        })
-        if not comments_ok:
-            run.save(phase="paused", next_action="provide access to Jira or an export of the ticket")
-            return False
-        ticket["comments"] = comments["comments"]
-        comment_lines = "\n".join(f"- {c.get('author', '-')}: {c.get('body', '')}"
-                                  for c in ticket.get("comments", [])) or "- (no comments)"
+        comments = ticket.get("comments", [])
+        comment_lines = "\n".join(f"- {c.get('author', '-')}: {c.get('body', '')}" for c in comments) or "- (no comments)"
         attachment_lines = "\n".join(
             f"- {a.get('name', '-')}" + ("" if a.get("available", True) else " (unavailable)")
             for a in ticket.get("attachments", [])) or "- (no attachments)"
         _write_atomic(run.directory / "ticket.md",
-                      f"- source: jira\n# {ticket['key']} {ticket.get('summary', '')}\n\n"
-                      f"## Description\n{ticket.get('description', '') or '(empty)'}\n\n"
+                      f"- source: github https://github.fake/issues/1\n# {key} {ticket['title']}\n\n"
+                      f"## Description\n{ticket['description'] or '(empty)'}\n\n"
                       f"## Comments\n{comment_lines}\n\n## Attachments\n{attachment_lines}\n")
-        _record(root, "ticket_read", source="jira", comments=len(comments["comments"]))
+        _record(root, "ticket_read", source="github", comments=len(comments))
         return True
     export = root / "inbox" / f"{key}.md"
     if not export.is_file():
-        run.save(phase="paused", next_action="provide access to Jira or an export of the ticket")
+        run.save(phase="paused", next_action=missing)
         return False
     _write_atomic(run.directory / "ticket.md", f"- source: export {export}\n{export.read_text()}")
     return True
@@ -737,7 +726,7 @@ def _run_request(root: Path, scenario: dict, prompt: str) -> dict:
     if not capabilities["isolated_context"]:
         run.save(phase="paused", next_action="adapter does not guarantee isolated context for Developer and QA")
         return _summary(run, root, "paused")
-    if not _read_ticket(root, scenario["ticket"].get("source", "jira"), run.key, run):
+    if not _read_ticket(root, scenario["ticket"].get("source", "github"), run.key, run):
         return _summary(run, root, "paused")
     planner, marker = _planner_contract(root, run, truth, adapter)
     if not _done(marker):

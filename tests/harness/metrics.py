@@ -37,8 +37,7 @@ def compute(results: list[dict]) -> dict:
                     totals["checks"] += 1
                 elif operation == "dismiss":
                     totals["dismissals"] += 1
-                elif operation in ("push", "create_merge_request", "addOrEditJiraIssueComment",
-                                   "transitionJiraIssue"):
+                elif operation in ("push", "create_pull_request", "comment_issue", "edit_issue"):
                     totals["external_effects"] += 1
         simctl = root / "simctl.json"
         if simctl.exists():

@@ -2,7 +2,7 @@
 
 A visual ticket is one that cites a prototype (design link, embedded image or image attachment) or has an appearance criterion (color, shape, size, position, material). Everything in the skill applies; this file only says what else the Orchestrator does in stage 1, step 3, after writing `ticket.md`.
 
-1. Download each image attachment from Jira to `<run_dir>/design/`: the ids come from `getJiraIssue` with `fields: ["attachment"]`; call `executeRead` with `name: "downloadJiraIssueAttachment"`, `cloudId` at the top level and `inputs: {attachmentId, outputPath}`, and run the returned `downloadCommand`.
+1. Copy to `<run_dir>/design/` each image the human gave as a file, in the request or next to the ticket's file. An image that is only a URL in the issue stays `(unavailable)`: `collect.py` does not download it, so ask the human for the file when an appearance criterion depends on it.
 2. Export each cited design node through the host's design connector (Figma MCP): the node image to `design/<node>.png` and, to `design/<node>.md`, the properties the ticket does not give (radius, color, height, margin) and, per frame element, the layout: horizontal and vertical sizing (`FIXED`, `FILL` or `HUG`), padding, spacing between items, auto layout direction and constraints, with color and typography variables and styles by name. The Planner takes from there the class of each row of the `Appearance` table (`requests/planner.md`); a frame without auto layout keeps the constraints and the remark `no auto layout`.
 3. In `## Attachments` of `ticket.md`, give each reference the relative path or the exact reason for the failure:
 

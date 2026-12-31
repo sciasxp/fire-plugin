@@ -21,7 +21,7 @@ En Claude Code:
 - macOS o Linux. Windows solo mediante WSL, sin probar.
 - `git` y Python 3.9 o posterior. Los scripts usan solo la biblioteca estándar.
 - Un repositorio git con pruebas automatizadas. Sin ellas, el setup se niega a continuar.
-- Opcionales: `gh` para issues de GitHub, `glab` para issues de GitLab, la integración de Atlassian para tickets de Jira, Xcode para el simulador de iOS.
+- Opcionales: `gh` para issues de GitHub, Xcode para el simulador de iOS.
 
 ## Primera ejecución
 
@@ -32,7 +32,7 @@ En Claude Code:
    claude --permission-mode acceptEdits --settings ~/.config/fire/sessions/<name>.json
    ```
 
-3. Pide la tarea: `/fire:fire <tarea>`. Puede ser un texto, la ruta de un archivo, una issue de GitHub o de GitLab, o un ticket de Jira.
+3. Pide la tarea: `/fire:fire <tarea>`. Puede ser un texto, la ruta de un archivo o una issue de GitHub. Si el ticket está en otra herramienta, pega su texto o pásalo en un archivo.
 4. Aprueba, ajusta o rechaza el contrato. Después vienen la implementación, las pruebas y las rondas de corrección.
 5. Con la entrega lista, publica la rama a tu manera y pide `Fire teardown <RUN_ID>`, que elimina el worktree.
 
@@ -81,7 +81,7 @@ Las tareas eran distintas, así que la tabla no compara los modos. Lo que más p
 ## Límites
 
 - Todavía no hubo una ejecución real en Linux: allí solo se ejecutó la suite de pruebas.
-- La recolección desde GitLab solo se probó con respuestas simuladas, y la de Jira no se probó.
+- GitHub es el único gestor de issues que lee.
 - Las ejecuciones reales cubrieron Node, Swift Package y Xcode. En Go, Rust y Gradle solo se probó la detección, con repositorios sintéticos.
 - Fire solo funciona en Claude Code.
 - Una ejecución iniciada en una versión mayor del plugin puede no reanudarse en otra.

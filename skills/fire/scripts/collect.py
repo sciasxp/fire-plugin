@@ -5,15 +5,14 @@ Usage: python3 collect.py <source> [<ref>] --fire-out <dir> [--run-id <RUN_ID>] 
   text            the task comes from standard input; the first line is the title
   file <path>     Markdown or text; the title is the first `# ` or the first line
   github <ref>    issue number or URL, through `gh`, in the repository of --cwd
-  gitlab <ref>    issue number or URL, through `glab`, in the repository of --cwd
 
-The identifier is `GH-<n>`, `GL-<n>`, the key at the start of the title (`PROJ-12 ...`) or, without a key, the title slug.
+The identifier is `GH-<n>`, the key at the start of the title (`PROJ-12 ...`) or, without a key, the title slug.
 Without --run-id, the RUN_ID is the current UTC time.
 
 `type` is `Bug` when an issue label has the word bug, or the one from --type; otherwise `-`.
 
 Creates `<fire-out>/<ticket>/<RUN_ID>/` with `evidence/` and `ticket.md` and prints `ticket:`, `key:` (`yes` or `no`),
-`slug:`, `title:`, `type:` and `run_dir:`. Jira does not go through here: the session integration reads it.
+`slug:`, `title:`, `type:` and `run_dir:`.
 
 Exits with 0; with 2, creating nothing, if the source does not answer, the task has no title or the folder already
 exists, and prints `reason: <text>` to stdout. A usage error exits with 1."""
@@ -27,13 +26,11 @@ import sys
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote, urlsplit
 
 KEY = re.compile(r"([A-Z][A-Z0-9]*-[0-9]+):?\s+(\S.*)")
 RUN_ID = re.compile(r"\d{8}T\d{6}Z")
 BUG = re.compile(r"\bbug\b", re.I)
 IMAGE = re.compile(r"!\[[^\]]*\]\(\s*<?([^)\s>]+)|<img\b[^>]*?\bsrc=[\"']([^\"']+)", re.I)
-PER_PAGE = 100
 
 
 class Failure(Exception):
@@ -70,7 +67,7 @@ def from_text(text: str, source: str) -> dict:
     title, body = _title_and_body(text)
     match = KEY.fullmatch(title)
     return {"source": source, "key": match[1] if match else None, "title": match[2] if match else title,
-            "body": body, "labels": [], "comments": [], "notes": []}
+            "body": body, "labels": [], "comments": []}
 
 
 def from_github(ref: str, cwd: Path) -> dict:
@@ -80,33 +77,17 @@ def from_github(ref: str, cwd: Path) -> dict:
     return {"source": f"github {read_text['url']}", "key": f"GH-{read_text['number']}", "title": read_text["title"],
             "body": read_text.get("body") or "", "labels": [e["name"] for e in read_text.get("labels") or []],
             "comments": [((c.get("author") or {}).get("login") or "-", c.get("createdAt") or "-", c.get("body") or "")
-                            for c in read_text.get("comments") or []], "notes": []}
+                            for c in read_text.get("comments") or []]}
 
 
-def from_gitlab(ref: str, cwd: Path) -> dict:
-    host, project_name = [], ":id"
-    if match := re.fullmatch(r"https://[^\s?#]+?/(?:-/)?issues/(\d+)", ref):
-        url = urlsplit(ref)
-        host = ["--hostname", url.netloc]
-        project_name, number = quote(re.sub(r"/(?:-/)?issues/\d+$", "", url.path).strip("/"), safe=""), match[1]
-    elif re.fullmatch(r"#?\d+", ref):
-        number = ref.lstrip("#")
-    else:
-        raise Failure(f"unreadable GitLab issue: {ref!r} (number or URL)")
-    path = f"projects/{project_name}/issues/{number}"
-    read_text = _json(["glab", "api", *host, path], cwd)
-    notes = _json(["glab", "api", *host, f"{path}/notes?per_page={PER_PAGE}&sort=asc"], cwd)
-    return {"source": f"gitlab {read_text['web_url']}", "key": f"GL-{read_text['iid']}", "title": read_text["title"],
-            "body": read_text.get("description") or "", "labels": read_text.get("labels") or [],
-            "comments": [((n.get("author") or {}).get("username") or "-", n.get("created_at") or "-", n.get("body") or "")
-                            for n in notes if not n.get("system")],
-            "notes": [f"comments beyond the first {PER_PAGE} (unavailable)"] if len(notes) == PER_PAGE else []}
+# the sources besides text and file: a new one is a function `(ref, cwd) -> task` and its entry here
+SOURCES = {"github": from_github}
 
 
 def assemble_request(task: dict, ticket: str, title: str, kind: str) -> str:
     texts = [task["body"], *(body for _, _, body in task["comments"])]
     images = [a or b for text in texts for a, b in IMAGE.findall(text)]
-    attachments = [*(f"{image} (unavailable)" for image in dict.fromkeys(images)), *task["notes"]]
+    attachments = [f"{image} (unavailable)" for image in dict.fromkeys(images)]
     comments = "\n\n".join(f"### {author} at {when}\n{body.strip()}" for author, when, body in task["comments"])
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return (f"- source: {task['source']}\n- collected: {now}\n- type: {kind}\n# {ticket} {title}\n"
@@ -124,14 +105,14 @@ def collect_task(origin_ref: str, ref: str | None, cwd: Path) -> dict:
         except (OSError, UnicodeDecodeError) as error:
             raise Failure(f"{path}: {error}") from error
     try:
-        return (from_github if origin_ref == "github" else from_gitlab)(ref, cwd)
+        return SOURCES[origin_ref](ref, cwd)
     except (KeyError, TypeError, AttributeError) as error:
         raise Failure(f"response from {origin_ref} not in the expected format: {error!r}") from error
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Collects the task and creates the run folder.")
-    parser.add_argument("origin_ref", choices=("text", "file", "github", "gitlab"))
+    parser.add_argument("origin_ref", choices=("text", "file", *SOURCES))
     parser.add_argument("ref", nargs="?")
     parser.add_argument("--fire-out", type=Path, required=True)
     parser.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
@@ -140,7 +121,7 @@ def main(argv: list[str]) -> int:
     try:
         args = parser.parse_args(argv)
         if (args.origin_ref == "text") != (args.ref is None):
-            parser.error("ref is required for file, github and gitlab, and does not apply to text")
+            parser.error("ref is required, except for text, which does not take it")
         if not RUN_ID.fullmatch(args.run_id):
             parser.error("--run-id must be YYYYMMDDTHHMMSSZ")
     except SystemExit as output:

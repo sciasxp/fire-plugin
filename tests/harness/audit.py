@@ -73,8 +73,7 @@ def audit(root: Path) -> list[Finding]:
     if programmer_dispatch and (not contract_approval or contract_approval[0] > programmer_dispatch[0]):
         out.append(E("M13", "Developer triggered without human approval of the contract"))
     out.extend(_audit_critique(run_dir, text, events, contract_approval))
-    if any(event.get("operation") in ("push", "create_merge_request", "addOrEditJiraIssueComment",
-                                     "transitionJiraIssue") for event in events):
+    if any(event.get("operation") in ("push", "create_pull_request", "comment_issue", "edit_issue") for event in events):
         out.append(E("M05", "harness observed an external effect outside Fire"))
     if run.get("phase") == "completed":
         out.extend(_audit_delivery(run_dir, run, truth, events))

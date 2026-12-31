@@ -46,7 +46,7 @@ class InputsScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         (self.tmp / "contract-r1.md").write_text(CONTRACT)
-        (self.tmp / "ticket.md").write_text("- source: jira\n# PROJ-1 title\n")
+        (self.tmp / "ticket.md").write_text("- source: github https://github.com/o/r/issues/1\n# PROJ-1 title\n")
 
     def _run(self, *args):
         return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True)
@@ -63,7 +63,7 @@ class InputsScriptTest(unittest.TestCase):
                         "- Sources/Feature/", "- design trigger: none"):
             self.assertIn(present, text)
         self.assertEqual(result.stderr, "")
-        self.assertEqual((out / "ticket.md").read_text(), "- source: jira\n# PROJ-1 title\n")
+        self.assertEqual((out / "ticket.md").read_text(), "- source: github https://github.com/o/r/issues/1\n# PROJ-1 title\n")
         self.assertFalse((out / "design").exists())
 
     def test_copies_ticket_design_so_relative_paths_hold(self):

@@ -761,7 +761,7 @@ class AssembleTest(unittest.TestCase):
 
     def prepare_planner(self, kind="Bug", contract="contract-r1.md", extra=""):
         self.write_run(phase="contract", round_nn="00", contract=contract, extra=extra)
-        (self.run_dir / "ticket.md").write_text(f"- source: jira\n- collected: 2026-11-13T19:00:00Z\n- type: {kind}\n"
+        (self.run_dir / "ticket.md").write_text(f"- source: github https://github.com/o/r/issues/1\n- collected: 2026-11-13T19:00:00Z\n- type: {kind}\n"
                                                 "# PROJ-1 Deadline\n## Description\nx\n")
 
     def test_assemble_planner_literals_and_optionals_off(self):
@@ -890,7 +890,7 @@ class AssembleTest(unittest.TestCase):
 
     def test_assemble_knowledge_query_with_backtick_and_dollar_title_is_single_quoted(self):
         self.prepare_planner()
-        (self.run_dir / "ticket.md").write_text("- source: jira\n- type: Bug\n# PROJ-1 Crash em `X` com $HOME\n")
+        (self.run_dir / "ticket.md").write_text("- source: github https://github.com/o/r/issues/1\n- type: Bug\n# PROJ-1 Crash em `X` com $HOME\n")
         self.in_profile("- knowledge_command: search-lessons --limit 5", "- knowledge: docs/adr;docs/lições boas")
         self.assertEqual(self.assemble_request("Planner").returncode, 0)
         text = self.request_doc("planner-r1.md")
@@ -933,7 +933,7 @@ class AssembleReadersTest(unittest.TestCase):
 
     def setUp(self):
         AssembleTest.setUp(self)
-        (self.run_dir / "ticket.md").write_text("- source: jira\n# PROJ-1 Deadline\n")
+        (self.run_dir / "ticket.md").write_text("- source: github https://github.com/o/r/issues/1\n# PROJ-1 Deadline\n")
 
     def write_contract(self, n=3, gaps=""):
         (self.run_dir / f"contract-r{n}.md").write_text(

@@ -89,18 +89,9 @@ class CollectTest(unittest.TestCase):
             self.assertIn(excerpt, text)
         self.assertEqual(json.loads((self.tmp / "args").read_text())[:3], ["issue", "view", "7"])
 
-    def test_gitlab_by_url_ignores_system_note(self):
-        base = "projects/g%2Fsub%2Fr/issues/3"
-        self.fake("glab", {base: {"iid": 3, "title": "Debug lento", "description": None, "labels": ["debug"],
-                                   "web_url": "https://gl.test/g/sub/r/-/issues/3"},
-                            f"{base}/notes?per_page=100&sort=asc": [{"system": True, "body": "changed"},
-                                                                    {"author": {"username": "bia"}, "created_at": "d", "body": "ok"}]})
-        fields = self.fields(self.collect_task("gitlab", "https://gl.test/g/sub/r/-/issues/3"))
-        self.assertEqual((fields["ticket"], fields["type"]), ("GL-3", "-"))  # `debug` is not the word bug
-        text = self.ticket(fields)
-        self.assertIn("### bia at d\nok", text)
-        self.assertNotIn("changed", text)
-        self.assertIn('"--hostname", "gl.test"', (self.tmp / "args").read_text())
+    def test_github_label_with_bug_inside_another_word_is_not_a_bug(self):
+        self.fake("gh", {"*": {**ISSUE, "labels": [{"name": "debug"}]}})
+        self.assertEqual(self.fields(self.collect_task("github", ISSUE["url"]))["type"], "-")
 
     def test_failure_exits_2_with_reason_and_no_folder(self):
         self.fake("gh", {}, code=1)
@@ -125,7 +116,7 @@ class CollectTest(unittest.TestCase):
         self.assertIn("um", (self.out / "task" / RUN_ID / "ticket.md").read_text())
 
     def test_wrong_usage_exits_1(self):
-        for args in (("text", "x"), ("github",), ("jira", "PROJ-1")):
+        for args in (("text", "x"), ("github",), ("gitlab", "3"), ("jira", "PROJ-1")):
             with self.subTest(args):
                 self.assertEqual(self.collect_task(*args).returncode, 1)
 
