@@ -2388,7 +2388,11 @@ class FireOpenSheetTest(unittest.TestCase):
     def test_repository_checked_by_the_sheet(self):
         self.assertIn("by the `repository:` and `origin:` lines of `open`, without another command", SKILL)
 
+    def test_contract_revision_without_new_code_goes_back_to_qa(self):
+        self.assertRegex(SKILL, r"Contract revision without new code[^\n]*`round-NN-qa-contract-rM\.md`[^\n]*`evidence-contract-rM/`"
+                                r"[^\n]*new QA")
+
     def test_size(self):
         self.assertLessEqual(len(CORE.encode()), 43600)
-        self.assertLessEqual(len(SKILL.encode()), 74600)  # with the stages; +1000: the stage table and its reading rules
+        self.assertLessEqual(len(SKILL.encode()), 75400)  # with the stages; +800: the contract revision without new code
         self.assertLessEqual(len(ADAPTER_FILES["claude-code"].encode()), 10248)

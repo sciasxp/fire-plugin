@@ -144,6 +144,31 @@ class HerdrTest(unittest.TestCase):
         self.assertEqual([run[i + 1] for i, word in enumerate(run) if word == "--add-dir"], [beside])
         self.assertEqual(json.loads((self.run_dir / ".herdr" / "t9.json").read_text())["add_dir"], [beside])
 
+    def test_recruit_keeps_the_developer_out_of_the_folder_of_the_runs(self):
+        trees = str(self.tmp / "trees")
+        for name, expected in (("f1-dev-r01", [trees]), ("f1-dev-r01-sub", [trees]), ("f1-qa-r01", [str(self.tmp / "run"), trees])):
+            with self.subTest(name):
+                if not (self.tmp / "config/sessions/demo.json").exists():
+                    self.session(json.dumps({"permissions": {"additionalDirectories": [str(self.tmp / "run"), trees]}}))
+                Path(str(self.state) + ".log").unlink(missing_ok=True)
+                self.queues(run=[r({"address": "t9"})], get=[self.get()], wait=[r({"status": "idle"})])
+                done = self.herdr("recruit", str(self.run_dir), "--name", name, "--cwd", str(self.cwd),
+                                  "--model", "sonnet", "--effort", "high")
+                self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+                run = self.calls()[0]
+                settings = json.loads(run[run.index("--settings") + 1])
+                self.assertEqual(settings["permissions"]["additionalDirectories"], expected)
+
+    def test_recruit_lets_the_worker_read_the_repository(self):
+        self.session(json.dumps({"permissions": {"allow": ["Bash(npm test *)"]}}))
+        with (self.run_dir / "project.md").open("a") as file:
+            file.write("- repository: /repos/demo\n")
+        self.queues(run=[r({"address": "t9"})], get=[self.get()], wait=[r({"status": "idle"})])
+        self.assertEqual(self.recruit().returncode, 0)
+        run = self.calls()[0]
+        self.assertEqual(json.loads(run[run.index("--settings") + 1])["permissions"]["allow"],
+                         ["Bash(npm test *)", "Read(//repos/demo/**)"])
+
     def test_recruit_does_not_start_a_worker_with_an_unreadable_session_file(self):
         for text in ("{", "[]"):
             with self.subTest(text):

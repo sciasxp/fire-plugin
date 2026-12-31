@@ -503,7 +503,7 @@ class SetupSkillTest(unittest.TestCase):
         # measured: `cd` with git or with a redirection, and `$?`, always ask, whatever the rules
         requests = {file.name: file.read_text(encoding="utf-8") for file in (ROOT / "skills/fire/requests").glob("*.md")}
         self.assertIn("git -C <directory>", requests["common.md"])
-        for form in ("shell variable", "`for` loop", "`$(...)`", "`find -exec`", "`python3 -c`", "file editing tools"):
+        for form in ("shell variable", "`for` loop", "`$(...)`", "`find -exec`", "No backtick or `$` in a search pattern", "`python3 -c`", "file editing tools"):
             self.assertIn(form, requests["common.md"])
         for name, text in requests.items():
             with self.subTest(request=name):

@@ -30,7 +30,7 @@ Output: one line per problem, or `ok`, and last `result: approved|failed`. Exits
 Format `fire-measurements/1` (JSON; measurements in pt on iOS and dp on Android, window coordinates, origin at the top
 left; sRGB colors 0–255):
 
-    {"format": "fire-measurements/1", "commit": "<SHA>", "platform": "ios|android",
+    {"format": "fire-measurements/1", "commit": "<SHA>", "platform": "ios|android|macos",
      "variant": {"mode": "glass", "system": "iOS 27.2"}, "view": "<screen>", "capture": "evidence/rNN-<name>.png",
      "screen": {"width": 402, "height": 874},
      "safe_area": {"top": 62, "bottom": 34, "left": 0, "right": 0},
@@ -61,7 +61,7 @@ CLASSES = ("fixed", "relative", "free")
 DIMENSIONS = ("mode", "system", "screen", "font", "language", "theme")
 COLUMNS = ["mode", "element", "property", "class", "value", "source"]
 ROLES = ("container", "control", "text", "image", "system")
-MINIMUM_TARGET = {"ios": 44.0, "android": 48.0}
+MINIMUM_TARGET = {"ios": 44.0, "android": 48.0, "macos": 0.0}  # macOS: only the `minimum target` of the contract
 TOL_GEOMETRY, TOL_COLOR, TOL_FONT, SLACK = 1.0, 2.0, 0.5, 0.5
 # Minimum overlap depth: the touch area extended to the platform minimum (Compose, 48 dp) and the text line box
 # go up to 4 dp over the neighbor without visible overlap (Android probe, 2026-11-27).
@@ -542,7 +542,7 @@ def integrity(m: Measurements, declared: dict[str, float] | None = None,
     safe_side = (s["left"], s["top"], m.width - s["right"], m.height - s["bottom"])
     minimum = MINIMUM_TARGET.get(m.platform or "")
     if minimum is None:
-        problems.append(f"{m}: platform {m.platform!r}, expected ios or android")
+        problems.append(f"{m}: platform {m.platform!r}, expected ios, android or macos")
     judged = [k for k, e in m.elements.items() if e.get("role") not in ("container", "system")]
     in_scope = {k for k in judged if scope is None or k in scope or m.ancestors(k) & scope}
     for key, element in m.elements.items():

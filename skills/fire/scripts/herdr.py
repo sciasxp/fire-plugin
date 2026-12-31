@@ -15,7 +15,8 @@ worker, for the cases the other commands leave undecided.
 
 `recruit` starts `claude` with the settings of the session `/fire:setup` wrote for the project of `<run_dir>/project.md`
 (`<config>/sessions/<name>.json`) and `acceptEdits`, so the worker has the permissions of the Orchestrator's session; without
-that file, the worker inherits the user's settings. It runs `hc run` (one new attempt if it fails), checks `foreground.pid`, `foreground.cwd` and `parent`, writes
+that file, the worker inherits the user's settings. Every worker may also read the repository, and the Developer (`-dev` in
+the name) loses the folders that contain `<run_dir>`. It runs `hc run` (one new attempt if it fails), checks `foreground.pid`, `foreground.cwd` and `parent`, writes
 `<run_dir>/.herdr/<t>.json` and the note `recruitment <t>: ...` in `## Notes` and waits for the boot. `trust` answers
 the trust dialog approved at the gate (`down`, cursor checked on "Yes", `enter`) and waits for the boot again. `send`
 checks the worker and the request's `directory:`, sends the two lines and confirms the start, with a single resend, only
@@ -51,6 +52,7 @@ MINIMUM = (0, 1, 23)
 # the `hc` server starts the worker with its own environment: these come from the Orchestrator's when set
 PASSED = ("PATH", "CLAUDE_CONFIG_DIR", "JAVA_HOME", "ANDROID_HOME", "DEVELOPER_DIR")
 NAME = re.compile(r"[a-z0-9_-]{1,32}")
+DEVELOPER = re.compile(r"-dev(-|$)")
 DIALOGS = (("Accessing workspace:", "Yes, I trust this folder", "folder"),
             ("Trust this folder?", "Yes, I trust this folder", "folder"),
             ("Adding a new directory:", "Yes, add it", "extra directory"))
@@ -224,7 +226,15 @@ def recruit(a: argparse.Namespace) -> int:
         try:
             own = json.loads(session.read_text(encoding="utf-8"))
             settings = {**own, **SETTINGS, "enabledPlugins": {**own.get("enabledPlugins", {}), **SETTINGS["enabledPlugins"]}}
-            covered = own.get("permissions", {}).get("additionalDirectories", [])
+            rules = dict(own.get("permissions", {}))
+            covered = rules.get("additionalDirectories", [])
+            if DEVELOPER.search(a.name) and covered:  # the Developer does not receive the run_dir
+                covered = rules["additionalDirectories"] = [root for root in covered if not inside(str(run_dir), root)]
+            repository = project.load(run_dir / "project.md").get("repository", "")
+            if repository:  # Planner, Critic and Pilot start in the run_dir: without the rule, reading the repository asks
+                rules["allow"] = [*rules.get("allow", []), f"Read(/{os.path.abspath(os.path.expanduser(repository))}/**)"]
+            if rules:
+                settings["permissions"] = rules
         except (OSError, ValueError, AttributeError, TypeError) as error:  # without it the worker would lose the denied push
             return pause(f"unreadable session settings {session}: {error}", "write the session settings again with /fire:setup")
         mode = ["--permission-mode", "acceptEdits"]

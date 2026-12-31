@@ -367,6 +367,12 @@ class Evaluate(Base):
         self.assertEqual(len(problems), 1, problems)
         self.assertTrue(problems[0].startswith("m1.json: ") and "minimum 44.0" in problems[0], problems)
 
+    def test_macos_has_no_minimum_target_of_its_own(self):
+        data = measurements(platform="macos")
+        data["elements"]["B"]["frame"] = [16, 526, 368, 20]
+        self.assertEqual(self.evaluate([SCOPE], data), [])
+        self.assertIn("expected ios, android or macos", self.evaluate([SCOPE], measurements(platform="web"))[0])
+
     def test_integrity_only_in_the_table_scope(self):
         """PROJ-308: truncated label of the bottom navigation, outside what the ticket changes, does not fail."""
         data = measurements()
