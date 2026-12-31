@@ -58,7 +58,8 @@ class ParallelTest(unittest.TestCase):
         self._modulo("test_empty")
         result = self._run_it()
         self.assertEqual(result.returncode, 1)
-        self.assertIn("NO TESTS RAN", result.stdout)  # unittest exits with rc 5 and the unit counts as a failure
+        # since Python 3.12 unittest exits with 5 and prints NO TESTS RAN; before, it exits with 0 and the summary says NO TESTS
+        self.assertIn("NO TESTS", result.stdout)
 
     def test_folder_without_tests_exits_1(self):
         result = self._run_it()

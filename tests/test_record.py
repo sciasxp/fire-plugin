@@ -248,7 +248,9 @@ class RecordTest(unittest.TestCase):
                 self.assertEqual(record.normalize(argv), argv)
 
     def test_cli_accepts_gate_in_the_middle_and_writes_the_canonical_order(self):
-        other = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        other = Path(temporary.name)
         (other / "run.md").write_text(RUN, encoding="utf-8")
         (other / "pilot-01.md").write_text("# Pilot\n- gate: contract\n", encoding="utf-8")
         meio = ["--decision", "approval", "contract-r1", "--gate", "contract", "Approve.",

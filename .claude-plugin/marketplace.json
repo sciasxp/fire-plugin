@@ -1,5 +1,6 @@
 {
   "name": "fire-plugin",
+  "description": "Fire: takes a task in any git repository to a validated delivery.",
   "owner": { "name": "sciasxp" },
   "plugins": [{ "name": "fire", "source": "./" }]
 }
