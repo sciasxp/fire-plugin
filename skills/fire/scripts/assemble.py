@@ -548,7 +548,7 @@ def _host_literals(host: str) -> str | None:
     file = TEMPLATES / "hosts" / f"{host}.md"
     if host and file.is_file():
         return file.read_text(encoding="utf-8")
-    adapter = next((path for path in project.external_adapters() if path.stem == host), None)
+    adapter = next((path for path in project.adapters() if path.stem == host), None)
     if adapter is None or not adapter.is_file():
         return None
     section = re.search(r"^## Request literals[ \t]*\n(.*?)(?=^## |\Z)", adapter.read_text(encoding="utf-8"), re.M | re.S)

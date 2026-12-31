@@ -142,7 +142,7 @@ class PlatformsTest(unittest.TestCase):
     def test_jvm_gradle_hosts_asks_to_confirm_the_wrapper_in_the_qualification(self):
         hosts = project.load(PLATFORMS / "jvm-gradle.md")["## Hosts"]
         self.assertIn(
-            "- `claude-code`: the probe repeats the wrapper in the worker's environment. Confirm that the "
+            "- `claude-code`, `herdr`: the probe repeats the wrapper in the worker's environment. Confirm that the "
             "Developer runs `./gradlew` without a permission prompt and with a compatible JDK.", hosts)
 
     def test_jvm_gradle_probe_uses_the_wrapper(self):

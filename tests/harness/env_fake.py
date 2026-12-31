@@ -15,6 +15,7 @@ HARNESS = Path(__file__).resolve().parent
 DEFAULT_RUNTIME = "com.apple.CoreSimulator.SimRuntime.iOS-26-0"
 DEFAULT_DEVICE_TYPE = "com.apple.CoreSimulator.SimDeviceType.iPhone-17"
 DEFAULT_HOST_SIGNALS = {
+    "herdr": ("HC_TERMINAL_SOCKET", "HC_TERMINAL_ID"),
     "fake-host": ("FAKE_HOST_SOCKET", "FAKE_HOST_ID"),
 }
 

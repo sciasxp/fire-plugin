@@ -146,7 +146,7 @@ class FireProcessContractTest(unittest.TestCase):
                 self.assertIn(f"`{capability}`", ADAPTERS_README)
 
     def test_every_adapter_has_fixed_form_and_the_nine_capabilities(self):
-        self.assertEqual(set(ADAPTER_FILES), {"claude-code"})
+        self.assertEqual(set(ADAPTER_FILES), {"claude-code", "herdr"})
         self.assertEqual(set(ff.HOSTS), set(ADAPTER_FILES))  # the auditor does not flag M03 on an installed host
         for host, text in ADAPTER_FILES.items():
             with self.subTest(host=host):
@@ -156,9 +156,16 @@ class FireProcessContractTest(unittest.TestCase):
                 rows = re.findall(r"^\| `([^`]+)` \| (yes|no) \|", text, re.M)
                 self.assertEqual([name for name, _ in rows], list(CAPABILITIES))
 
-    def test_adapters_outside_the_skill_come_from_the_open_sheet(self):
+    def test_every_adapter_has_literals_and_the_status_of_the_matrix(self):
+        for host, text in ADAPTER_FILES.items():
+            with self.subTest(host=host):
+                status = re.search(r"(?m)^Status: (.+)$", text.split("\n## ", 1)[0])[1]
+                self.assertIn(f"| `{host}` | {status} |", ADAPTERS_README)
+                self.assertTrue((ROOT / "skills/fire/requests/hosts" / f"{host}.md").is_file())
+
+    def test_adapters_come_from_the_open_sheet(self):
         self.assertIn("`adapter: <host> | <status> | <detected or -> | <path>`", SKILL)
-        self.assertIn("one not `supported` is only for an explicit request", SKILL)
+        self.assertIn("one not `supported` is only for the explicit qualification request", SKILL)
         for line in ("`Status: supported`", "`Signal: <VAR>;<VAR>`", "`## Request literals`"):
             self.assertIn(line, ADAPTERS_README)
 
@@ -173,9 +180,12 @@ class FireProcessContractTest(unittest.TestCase):
         for host, text in ADAPTER_FILES.items():
             with self.subTest(host=host):
                 detection = text.split("Detection:")[1].split("\n")[0]
+                signal = re.search(r"(?m)^Signal: (.+)$", text.split("\n## ", 1)[0])
                 if "explicit only" in detection:
                     self.assertNotIn(host, env_fake.DEFAULT_HOST_SIGNALS)
+                    self.assertIsNone(signal)
                 else:
+                    self.assertEqual(tuple(signal[1].split(";")), env_fake.DEFAULT_HOST_SIGNALS[host])
                     for key in env_fake.DEFAULT_HOST_SIGNALS[host]:
                         self.assertIn(f"`{key}`", detection)
 
@@ -2280,8 +2290,15 @@ class FireStepWrapperAdapterTest(unittest.TestCase):
         self.assertNotIn("Agent(name=", cc)
         self.assertIn("`agent:` line", cc)
 
-    def test_single_supported_adapter_does_not_open_the_host_gate(self):
-        self.assertIn("a single installed adapter, already `supported`: use it, without asking", SKILL)
+    def test_without_a_signal_the_default_host_does_not_open_the_gate(self):
+        self.assertIn("No signal: use `claude-code`, without asking", SKILL)
+        self.assertIn("Without an explicit host, only the `supported` ones count", SKILL)
+
+    def test_herdr_only_cites_commands_of_its_script(self):
+        text = ADAPTER_FILES["herdr"]
+        self.assertEqual(set(re.findall(r"`herdr\.py (\w+)", text)),
+                         {"check", "show", "recruit", "trust", "send", "wait", "dismiss"})
+        self.assertIn("`python3 <skill>/scripts/herdr.py`", text)
 
     def test_claude_code_only_stops_an_active_worker(self):
         dismiss = ADAPTER_FILES["claude-code"].split("## Dismiss", 1)[1]

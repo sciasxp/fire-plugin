@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 PROTOCOL = "fire/2"
-HOSTS = ("claude-code",)
+HOSTS = ("claude-code", "herdr")
 PHASES = ("collect", "contract", "critique", "awaiting-contract", "worktree", "build", "qa",
           "awaiting-decision", "delivery", "review", "completed", "paused", "closed")
 GATES = {"awaiting-contract": "contract", "awaiting-decision": "decision", "paused": "resume"}

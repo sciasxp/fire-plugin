@@ -39,6 +39,8 @@ Each adapter declares:
 ```markdown
 # <Host>
 
+Status: <supported or in qualification>
+Signal: <VAR>;<VAR>
 Detection: <verifiable signal or explicit only>
 Preconfiguration: <permissions and tools needed before the run>
 
@@ -62,20 +64,20 @@ Preconfiguration: <permissions and tools needed before the run>
 ## Ask
 ```
 
+- `Status: supported`: only this value makes it usable in normal Fire; any other leaves it for `Fire qualify`.
+- `Signal: <VAR>;<VAR>`: environment variables that identify the host. `step.py open` prints `detected` when all have a value. Without the line, the host is explicit only. `claude-code` is the default when no signal is detected.
+
+To add a host to the skill: `adapters/<host>.md`, its literals in `requests/hosts/<host>.md`, its mechanical steps, if any, in `scripts/`, where the session file already allows them, and a line in the table below.
+
 An adapter is only supported after passing the skill's conformance criteria and the native validation in the host. A host not yet `supported` is qualified in its own session with the explicit request `Fire qualify <Host> for <ticket>` and a dedicated ticket: `qualification` mode, without delivery effects; the seal only comes after the evidence is reviewed.
 
 ## Adapters outside the skill
 
-`~/.config/fire/adapters/<host>.md` adds a host without changing the plugin; with the same name, the skill's holds. The file has the fixed form above plus two header lines and one section:
-
-- `Status: supported`: only this value makes it usable in normal Fire. Whoever writes the adapter answers for the qualification; any other value leaves it for `Fire qualify`.
-- `Signal: <VAR>;<VAR>`: environment variables that identify the host. `step.py open` prints `detected` when all have a value. `Signal: explicit only` when there is none.
-- `## Request literals`: text `request.py assemble` appends to every request, in place of `requests/hosts/<host>.md`.
-
-Scripts the adapter needs live next to it. `step.py open` prints one `adapter:` line per file, with the path to read.
+`~/.config/fire/adapters/<host>.md` adds a host without changing the plugin; with the same name, the skill's holds. The file has the fixed form above plus the section `## Request literals`: text `request.py assemble` appends to every request, in place of `requests/hosts/<host>.md`. Whoever writes the adapter answers for the qualification. Scripts it needs live next to it.
 
 ## Support status
 
 | Host | Status | Evidence |
 | --- | --- | --- |
 | `claude-code` | supported | Qualified with a complete run on macOS: QA PASS, workers in isolated context, probe without a permission prompt attested by the human and teardown done. |
+| `herdr` | in qualification | `herdr.py` tested with a fake `hc`; no complete run yet. |

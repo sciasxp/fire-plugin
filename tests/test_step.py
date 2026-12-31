@@ -77,7 +77,8 @@ class OpenTest(unittest.TestCase):
             f"repository: {self.repo}",
             "trust: waived (profile outside the repository)",
             "verified: -",
-            "origin: https://example/r.git"])
+            "origin: https://example/r.git",
+            *(line for line in sheet.splitlines() if line.startswith("adapter: "))])
         (self.tmp / "copy.md").write_text(body)
         self.assertEqual(project.load(self.tmp / "copy.md"), project.load_profile(self.profiles / "demo-uikit.md"))
 
@@ -143,7 +144,17 @@ class OpenTest(unittest.TestCase):
         result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles), env={**self.env, **variables})
         self.assertEqual(result.returncode, 0, result.stderr)
         sheet = result.stdout.partition("--- profile ---\n")[0]
-        return [line for line in sheet.splitlines() if line.startswith("adapter:")]
+        return [line for line in sheet.splitlines() if line.startswith("adapter:") and str(project.ADAPTERS) not in line]
+
+    def test_open_lists_the_skills_adapters_and_detects_herdr_by_its_two_variables(self):
+        for variables, detected in (({}, "-"), ({"HC_TERMINAL_ID": "t1"}, "-"),
+                                    ({"HC_TERMINAL_ID": "t1", "HC_TERMINAL_SOCKET": "s"}, "detected")):
+            with self.subTest(variables):
+                env = {**self.env, "HC_TERMINAL_ID": "", "HC_TERMINAL_SOCKET": "", **variables}
+                lines = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles), env=env).stdout.splitlines()
+                self.assertIn(f"adapter: claude-code | supported | - | {project.ADAPTERS / 'claude-code.md'}", lines)
+                self.assertTrue(any(re.fullmatch(rf"adapter: herdr \| (un)?supported \| {detected} \| \S+/herdr\.md", line)
+                                    for line in lines), lines)
 
     def test_open_lists_the_external_adapters_with_status_and_signal(self):
         self.assertEqual(self.adapter_lines(), [])

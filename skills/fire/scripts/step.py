@@ -8,7 +8,8 @@ default only for an empty variable), `plugin:` (the plugin manifest version, or 
 `repository:`, `trust:` (`waived`, with the profile outside the repository; `approved`; or `pending <hash>`, followed
 by one `command: <field>: <value>` line per profile command), `verified:` (`<SHA> <date>` of the green baseline of
 `setup.py check` with these commands, or `-`), `origin:`, `permission:` (only with `CLAUDE_PID`), one
-`adapter: <host> | <supported or unsupported> | <detected or -> | <path>` line per adapter in `<config>/adapters` and,
+`adapter: <host> | <supported or unsupported> | <detected or -> | <path>` line per adapter, of the skill or of
+`<config>/adapters`, and,
 after `--- profile ---`, the profile with all fields; it only reads, writes nothing, and exits with 0. The identity
 comes before any profile lookup: if it is unavailable, exits with 2 and prints only
 `reason: identity unavailable: <detail>`. Without a single valid profile, exits with 2 and prints to stdout `reason:
@@ -208,7 +209,7 @@ def _cli_open(cwd: Path, name: str | None, profiles: Path) -> int:
     repository = Path(data["repository"]).expanduser()
     lines = [f"identity: {who}", f"profile: {chosen}", roots(), plugin(), f"repository: {repository}",
               *trust(chosen, data), f"verified: {project.verified(data)}", origin(repository), permission(),
-              *(project.adapter_line(file, os.environ) for file in project.external_adapters()), "--- profile ---",
+              *(project.adapter_line(file, os.environ) for file in project.adapters()), "--- profile ---",
               *(f"- {field}: {data[field]}" for field in (*project.FIELDS, *project.OPTIONAL_FIELDS)),
               "## Stack", data["stack"]]
     print("\n".join(line for line in lines if line is not None))

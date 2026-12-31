@@ -178,10 +178,10 @@ def config_dir() -> Path:
     return Path(os.environ.get("FIRE_CONFIG") or Path.home() / ".config" / "fire")
 
 
-def external_adapters() -> list[Path]:
-    """The adapters in `<config>/adapters`, without the ones the skill has: with the same name, the skill's holds."""
-    return [file for file in sorted((config_dir() / "adapters").glob("*.md"))
-            if SLUG.fullmatch(file.stem) and not (ADAPTERS / file.name).exists()]
+def adapters() -> list[Path]:
+    """The skill's adapters and the ones in `<config>/adapters`: with the same name, the skill's holds."""
+    return [file for folder in (ADAPTERS, config_dir() / "adapters") for file in sorted(folder.glob("*.md"))
+            if SLUG.fullmatch(file.stem) and (folder == ADAPTERS or not (ADAPTERS / file.name).exists())]
 
 
 def adapter_line(file: Path, environment) -> str:

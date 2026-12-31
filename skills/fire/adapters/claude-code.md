@@ -1,6 +1,7 @@
 # Claude Code
 
-Detection: explicit only; model variables and the presence of the `claude` binary do not safely identify a Claude Code session.
+Status: supported
+Detection: explicit only; without another signal it is the default. The `claude` binary does not identify the session.
 Preconfiguration: open the session in the main checkout with `claude --permission-mode acceptEdits --settings ~/.config/fire/sessions/<name>.json`, the file `/fire:setup` writes. Without that file, open it with `--add-dir <FIRE_WORKTREE_ROOT> --add-dir <FIRE_OUT>`, `--permission-mode acceptEdits` and an allowlist of shell, `git`, `make`, the `tools` of the project's platform, the executable of the profile's `test` and `gate` commands (for example `./gradlew`), `printenv` and `/bin/ps`, without auto or bypass mode. Add `--settings '{"autoCompactWindow":400000}'`: the limit in the repository's `.claude/settings.local.json` may be lower and would make QA compact in the middle of the validation. The workers inherit the settings file, that limit and the session's `permissionMode`. A permission prompt appears only to the human; the worker does not notice it and returns a normal result. That is why the probe is still mandatory, and the human attests that no prompt appeared during it.
 
 | Capability | Value | Operational rule |
@@ -43,7 +44,7 @@ Terminal requires the return line in the transcript and the validated `output`. 
 
 ## Dismiss
 
-After validating the `output`: with `worker: stopped`, the worker already ended; do not call `TaskStop` and record `<label>=dismissed=<name>`. With `worker: active`, end the worker with `TaskStop(<agent id>)` and record the same. The QA kept between rounds of the same revision is only dismissed when the contract changes or on completion. 
+After validating the `output`: with `worker: stopped`, the worker already ended; do not call `TaskStop` and record `<label>=dismissed=<name>`. With `worker: active`, end the worker with `TaskStop(<agent id>)` and record the same. The QA kept between rounds of the same revision is only dismissed when the contract changes or on completion.
 
 ## Ask
 

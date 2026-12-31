@@ -79,4 +79,4 @@ The `gate` (`app:testDebugUnitTest`) runs every test of `src/test`, without a pl
 
 ## Hosts
 
-- `claude-code`: the probe repeats the wrapper in the worker's environment. Confirm that the Developer runs `./gradlew` without a permission prompt and with a compatible JDK.
+- `claude-code`, `herdr`: the probe repeats the wrapper in the worker's environment. Confirm that the Developer runs `./gradlew` without a permission prompt and with a compatible JDK.

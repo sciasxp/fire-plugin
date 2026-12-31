@@ -83,7 +83,7 @@ Las tareas eran distintas, así que la tabla no compara los modos. Lo que más p
 - Todavía no hubo una ejecución real en Linux: allí solo se ejecutó la suite de pruebas.
 - GitHub es el único gestor de issues que lee.
 - Las ejecuciones reales cubrieron Node, Swift Package y Xcode. En Go, Rust y Gradle solo se probó la detección, con repositorios sintéticos.
-- Fire solo funciona en Claude Code.
+- Fire solo funciona en Claude Code. En un terminal de Herdr puede ejecutar cada agente en un terminal propio, pero ese adaptador sigue en calificación y una ejecución normal no lo usa.
 - Una ejecución iniciada en una versión mayor del plugin puede no reanudarse en otra.
 
 ## Perfil del proyecto
