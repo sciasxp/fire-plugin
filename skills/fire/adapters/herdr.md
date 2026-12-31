@@ -1,6 +1,6 @@
 # Herdr
 
-Status: in qualification
+Status: supported
 Signal: HC_TERMINAL_SOCKET;HC_TERMINAL_ID
 Detection: `HC_TERMINAL_SOCKET` and `HC_TERMINAL_ID` set (terminal of Herdr.app, served by herdr-core `hc`). `HERDR_ENV` belongs to the TUI's `herdr` CLI, another server; this adapter does not use it.
 Preconfiguration: the Orchestrator is a Claude Code in a Herdr terminal, with `hc` (herdr-core 0.1.23 or later) on the `PATH`, opened with the command `/fire:setup` prints. The worker is another `claude` process and does not inherit the Orchestrator's arguments: `herdr.py recruit` starts it in `acceptEdits` with `~/.config/fire/sessions/<name>.json`, the same rules and the same denied push. Without that file, the worker inherits the mode and the rules of the user's settings, and the push is not denied: say so to the human before the first worker. The `permission:` line of `step.py open` is about the Orchestrator only and does not pause. The `hc` server gives the worker a minimal environment; `recruit` passes the Orchestrator's `PATH`, `CLAUDE_CONFIG_DIR`, `JAVA_HOME`, `ANDROID_HOME` and `DEVELOPER_DIR` and checks them. A `--cwd` never trusted opens Claude Code's folder trust dialog; a subfolder of a trusted folder opens without it, so trusting `FIRE_OUT` once covers every `run_dir`.
@@ -12,7 +12,7 @@ Preconfiguration: the Orchestrator is a Claude Code in a Herdr terminal, with `h
 | `blocking_wait` | no | `send` returns when the request starts; follow the state in Verify. Claude Code may end the turn while waiting for a background job and open another when the job ends. |
 | `detectable_absence` | yes | Require the proof of absence below: `state: finished` in `hc get` and the recorded PID ended. |
 | `confirmable_cancel` | yes | `hc kill` is synchronous and returns `state: finished`; apply the same proof of absence before recording `dismissed=`. |
-| `isolated_context` | yes | Each worker is a new `claude` process, without the Orchestrator's history. It inherits the global configuration (CLAUDE.md, rules, skills, hooks). Never ask the worker to describe its own context. |
+| `isolated_context` | yes | Each worker is a new `claude` process, without the Orchestrator's history. It inherits the global configuration (CLAUDE.md, rules, skills, hooks). Never ask the worker to describe its own context. Known limit: the session file gives every worker read access to `FIRE_OUT`, so the Developer could open `<run_dir>`; its request and its recruitment never carry that path. |
 | `external_verification` | yes | `hc get <t> --json` answers any process of the user through the herdr-core socket. Record the addresses, so another session can check `state` and `status`. |
 | `guaranteed_worker_access` | no | Run the probe before the first round. A trust dialog follows the `trust` gate (see Recruit). A permission prompt leaves the worker `blocked` and pauses the run, also in auto drive: the refusal of such commands only covers the Orchestrator's session. |
 | `notify` | no | `hc` has no command that notifies the human; `pilot.md` is enough. |
@@ -71,4 +71,4 @@ Use `AskUserQuestion` in the Orchestrator's session, never in the workers: one q
 
 ## Qualification
 
-The transport was qualified in the previous protocol, with a complete run on macOS and later runs. In `fire/2` only `herdr.py` was exercised, with a fake `hc`: the header stays `in qualification` until a run on this adapter reaches the QA `PASS` and the teardown.
+Qualified in `fire/2` with a complete run on macOS: trust gate, probe, Planner, Developer and QA in terminals of their own, formal QA `PASS` and teardown with proof of absence of every worker. The `PASS` came after the human revised the expectation on the Developer's inputs, to accept the contract's file name in the request and the known limit of `isolated_context`. Permission prompts stopped workers four times on read-only commands, each answered by the human. Not exercised: a fix round after a code `FAIL`, a resume with the Orchestrator closed, auto drive and the review.

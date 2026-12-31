@@ -83,7 +83,7 @@ The tasks were different, so the table does not compare modes. What weighs most 
 - No real run on Linux yet: there, only the test suite was run.
 - GitHub is the only issue tracker it reads.
 - The real runs covered Node, Swift Package and Xcode. For Go, Rust and Gradle, only the detection was tested, on synthetic repositories.
-- Fire works only in Claude Code. In a Herdr terminal it can run each agent in a terminal of its own, but that adapter is still in qualification and a normal run does not use it.
+- Fire works only in Claude Code. In a Herdr terminal, a normal run puts each agent in a terminal of its own.
 - A run started in one major version of the plugin may not resume in another.
 
 ## Project profile

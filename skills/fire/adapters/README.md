@@ -80,4 +80,4 @@ An adapter is only supported after passing the skill's conformance criteria and 
 | Host | Status | Evidence |
 | --- | --- | --- |
 | `claude-code` | supported | Qualified with a complete run on macOS: QA PASS, workers in isolated context, probe without a permission prompt attested by the human and teardown done. |
-| `herdr` | in qualification | `herdr.py` tested with a fake `hc`; no complete run yet. |
+| `herdr` | supported | Qualified with a complete run on macOS: formal QA PASS and teardown done with proof of absence. Limits and what was not exercised are in "Qualification" of `herdr.md`. |
