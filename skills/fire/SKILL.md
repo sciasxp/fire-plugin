@@ -51,11 +51,11 @@ Fire is self-contained: do not load skills from other ticket, build, review or r
 
 ## Adapter selection
 
-1. An explicit host request beats detection: read `adapters/<host>.md` and record that host in `run.md`.
+1. An explicit host request beats detection: read `adapters/<host>.md` and record that host in `run.md`. Adapters outside the skill come from `step.py open`, one `adapter: <host> | <status> | <detected or -> | <path>` line each; one not `supported` is only for an explicit request.
 2. Without an explicit host, read the `Detection` signals of the installed adapters. Exactly one signal selects its host.
-3. For normal Fire, require `supported` in `adapters/README.md`. The only exception is the explicit qualification request: accept only the selected host not yet `supported` and a dedicated ticket. Record `mode: qualification` in the manifests before starting workers. A `supported` host does not use the exception; it does not change the status to `supported`. In normal Fire, a detected host that is not `supported` does not pause: present the `host` gate with only the `supported` adapters. An explicit host that is not `supported` in normal Fire: present the same gate, without creating the run.
-4. No signal and a single installed adapter, already `supported`: use it, without asking. Otherwise, no signal, more than one signal or a missing adapter requires an explicit host: present the `host` gate with the installed adapters; without a valid answer, pause without creating the run.
-5. The run records the host at the start and never changes adapter during the run.
+3. For normal Fire, require `supported`, in `adapters/README.md` or that line. The only exception is the explicit qualification request: accept only the selected host not yet `supported` and a dedicated ticket. Record `mode: qualification` in the manifests before starting workers. A `supported` host does not use the exception. In normal Fire, a detected host that is not `supported` does not pause: present the `host` gate with only the `supported` adapters; an explicit one, the same, without creating the run.
+4. No signal and a single installed adapter, already `supported`: use it, without asking; external ones do not count. Otherwise present the `host` gate; without a valid answer, pause without creating the run.
+5. The run records the host at the start and never changes adapter.
 
 ## Project selection
 

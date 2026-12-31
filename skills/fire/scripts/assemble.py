@@ -2,8 +2,8 @@
 """Assembles a role's request from the template in `skills/fire/requests/` and the run files.
 
 The template has `{{name}}` fields and `{{#name}}...{{/name}}` blocks, kept only when the condition holds. To the filled
-text, `assemble` appends `requests/common.md` and `requests/hosts/<host>.md` and writes the request to
-`<run_dir>/requests/`. The caller is `request.py assemble`, which checks the written file before sending.
+text, `assemble` appends `requests/common.md` and the host's literals (`requests/hosts/<host>.md` or, for an adapter
+outside the skill, its `## Request literals`) and writes the request to `<run_dir>/requests/`. The caller is `request.py assemble`, which checks the written file before sending.
 
 For the Critic, the Reviewer and the Pilot, the excerpts the skill also uses (the `contract-rN-critique.md` template, the
 `review-NN.md` one, the autodrive policy and caps, the `pilot-NN.md` template) are read from the skill on each request:
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import appearance
 import final
+import project
 import request
 import rounds
 
@@ -542,6 +543,18 @@ def _pilot(run_dir: Path, variant: str | None, gate: str) -> tuple[str, dict[str
     return f"pilot-{nn}", fields, enabled
 
 
+def _host_literals(host: str) -> str | None:
+    """The host's literals: the skill's file or the `## Request literals` section of the external adapter."""
+    file = TEMPLATES / "hosts" / f"{host}.md"
+    if host and file.is_file():
+        return file.read_text(encoding="utf-8")
+    adapter = next((path for path in project.external_adapters() if path.stem == host), None)
+    if adapter is None or not adapter.is_file():
+        return None
+    section = re.search(r"^## Request literals[ \t]*\n(.*?)(?=^## |\Z)", adapter.read_text(encoding="utf-8"), re.M | re.S)
+    return section[1] if section else None
+
+
 CONTEXTS = {"Planner": _planner, "Probe": _probe, "Developer": _developer, "QA": _qa,
              "Critic": _critic, "Reviewer": _reviewer, "Pilot": _pilot}
 
@@ -559,8 +572,8 @@ def assemble_request(run_dir: Path, role: str, variant: str | None = None, note:
                          else "--gate only applies to the Pilot")
     run, _ = request.read_run(run_dir)
     host = run.get("host", "")
-    host_literals = TEMPLATES / "hosts" / f"{host}.md"
-    if not host or not host_literals.is_file():
+    host_literals = _host_literals(host)
+    if host_literals is None:
         raise request.Usage(f"host without literals: {host or '-'}")
     name, fields, enabled = (_quick_fix(run_dir) if fix else _pilot(run_dir, variant, gate) if gate
                              else CONTEXTS[role](run_dir, variant))
@@ -579,8 +592,8 @@ def assemble_request(run_dir: Path, role: str, variant: str | None = None, note:
     text = fill(template.read_text(encoding="utf-8"), fields, enabled).rstrip()
     # the shell of the worker's commands is the session's
     shell = {"zsh"} if os.path.basename(os.environ.get("SHELL", "")) == "zsh" else set()
-    for extra in (TEMPLATES / "common.md", host_literals):
-        if content := fill(extra.read_text(encoding="utf-8"), {}, shell).strip():
+    for extra in ((TEMPLATES / "common.md").read_text(encoding="utf-8"), host_literals):
+        if content := fill(extra, {}, shell).strip():
             text += f"\n\n{content}"
     file = run_dir / "requests" / f"{name}.md"
     file.parent.mkdir(exist_ok=True)

@@ -156,6 +156,12 @@ class FireProcessContractTest(unittest.TestCase):
                 rows = re.findall(r"^\| `([^`]+)` \| (yes|no) \|", text, re.M)
                 self.assertEqual([name for name, _ in rows], list(CAPABILITIES))
 
+    def test_adapters_outside_the_skill_come_from_the_open_sheet(self):
+        self.assertIn("`adapter: <host> | <status> | <detected or -> | <path>`", SKILL)
+        self.assertIn("one not `supported` is only for an explicit request", SKILL)
+        for line in ("`Status: supported`", "`Signal: <VAR>;<VAR>`", "`## Request literals`"):
+            self.assertIn(line, ADAPTERS_README)
+
     def test_matrix_records_evidence_for_each_supported_host(self):
         for line in ADAPTERS_README.splitlines():
             cells = [c.strip() for c in line.split("|")]

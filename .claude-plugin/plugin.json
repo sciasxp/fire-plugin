@@ -1,6 +1,6 @@
 {
   "name": "fire",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Takes a task in any git repository to a validated delivery, with a live panel of the run.",
   "author": { "name": "sciasxp" },
   "license": "MIT",

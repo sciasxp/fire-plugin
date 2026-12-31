@@ -64,6 +64,16 @@ Preconfiguration: <permissions and tools needed before the run>
 
 An adapter is only supported after passing the skill's conformance criteria and the native validation in the host. A host not yet `supported` is qualified in its own session with the explicit request `Fire qualify <Host> for <ticket>` and a dedicated ticket: `qualification` mode, without delivery effects; the seal only comes after the evidence is reviewed.
 
+## Adapters outside the skill
+
+`~/.config/fire/adapters/<host>.md` adds a host without changing the plugin; with the same name, the skill's holds. The file has the fixed form above plus two header lines and one section:
+
+- `Status: supported`: only this value makes it usable in normal Fire. Whoever writes the adapter answers for the qualification; any other value leaves it for `Fire qualify`.
+- `Signal: <VAR>;<VAR>`: environment variables that identify the host. `step.py open` prints `detected` when all have a value. `Signal: explicit only` when there is none.
+- `## Request literals`: text `request.py assemble` appends to every request, in place of `requests/hosts/<host>.md`.
+
+Scripts the adapter needs live next to it. `step.py open` prints one `adapter:` line per file, with the path to read.
+
 ## Support status
 
 | Host | Status | Evidence |

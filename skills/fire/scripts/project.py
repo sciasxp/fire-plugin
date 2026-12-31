@@ -65,6 +65,7 @@ COMMAND_FIELDS = ("test", "gate", "setup", "teardown", "command_wrapper",
                      "knowledge_command")
 IN_REPOSITORY = Path(".fire") / "project.md"
 PLATFORMS = Path(__file__).resolve().parent.parent / "platforms"
+ADAPTERS = PLATFORMS.parent / "adapters"
 PLATFORM_FIELDS = ("platform", "id", "tools", "probe", "placeholder", "profile_fields")
 # profile fields the platform may require to be filled; in the other profiles they are `-`
 PLATFORM_PROFILE_FIELDS = ("xcodeproj",)
@@ -89,6 +90,7 @@ WRAPPING_BACKTICKS = re.compile(r"`([^`]*)`")
 PLACEHOLDER = re.compile(r"(?<!\$)\{[A-Z_]+\}")
 PROJECT_NOTE = re.compile(r"^- \S+ project: (\S+)(?: from (.+?))?\s*$")
 SLUG = re.compile(r"[a-z0-9-]+")
+VARIABLES = re.compile(r"[A-Z_][A-Z0-9_]*(;[A-Z_][A-Z0-9_]*)*")
 LOWERCASE = re.compile(r"[a-z]+")
 BASES = re.compile(r"-|[^\s;]+(;[^\s;]+)*")
 TOOLS = re.compile(r"[a-z0-9._-]+(;[a-z0-9._-]+)*")
@@ -172,8 +174,30 @@ def load(path: Path) -> dict[str, str]:
 
 
 def config_dir() -> Path:
-    """`$FIRE_CONFIG` or `~/.config/fire`: profiles, platforms and approvals of the person using Fire."""
+    """`$FIRE_CONFIG` or `~/.config/fire`: profiles, platforms, adapters and approvals of the person using Fire."""
     return Path(os.environ.get("FIRE_CONFIG") or Path.home() / ".config" / "fire")
+
+
+def external_adapters() -> list[Path]:
+    """The adapters in `<config>/adapters`, without the ones the skill has: with the same name, the skill's holds."""
+    return [file for file in sorted((config_dir() / "adapters").glob("*.md"))
+            if SLUG.fullmatch(file.stem) and not (ADAPTERS / file.name).exists()]
+
+
+def adapter_line(file: Path, environment) -> str:
+    """`adapter: <host> | <status> | <detected or -> | <path>`, from the `Status:` and `Signal:` lines of the header.
+
+    `Signal` is a list of variables separated by `;`: the host is detected when all have a value. An unreadable file
+    comes out as `unsupported`."""
+    try:
+        header = file.read_text(encoding="utf-8").split("\n## ", 1)[0]
+    except (OSError, UnicodeDecodeError):
+        header = ""
+    fields = dict(re.findall(r"(?m)^(Status|Signal): *(.*?) *$", header))
+    signal = fields.get("Signal", "")
+    detected = VARIABLES.fullmatch(signal) and all(environment.get(name) for name in signal.split(";"))
+    status = "supported" if fields.get("Status") == "supported" else "unsupported"
+    return f"adapter: {file.stem} | {status} | {'detected' if detected else '-'} | {file}"
 
 
 def from_repository(path: Path) -> bool:

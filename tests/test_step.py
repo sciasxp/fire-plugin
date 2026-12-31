@@ -133,6 +133,38 @@ class OpenTest(unittest.TestCase):
                 with self.assertRaises(step.Unavailable):
                     step.identity(system, path)
 
+    def external_adapter(self, host: str, header: str) -> Path:
+        file = Path(self.env["HOME"]) / ".config/fire/adapters" / f"{host}.md"
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(f"# {host}\n\n{header}\n## Discover\nStatus: supported\n")
+        return file.resolve()
+
+    def adapter_lines(self, **variables: str) -> list[str]:
+        result = self.open_run("--cwd", str(self.repo), "--profiles", str(self.profiles), env={**self.env, **variables})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        sheet = result.stdout.partition("--- profile ---\n")[0]
+        return [line for line in sheet.splitlines() if line.startswith("adapter:")]
+
+    def test_open_lists_the_external_adapters_with_status_and_signal(self):
+        self.assertEqual(self.adapter_lines(), [])
+        file = self.external_adapter("other-host", "Status: supported\nSignal: OTHER_SOCKET;OTHER_ID\n")
+        self.assertEqual(self.adapter_lines(), [f"adapter: other-host | supported | - | {file}"])
+        self.assertEqual(self.adapter_lines(OTHER_SOCKET="s", OTHER_ID=""),
+                         [f"adapter: other-host | supported | - | {file}"])
+        self.assertEqual(self.adapter_lines(OTHER_SOCKET="s", OTHER_ID="t1"),
+                         [f"adapter: other-host | supported | detected | {file}"])
+
+    def test_open_external_adapter_is_only_supported_by_its_header(self):
+        file = self.external_adapter("other-host", "Signal: explicit only\n")
+        self.assertEqual(self.adapter_lines(), [f"adapter: other-host | unsupported | - | {file}"])
+        self.external_adapter("other-host", "Status: in qualification\nSignal: OTHER_ID\n")
+        self.assertEqual(self.adapter_lines(OTHER_ID="1"), [f"adapter: other-host | unsupported | detected | {file}"])
+
+    def test_open_ignores_an_external_adapter_with_the_name_of_the_skills_or_out_of_format(self):
+        for host in ("claude-code", "README", "Other_Host"):
+            self.external_adapter(host, "Status: supported\nSignal: OTHER_ID\n")
+        self.assertEqual(self.adapter_lines(OTHER_ID="1"), [])
+
     def test_open_with_name(self):
         result = self.open_run("--cwd", str(self.tmp), "--name", "demo-uikit", "--profiles", str(self.profiles))
         self.assertEqual(result.returncode, 0, result.stderr)

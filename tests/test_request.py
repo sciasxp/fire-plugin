@@ -478,6 +478,7 @@ class AssembleTest(unittest.TestCase):
 
     def setUp(self):
         RequestTest.setUp(self)
+        self.config = self.run_dir.parents[1] / "config"
         self.write_run()
         (self.run_dir / "project.md").write_text(PROFILE)
         (self.run_dir / "environment.md").write_text(
@@ -503,7 +504,8 @@ class AssembleTest(unittest.TestCase):
         args = [sys.executable, str(SCRIPT), "assemble", str(self.run_dir), role, *options]
         if note is not None:
             args += ["--note", "-"]
-        return subprocess.run(args, capture_output=True, text=True, input=note, env={**os.environ, "SHELL": shell})
+        return subprocess.run(args, capture_output=True, text=True, input=note,
+                              env={**os.environ, "SHELL": shell, "FIRE_CONFIG": str(self.config)})
 
     def real_use(self) -> str:
         platform = Path(request.__file__).parents[1] / "platforms" / "generic.md"
@@ -609,6 +611,31 @@ class AssembleTest(unittest.TestCase):
         result = self.assemble_request()
         self.assertEqual(result.returncode, 2)
         self.assertIn("host without literals: other", result.stderr)
+
+    def external_adapter(self, host, text):
+        (self.config / "adapters").mkdir(parents=True, exist_ok=True)
+        (self.config / "adapters" / f"{host}.md").write_text(text)
+
+    def test_assemble_appends_the_literals_of_an_external_adapter(self):
+        self.write_run(host="other")
+        self.external_adapter("other", "# Other\n\nStatus: supported\n\n## Request\nNot for the worker.\n\n"
+                                       "## Request literals\n\nWait for the build.\n\nSecond literal.\n\n## Ask\nNo.\n")
+        result = self.assemble_request()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(self.request_doc().rstrip().endswith("Wait for the build.\n\nSecond literal."), self.request_doc()[-300:])
+        self.assertNotIn("Not for the worker", self.request_doc())
+
+    def test_assemble_external_adapter_without_the_literals_section_exits_2(self):
+        self.write_run(host="other")
+        self.external_adapter("other", "# Other\n\nStatus: supported\n")
+        result = self.assemble_request()
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("host without literals: other", result.stderr)
+
+    def test_assemble_keeps_the_skills_literals_over_an_external_adapter(self):
+        self.external_adapter("claude-code", "## Request literals\n\nReplaced.\n")
+        self.assertEqual(self.assemble_request().returncode, 0)
+        self.assertNotIn("Replaced.", self.request_doc())
 
     def prepare_qa(self, build_note=True):
         self.write_run(phase="qa", notes="- 2026-11-13T19:30:00Z build r01: rounds.py 0\n" if build_note else "")
