@@ -353,6 +353,16 @@ class HerdrTest(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout)
         self.assertEqual(done.stdout.strip(), f"FIRE-DONE {output}")
 
+    def test_wait_matches_the_marker_that_opens_the_answer_with_either_bullet(self):
+        # measured: Claude Code draws `●` or `⏺`, and the border of a side panel may close the line
+        output = self.inputs / "review-01.md"
+        for bullet in "⏺●":
+            for text, code in ((f"FIRE-DONE {output}", 0), (f"FIRE-BLOCKED {output} no simulator", 1)):
+                with self.subTest(bullet=bullet, text=text):
+                    self.queues(get=[self.get(status="done")], read=[r(f"{bullet} {text}      │\n\n  Verdict.\n")])
+                    done = self.wait_for(output, "0.5")
+                    self.assertEqual((done.returncode, done.stdout.strip().strip("⏺● ")), (code, text))
+
     def test_wait_blocked_returns_1_with_the_reason(self):
         output = self.inputs / "round-01-build.md"
         self.queues(get=[self.get(status="idle")], read=[r(f"⏺ FIRE-BLOCKED {output} no simulator\n")])

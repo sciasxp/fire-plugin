@@ -353,11 +353,11 @@ def send(a: argparse.Namespace) -> int:
 
 
 def wait_marker(a: argparse.Namespace) -> int:
-    # Claude Code only puts `⏺` on the first paragraph; in a long answer the marker comes indented and without it. The
+    # Claude Code only puts the bullet (`⏺` or `●`) on the first paragraph; in a long answer the marker comes indented and without it. The
     # echo of the request and markers of another output do not match. `working` with the output written: a background shell
     # of the worker may keep it `working` after the marker. `done`/`idle` without a marker is waiting (a background job).
     output = re.escape(a.output)
-    marker = re.compile(rf"^\s*(?:⏺\s+)?(FIRE-DONE {output}\s*(?:│\s*)?|FIRE-BLOCKED {output}(?:\s.*)?)$")
+    marker = re.compile(rf"^\s*(?:[⏺●]\s+)?(FIRE-DONE {output}\s*(?:│\s*)?|FIRE-BLOCKED {output}(?:\s.*)?)$")
     end = time.monotonic() + a.limit
 
     def seen() -> str | None:
@@ -382,7 +382,7 @@ def wait_marker(a: argparse.Namespace) -> int:
             return 4
         if line:
             print(line)
-            return 0 if line.lstrip("⏺ ").startswith("FIRE-DONE") else 1
+            return 0 if line.lstrip("⏺● ").startswith("FIRE-DONE") else 1
         if time.monotonic() >= end:
             print(f"timeout {state}")
             return 2
