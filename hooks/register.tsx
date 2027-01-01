@@ -44,6 +44,10 @@ let sessionStart = 0
 let lastScan = 0
 /** RUN_IDs that appeared in this session's commands: the scan only binds a run of this session. */
 const cited = new Set<string>()
+/** Runs this session writes: only their driver is guarded, never a session that just cites one. */
+const driven = new Set<string>()
+/** A `record.py` call that changes the run it names: the other way the orchestrator writes `run.md`. */
+const RECORDED_RUN = /\brecord\.py["']?\s+(?:state|write|note)\s+["']?(\/[^\s'"]+?)\/?(?=["'\s]|$)/g
 /** Runs the person unbound with `/fire-panel off`: only the command binds them again. */
 const ignored = new Set<string>()
 /** Commands already refused in auto drive, by agent: the same one again goes to the human. */
@@ -191,10 +195,16 @@ async function bind($: EngineInterface, dir: string | undefined) {
   }
 }
 
+/** This session wrote the `run.md` in `dir`: binds it and lets the auto drive guard apply. */
+async function drive($: EngineInterface, dir: string | undefined) {
+  if (dir) driven.add(dir)
+  await bind($, dir)
+}
+
 /** The bound run is in auto drive and does not wait for the human: a permission prompt would stop it. */
 async function isUnattended($: EngineInterface): Promise<boolean> {
   const dir = await read($, runDir)
-  const text = dir ? await $.fs.read(`${dir}/run.md`).catch(() => '') : ''
+  const text = dir && driven.has(dir) ? await $.fs.read(`${dir}/run.md`).catch(() => '') : ''
   if (!text || !isPiloted(text) || isTerminal(parseRun(text))) return false
   const { yourTurn, paused } = progress([], text)
   return !yourTurn && !paused
@@ -706,13 +716,13 @@ export const register: Register = on => {
 
   on('tool.call', { tool: 'Write' }, async ($, e, next) => {
     const ran = await next(e)
-    if (succeeded(ran)) await bind($, e.file_path.match(RUN_MD)?.[1])
+    if (succeeded(ran)) await drive($, e.file_path.match(RUN_MD)?.[1])
     return ran
   }).catch(($, e, next) => next(e))
 
   on('tool.call', { tool: 'Edit' }, async ($, e, next) => {
     const ran = await next(e)
-    if (succeeded(ran)) await bind($, e.file_path.match(RUN_MD)?.[1])
+    if (succeeded(ran)) await drive($, e.file_path.match(RUN_MD)?.[1])
     return ran
   }).catch(($, e, next) => next(e))
 
@@ -722,7 +732,8 @@ export const register: Register = on => {
       const output = (ran.result as { stdout?: unknown } | undefined)?.stdout
       const text = typeof output === 'string' ? `${e.command}\n${output}` : e.command
       for (const [id] of text.matchAll(RUN_IDS)) cited.add(id)
-      await bind($, runWrittenBy(e.command))
+      for (const [, dir] of e.command.matchAll(RECORDED_RUN)) if (dir) driven.add(dir)
+      await drive($, runWrittenBy(e.command))
     }
     return ran
   }).catch(($, e, next) => next(e))

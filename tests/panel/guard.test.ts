@@ -112,3 +112,20 @@ for (const [verdict, ends] of [
     expect((await call('git push')).ends).toBe(ends)
   })
 }
+
+test('a session that only cites the run is not guarded', async ($, on) => {
+  worldUnder(on, worldOf(A, { 'run.md': run({ phase: 'build' }) }), { verdict: ASK })
+  const call = callsOf($, on)
+  await $.command.run({ command: 'fire-panel', args: A })
+  expect((await call(`cat $R/run.md # ${A}`)).ends).toBe('prompt')
+})
+
+test('a session that records on the run is guarded', async ($, on) => {
+  const verdict: { decision: 'allow' | 'ask'; reason?: string } = { decision: 'allow' }
+  worldUnder(on, worldOf(A, { 'run.md': run({ phase: 'build' }) }), { verdict })
+  const call = callsOf($, on)
+  await $.command.run({ command: 'fire-panel', args: A })
+  await call(`python3 /skill/scripts/record.py state ${A} phase=build`)
+  verdict.decision = 'ask'
+  expect((await call('cat $R/run.md')).ends).toBe('refused')
+})
