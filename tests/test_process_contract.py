@@ -2341,7 +2341,7 @@ class FireAssembledRequestTest(unittest.TestCase):
         step3_text = MODES["review"].split("\n3. ", 1)[1].split("\n4. ", 1)[0]
         fix = MODES["review"].split("## Fix review", 1)[1].split("\n## ", 1)[0]
         step5_text = re.search(r"^   - With `isolated_context: yes`, write `phase: critique`[^\n]*", SKILL, re.M).group(0)
-        for template, excerpt, how_many in (("pilot", pilot, 1), ("reviewer", step3_text, 6), ("reviewer", fix, 1),
+        for template, excerpt, how_many in (("pilot", pilot, 1), ("reviewer", step3_text, 8), ("reviewer", fix, 1),
                                         ("critic", step5_text, 1)):
             findings = literal.findall(excerpt)
             self.assertEqual(len(findings), how_many, template)

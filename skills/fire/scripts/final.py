@@ -5,7 +5,7 @@ Usage: python3 final.py <run_dir> [--recommended-on-failure OPTION]
        python3 final.py <run_dir> --premises
 
 Prints the block that precedes the question of the `final` gate (`modes/autodrive.md`): contract revisions, rounds,
-findings per review with the Pilot's action, open and deferred `minor`, QA observations, refuted premises, last
+findings per review with the Pilot's action, merge risk, red tests waived on a bug, open and deferred `minor`, QA observations, refuted premises, last
 validated commit, branch, worktree and recommendation. The journal gives the result and the reason. On failure, the
 recommendation depends on the reason.
 With --premises, prints only the `refuted premise:` lines of the build (`## Limitations`) and QA (`## Observations`)
@@ -146,6 +146,15 @@ def premises(run_dir: Path) -> list[str]:
     return lines
 
 
+def unproven(run_dir: Path, builds: dict[str, Path]) -> list[str]:
+    """`<file>: <reason>` of each red test waived on a bug ticket."""
+    ticket = run_dir / "ticket.md"
+    if not ticket.is_file() or fields(ticket.read_text(encoding="utf-8")).get("type") != "Bug":
+        return []
+    return [f"{file.name}: {match[1]}" for _, file in sorted(builds.items(), key=lambda pair: int(pair[0]))
+            for match in re.finditer(r"^- red: waived\W*(.*)$", section(file.read_text(encoding="utf-8"), "Red"), re.M)]
+
+
 def assemble_request(run_dir: Path, recommended_on_failure: str | None = None) -> str:
     run_text = (run_dir / "run.md").read_text(encoding="utf-8")
     run = fields(run_text)
@@ -226,6 +235,10 @@ def assemble_request(run_dir: Path, recommended_on_failure: str | None = None) -
                           ("open `minor`", pending_items), ("deferred `minor`", deferred),
                           ("open history items", history_items)):
         output.append(f"- {title}: " + ("; ".join(items) if items else "none"))
+
+    if order and (risk := fields(texts[order[-1][0]]).get("risk")):
+        output.append(f"- merge risk (review-{order[-1][0]}): {risk}")
+    output.extend(f"- failure not proven: {line}" for line in unproven(run_dir, builds))
 
     if qas:
         last_item = qas[max(qas, key=int)]

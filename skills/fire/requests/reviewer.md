@@ -38,6 +38,10 @@ In each finding, the Suggestion describes the final state of the excerpt (how it
 
 Every finding cites in `Location` the `path:line` (or `path:line-line`) you read at the reviewed commit; what you cannot locate this way does not go in the table and goes in `## Observations` as `- inferred: <what and why>`.
 
+Probe the diff: for each new or changed behavior, which reachable input (empty, limit, repeated, out of order, interrupted, data stored before the change) gives a wrong result and still passes every test? When the ticket carries `- type: Bug`, also which variation of the reported input still reproduces it. A counterexample, with the input, the wrong result and the `path:line`, is a `blocking` finding; a suspicion that reading could not prove goes in `## Observations` as `- unconfirmed: <what is missing to confirm>`, at most 3.
+
+Fill `risk` with the risk of merging: `high` when a failure loses or corrupts data, crosses accounts or breaks authentication, or cannot be undone by shipping the previous version; `medium` when it breaks one flow and the data stays intact; `low` otherwise. The reason says what would break and, above `low`, what to check. It never changes the `verdict`.
+
 QA judges each expectation by the behavior. A finding about a test cites the Intent or Context requirement the test does not cover, never the text of an expectation as a demand on the method of the test.
 
 You only read: you do not edit, commit, or run builds or tests. The canonical gate already passed at this commit. Use `git -C <directory>` to read the diff and the code.

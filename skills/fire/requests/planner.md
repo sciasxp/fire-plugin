@@ -49,6 +49,10 @@ In Decisions and gaps, write each gap on its own line: `- open gap: <what is mis
 
 In a visual ticket, each visual reference you cannot read (marked unavailable in `## Attachments` of `ticket.md`, or missing) becomes `- open gap: visual reference unavailable: <which> (decides: human)`. An appearance gap only becomes a `resolved gap` when the adopted reading cites the source of the value (ticket line or file in `design/`); without a source, it stays an `open gap` with `decides: human`.
 
+Every acceptance criterion and scenario of the ticket gets one line at the end of `## Expectations`, numbered in the ticket's order: `- AC<n> "<short quote of the ticket>": <destination>`. The destination is the expectations that prove it (`E1, E3`), `out of scope — <reason>` or `open gap`, the last two also listed in `## Out of scope` or in `## Decisions and gaps`. A ticket without listed criteria gets one line per behavior it asks for.
+
+When `ticket.md` carries `- type: Bug`, one expectation reproduces the reported symptom with the same input or steps, and `## Context` states the cause with `path:line`; a cause you cannot locate by reading goes in `- note:`.
+
 Outside Expectations, do not cite the IDs `E<n>`, not even when answering a finding that cites them: the Developer does not receive Expectations, and an ID cited outside it blocks the Developer's inputs. Describe the case or cite the Intent or Context requirement.
 
 Triggers of `## Design` (closed list): `{{database_trigger}}` (database migration with risk of data loss), `sync` (pending consistency decision), `security` (change of a security boundary), `cross-module` (pending decision on a boundary between modules), {{#ontology}}`ontology` (rule conflict or gap not yet resolved), {{/ontology}}`human` (requested by the human). Touching one of these topics does not, by itself, set off the trigger. With a trigger, `## Design` is mandatory and explains the decision or the risk that calls for another opinion. Without a trigger, use `-`, or record a relevant technical decision without opening a critique. Write in `## Decisions and gaps` the line `- design trigger: <triggers separated by comma>` or `- design trigger: none`. When `## Knowledge` is not `-`, each declared destination must be listed in `## Files`.
@@ -68,6 +72,7 @@ Write the contract to `output:` in this template:
 ## Expectations
 - E1: <observable behavior>
 - E2: <observable behavior>
+- AC1 "<criterion of the ticket>": E1, E2
 ## Out of scope
 ## Design
 {{#ontology}}## Ontology

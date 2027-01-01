@@ -51,6 +51,18 @@ class FinalTest(unittest.TestCase):
     def review(self, n: str, lines: str, verdict: str = "APPROVE", name: str | None = None):
         (self.run_dir / (name or f"review-{n}.md")).write_text(REVISION.format(n=n, verdict=verdict, lines=lines))
 
+    def test_shows_the_latest_merge_risk_and_the_red_waived_on_a_bug(self):
+        self.review("01", "")
+        text = (self.run_dir / "review-01.md").read_text()
+        (self.run_dir / "review-01.md").write_text(text.replace("- commit: abc\n", "- commit: abc\n- risk: medium — sync\n"))
+        (self.run_dir / "round-02-build.md").write_text("# Build\n## Red\n- red: waived — needs a device\n")
+        (self.run_dir / "ticket.md").write_text("- source: text\n- type: Bug\n# X title\n")
+        output = final.assemble_request(self.run_dir)
+        self.assertIn("- merge risk (review-01): medium — sync", output)
+        self.assertIn("- failure not proven: round-02-build.md: needs a device", output)
+        (self.run_dir / "ticket.md").write_text("- source: text\n- type: -\n# X title\n")
+        self.assertNotIn("failure not proven", final.assemble_request(self.run_dir))
+
     def pilot(self, name: str, gate: str, lines: str):
         (self.run_dir / name).write_text(
             f"# Pilot\n- run: X\n- gate: {gate}\n- option: Fix a selection\n\n## Findings\n"

@@ -116,6 +116,18 @@ class InputsScriptTest(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.tmp.iterdir()), sorted(["contract-r1.md", "ticket.md"]))
         self.assertEqual(self._run("--check").returncode, 2)
 
+    def test_check_requires_a_destination_for_each_ticket_criterion(self):
+        contract = self.tmp / "contract-r1.md"
+        for line, code in (('- AC1 "filters: by name": E1, E2', 0), ('- AC1 "x": out of scope — no screen', 0),
+                           ('- AC1 "x": open gap', 0), ('- AC1 "x"', 1), ('- AC1 "x": later', 1),
+                           ('- AC1 "x": E1, E9', 1)):
+            with self.subTest(line=line):
+                contract.write_text(CONTRACT.replace("- E1:", f"{line}\n- E1:"))
+                result = self._run("--check", str(contract))
+                self.assertEqual(result.returncode, code, result.stderr)
+                if code:
+                    self.assertIn("AC1", result.stderr)
+
     def test_missing_entry_fails_without_writing(self):
         out = self.tmp / "inputs_dir"
         result = self._run(str(self.tmp / "does-not-exist.md"), str(self.tmp / "ticket.md"), str(out))

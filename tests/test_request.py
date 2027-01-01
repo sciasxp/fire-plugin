@@ -1142,13 +1142,13 @@ class AssembleReadersTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         text = self.request_doc("reviewer-01.md")
         literals = re.findall(r'literally: \"([^\"]+)\"', REVISION.split("\n3. ", 1)[1].split("\n4. ", 1)[0])
-        self.assertEqual(len(literals), 6)
+        self.assertEqual(len(literals), 8)
         for excerpt in ("role: Reviewer\n", f"directory: {self.worktree}\n", f"commit: {self.head}\n",
                        f"output: {self.run_dir / 'review-01.md'}\n", f"{self.head}..{self.head}",
                        str(self.run_dir / "contract-r3.md"), str(self.run_dir / "ticket.md"), str(self.run_dir / "design"),
                        str(self.run_dir / "evidence" / "r02-gate-orchestrator.txt"), "r02-gate-xcresult-1.json",
                        "adherence to the contract", "does the new test run in the `gate`", *literals,
-                       "# Review 01\n", f"- run: {RUN_ID}\n", "- review: 01\n", f"- commit: {self.head}\n",
+                       "- risk: <low|medium|high>", "# Review 01\n", f"- run: {RUN_ID}\n", "- review: 01\n", f"- commit: {self.head}\n",
                        "| Id | Severity | Location | Finding | Suggestion |"):
             with self.subTest(excerpt=excerpt[:60]):
                 self.assertIn(excerpt, text)

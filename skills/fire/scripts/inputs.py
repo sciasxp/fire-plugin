@@ -7,7 +7,7 @@ Usage: python3 inputs.py <run_dir>/contract-rN.md <run_dir>/ticket.md <inputs>
 Writes <inputs>/implementation.md and <inputs>/ticket.md and prints the path of implementation.md.
 Also copies <run_dir>/design/, when it exists, to <inputs>/design/: the relative paths in the ticket's
 `## Attachments` hold in both copies.
-With --check, only checks the contract and writes nothing: step 4 of stage 2 runs it before the gate.
+With --check, only checks the contract (also the destination of each `- AC<n>` line) and writes nothing: step 4 of stage 2 runs it before the gate.
 Exits with 1 if an input is missing or there is an ambiguous reference to Expectations outside the private section."""
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 EXPECTATION_ID = re.compile(r"\bE\d+\b")
+CRITERION = re.compile(r"^\s*-\s*(AC\d+)\b(.*)$", re.M)
+DESTINATION = re.compile(r":\s*(E\d+(?:\s*,\s*E\d+)*|out of scope\b.*|open gap\b.*)\s*$")
 
 
 def split_contract(contract: str) -> tuple[list[str], set[str]]:
@@ -49,6 +51,15 @@ def implementation_text(contract: str) -> str:
     return text
 
 
+def check_coverage(contract: str) -> None:
+    """Each `- AC<n>` line ends in declared expectations, `out of scope` or `open gap`."""
+    private_ids = split_contract(contract)[1]
+    for criterion, rest in CRITERION.findall(contract):
+        match = DESTINATION.search(rest)
+        if not match or not match[1].startswith(("out", "open")) and set(EXPECTATION_ID.findall(match[1])) - private_ids:
+            raise ValueError(f"{criterion}: expected declared expectations, `out of scope` or `open gap` after the last `:`")
+
+
 def main(argv: list[str]) -> int:
     checking = argv[:1] == ["--check"]
     if len(argv) != (2 if checking else 3):
@@ -62,6 +73,8 @@ def main(argv: list[str]) -> int:
             return 1
     try:
         text = implementation_text(contract.read_text())
+        if checking:
+            check_coverage(contract.read_text())
     except ValueError as error:
         print(error, file=sys.stderr)
         return 1
